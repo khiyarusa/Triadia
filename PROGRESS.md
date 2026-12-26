@@ -1,0 +1,73 @@
+# PROGRESS.md — stage ledger 00–59
+
+A stage is done only with a pushed commit + green CI + evidence from the real artefact recorded here. Agent claim alone never counts.
+Stages 00–09 are the slice and a hard stop for Amin's visual approval before stage 10+.
+
+| Stage | Title | Status | Commit | CI | Evidence (screenshots/tests/artefacts) |
+|---|---|---|---|---|---|
+| 00 | See `docs/stages/stage-00.md` | not started |  |  |  |
+| 01 | See `docs/stages/stage-01.md` | not started |  |  |  |
+| 02 | See `docs/stages/stage-02.md` | not started |  |  |  |
+| 03 | See `docs/stages/stage-03.md` | not started |  |  |  |
+| 04 | See `docs/stages/stage-04.md` | not started |  |  |  |
+| 05 | See `docs/stages/stage-05.md` | not started |  |  |  |
+| 06 | See `docs/stages/stage-06.md` | not started |  |  |  |
+| 07 | See `docs/stages/stage-07.md` | not started |  |  |  |
+| 08 | See `docs/stages/stage-08.md` | not started |  |  |  |
+| 09 | See `docs/stages/stage-09.md` | not started |  |  |  |
+| 10 | See `docs/stages/stage-10.md` | not started |  |  |  |
+| 11 | See `docs/stages/stage-11.md` | not started |  |  |  |
+| 12 | See `docs/stages/stage-12.md` | not started |  |  |  |
+| 13 | See `docs/stages/stage-13.md` | not started |  |  |  |
+| 14 | See `docs/stages/stage-14.md` | not started |  |  |  |
+| 15 | See `docs/stages/stage-15.md` | not started |  |  |  |
+| 16 | See `docs/stages/stage-16.md` | not started |  |  |  |
+| 17 | See `docs/stages/stage-17.md` | not started |  |  |  |
+| 18 | See `docs/stages/stage-18.md` | not started |  |  |  |
+| 19 | See `docs/stages/stage-19.md` | not started |  |  |  |
+| 20 | See `docs/stages/stage-20.md` | not started |  |  |  |
+| 21 | See `docs/stages/stage-21.md` | not started |  |  |  |
+| 22 | See `docs/stages/stage-22.md` | not started |  |  |  |
+| 23 | See `docs/stages/stage-23.md` | not started |  |  |  |
+| 24 | See `docs/stages/stage-24.md` | not started |  |  |  |
+| 25 | See `docs/stages/stage-25.md` | not started |  |  |  |
+| 26 | See `docs/stages/stage-26.md` | not started |  |  |  |
+| 27 | See `docs/stages/stage-27.md` | not started |  |  |  |
+| 28 | See `docs/stages/stage-28.md` | not started |  |  |  |
+| 29 | See `docs/stages/stage-29.md` | not started |  |  |  |
+| 30 | Agent chat, plan and checklist | not started |  |  |  |
+| 31 | Agent scene tools and vision screenshot loop | not started |  |  |  |
+| 32 | Agent safety, cost, confirmation and audit | not started |  |  |  |
+| 33 | Asset library and CC0 browser | not started |  |  |  |
+| 34 | Procedural generation: city, forest, rooms | not started |  |  |  |
+| 35 | Dialogue and localisation with RTL | not started |  |  |  |
+| 36 | Mobile touch controls | not started |  |  |  |
+| 37 | Profiler and weak-system budgets | not started |  |  |  |
+| 38 | Android APK/AAB export and signing wizard | not started |  |  |  |
+| 39 | PC export and installers | not started |  |  |  |
+| 40 | Project packaging and migration | not started |  |  |  |
+| 41 | Plugin sandbox | not started |  |  |  |
+| 42 | Visual scripting graph | not started |  |  |  |
+| 43 | Code escape hatch | not started |  |  |  |
+| 44 | Shader and material graph | not started |  |  |  |
+| 45 | Water and weather | not started |  |  |  |
+| 46 | Destructibles, joints and ragdoll | not started |  |  |  |
+| 47 | Profiles, saves and achievements (offline) | not started |  |  |  |
+| 48 | Accessibility | not started |  |  |  |
+| 49 | Automated playtest bots | not started |  |  |  |
+| 50 | Screenshot parity and golden tests (full) | not started |  |  |  |
+| 51 | Security hardening | not started |  |  |  |
+| 52 | Onboarding and sample gallery | not started |  |  |  |
+| 53 | Creator corner, credits and licence report | not started |  |  |  |
+| 54 | Beta programme and auto-update | not started |  |  |  |
+| 55 | Mass testing matrix | not started |  |  |  |
+| 56 | Rust performance pass | not started |  |  |  |
+| 57 | UI polish: lively, spacious, beginner-first | not started |  |  |  |
+| 58 | Release candidate and fa/en documentation | not started |  |  |  |
+| 59 | Version 1.0 release | not started |  |  |  |
+
+## Notes
+
+- Tentative name Triadia, no suffix, unconfirmed.
+- Current setup until Amin says otherwise: DeepSeek High, no subagents, server moz1.
+
