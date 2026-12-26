@@ -184,6 +184,18 @@ fn validation_catches_dangling_parent_and_root_mismatch() {
 }
 
 #[test]
+fn slice_template_is_valid_and_deterministic() {
+    let a = slice_project("proj-slice", "برش نمونه", "Slice demo");
+    let issues = validate_project(&a);
+    assert!(!has_errors(&issues), "slice template errors: {issues:#?}");
+    let b = slice_project("proj-slice", "برش نمونه", "Slice demo");
+    assert_eq!(canonical_json(&a).unwrap(), canonical_json(&b).unwrap());
+    assert_eq!(content_hash(&a).unwrap(), content_hash(&b).unwrap());
+    assert!(a.scenes[0].nodes.len() >= 12);
+    assert!(a.behaviors.len() >= 6);
+}
+
+#[test]
 fn canonical_serialization_is_order_independent() {
     let a = full_fixture_project();
     let mut b = a.clone();

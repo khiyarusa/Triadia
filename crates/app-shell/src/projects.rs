@@ -51,8 +51,21 @@ impl ProjectStore {
     }
 
     pub fn create_blank(&self, name_fa: &str, name_en: &str) -> Result<Project, String> {
+        self.create_from_template("blank", name_fa, name_en)
+    }
+
+    pub fn create_from_template(
+        &self,
+        template: &str,
+        name_fa: &str,
+        name_en: &str,
+    ) -> Result<Project, String> {
         let id = format!("proj-{}", &uuid::Uuid::new_v4().to_string()[..8]);
-        let project = ir::blank_project(&id, name_fa, name_en);
+        let project = match template {
+            "" | "blank" => ir::blank_project(&id, name_fa, name_en),
+            "slice" | "slice-v1" => ir::slice_project(&id, name_fa, name_en),
+            other => return Err(format!("unknown template: {other}")),
+        };
         self.create_project(&project)?;
         Ok(project)
     }

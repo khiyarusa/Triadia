@@ -1,0 +1,105 @@
+   Compiling app-shell v0.1.0 (/home/doppel/Triadia/crates/app-shell)
+    Finished `test` profile [unoptimized] target(s) in 1.60s
+     Running unittests src/lib.rs (target/debug/deps/agent_tools-2318c311d0dc351d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/app_shell-683e509a35ed7823)
+
+running 5 tests
+test logging::tests::redacts_tokens_and_secret_named_fields ... ok
+test projects::tests::invalid_project_ids_are_rejected ... ok
+test projects::tests::layout_version_written_once ... ok
+test server::tests::health_payload_shape ... ok
+test projects::tests::blank_project_save_reopen_is_identical ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/main.rs (target/debug/deps/app_shell-429bf11070bb1a27)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/smoke.rs (target/debug/deps/smoke-e3c80a252d05e596)
+
+running 1 test
+test app_boots_creates_saves_reopens_and_exits_zero ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running unittests src/lib.rs (target/debug/deps/asset_pipeline-811d3a8c88f64225)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/codegen-4acc398cf76629ee)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/command_bus-449f85e418427be8)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/bus_tests.rs (target/debug/deps/bus_tests-9b99c199f3923ca8)
+
+running 20 tests
+test agent_transaction_cancel_is_instant_stop_and_does_not_persist_audit ... ok
+test agent_audit_record_persists_with_cost_and_tool ... ok
+test audit_write_failure_rejects_commit_without_changing_hash ... ok
+test broad_delete_requires_confirmation_and_undo_restores_hash ... ok
+test broad_commands_require_confirmation_and_leave_hash_on_reject ... ok
+test components_and_fields_apply_inverse_exact_hash ... ok
+test corrupt_command_json_errors_without_panicking ... ok
+test delete_nodes_inverse_restores_exact_hash ... ok
+test diff_matches_actual_changes_with_fa_en_labels ... ok
+test duplicate_reparent_behavior_asset_apply_inverse_exact_hash ... ok
+test continuous_gesture_coalesces_to_one_undo_step ... ok
+test failed_stage_rolls_back_atomically_and_keeps_prior_stage ... ok
+test internal_inverse_commands_are_rejected_from_outside ... ok
+test every_public_command_apply_inverse_restores_exact_hash ... ok
+test rename_apply_inverse_restores_exact_hash ... ok
+test stale_transaction_is_rejected ... ok
+test ten_thousand_commands_apply_and_undo_hash ... ok
+test transaction_cancel_leaves_hash_untouched ... ok
+test undo_depth_cap_bounds_history_and_redo_clears_on_new_commit ... ok
+test random_command_sequences_undo_and_redo_exact ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.89s
+
+     Running unittests src/lib.rs (target/debug/deps/ir-f5dfb2c44a512f21)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ir_tests.rs (target/debug/deps/ir_tests-2b221b561b38f698)
+
+running 11 tests
+test arbitrary_bytes_never_panic_and_error_cleanly ... ok
+test arbitrary_component_round_trips ... ok
+test canonical_serialization_is_order_independent ... ok
+test fixture_covers_every_component ... ok
+test full_fixture_round_trip_and_golden ... ok
+test migration_v0_to_v1_matches_golden ... ok
+test newer_schema_is_rejected_with_human_messages ... ok
+test slice_template_is_valid_and_deterministic ... ok
+test validation_catches_dangling_parent_and_root_mismatch ... ok
+test validation_reports_all_failure_modes_without_panicking ... ok
+test arbitrary_valid_project_round_trips ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
+
+     Running unittests examples/gen_fixtures.rs (target/debug/examples/gen_fixtures-9a83f69c6f642ecf)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

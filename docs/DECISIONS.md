@@ -48,3 +48,17 @@ Every stage writes evidence under `docs/evidence/stage-XX/` and links it from
 `screenshots/` for Amin's visual approval gate. Logs never contain secrets;
 the logger redacts token-shaped strings and secret-named fields by
 construction.
+
+## ADR-0005 — Editor shell layout and stage-03 canvas (stage 03)
+
+Decision: the editor is a full-viewport CSS grid/flex shell with narrow 48 px
+icon rails, a 46 px top bar, a 30 px status strip and floating collapsible
+drawers over the canvas. The canvas fills the stage (1184×644 px at 1280×720,
+92.5% × 89.4%), so panels never shrink it below the canvas-first budget.
+Panels are schema-driven (one inspector renderer for all v1 components) and
+layout is persisted per project in `localStorage`. Stage 03 canvas preview is
+a lightweight IR-driven isometric/top 2D renderer; stage 04 introduces the
+Three.js viewport and gizmos while keeping this shell and layout contract.
+RTL uses logical CSS properties and dir-aware flex; numbers use LTR-isolated
+`.num` or localized Persian digits. Weak mode drops blur/transitions via
+`data-weak="1"`.

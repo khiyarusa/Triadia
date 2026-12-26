@@ -18,7 +18,7 @@ pub use migrate::{
     migrate_and_parse_value, migrate_value, parse_and_validate, parse_project_bytes,
     save_canonical, IrError, Migration,
 };
-pub use templates::{blank_project, default_game_strings, stable_id};
+pub use templates::{blank_project, default_game_strings, slice_project, stable_id};
 pub use types::budget_for;
 pub use types::*;
 pub use validate::{

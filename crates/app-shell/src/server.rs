@@ -47,9 +47,11 @@ fn json_header() -> Header {
 
 fn respond_json(request: Request, status: u16, body: &Value) {
     let text = body.to_string();
+    let no_store = Header::from_bytes(&b"Cache-Control"[..], &b"no-store"[..]).unwrap();
     let response = Response::from_string(text)
         .with_status_code(StatusCode(status))
-        .with_header(json_header());
+        .with_header(json_header())
+        .with_header(no_store);
     let _ = request.respond(response);
 }
 
@@ -167,7 +169,11 @@ fn handle(mut request: Request, state: &AppState) {
             .get("nameEn")
             .and_then(|v| v.as_str())
             .unwrap_or("New game");
-        match state.store.create_blank(name_fa, name_en) {
+        let template = body
+            .get("template")
+            .and_then(|v| v.as_str())
+            .unwrap_or("blank");
+        match state.store.create_from_template(template, name_fa, name_en) {
             Ok(project) => {
                 log_event("info", "project.create", &[("id", &project.id)]);
                 respond_json(request, 201, &json!({ "project": project }));
@@ -312,11 +318,13 @@ fn handle(mut request: Request, state: &AppState) {
                                 "project.command",
                                 &[("id", &id), ("hash", &outcome.hash)],
                             );
+                            let issues = ir::validate_project(bus.project());
                             respond_json(
                                 request,
                                 200,
                                 &json!({
                                     "outcome": outcome,
+                                    "issues": issues,
                                     "history": bus.history_summary(),
                                     "hash": bus.project_hash(),
                                 }),
@@ -355,6 +363,7 @@ fn handle(mut request: Request, state: &AppState) {
                                 200,
                                 &json!({
                                     "project": bus.project(),
+                                    "issues": ir::validate_project(bus.project()),
                                     "history": bus.history_summary(),
                                     "hash": bus.project_hash(),
                                     "audit": bus.audit_entries().iter().rev().take(20).cloned().collect::<Vec<_>>(),

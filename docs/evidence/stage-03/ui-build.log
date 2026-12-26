@@ -1,0 +1,315 @@
+$ vite build
+vite v8.4.6 building client environment for production...
+transforming...
+5:28:12 PM [vite-plugin-svelte] src/App.svelte:129:18 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+127:         <button class="ghost" onclick={toggleTheme}>{editor.theme === 'dark' ? t('common.light') : t('common.dark')}</button>
+128:         <div class="lang" role="group" aria-label={t('common.language')}>
+129:           <button class:active={i18n.locale === 'fa'} onclick={() => setLocale('fa')}>{t('common.fa')}</button>
+                                                          ^
+130:           <button class:active={i18n.locale === 'en'} onclick={() => setLocale('en')}>English</button>
+131:         </div>
+5:28:12 PM [vite-plugin-svelte] src/App.svelte:130:18 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+128:         <div class="lang" role="group" aria-label={t('common.language')}>
+129:           <button class:active={i18n.locale === 'fa'} onclick={() => setLocale('fa')}>{t('common.fa')}</button>
+130:           <button class:active={i18n.locale === 'en'} onclick={() => setLocale('en')}>English</button>
+                                                          ^
+131:         </div>
+132:       </div>
+5:28:12 PM [vite-plugin-svelte] src/App.svelte:187:14 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+185:               class="template-card"
+186:               data-template="slice"
+187:               class:active={template === 'slice'}
+                                                      ^
+188:               role="radio"
+189:               aria-checked={template === 'slice'}
+5:28:12 PM [vite-plugin-svelte] src/App.svelte:198:14 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+196:               class="template-card"
+197:               data-template="blank"
+198:               class:active={template === 'blank'}
+                                                      ^
+199:               role="radio"
+200:               aria-checked={template === 'blank'}
+5:28:12 PM [vite-plugin-svelte] src/App.svelte:224:2 Elements with the 'dialog' interactive role must have a tabindex value
+https://svelte.dev/e/a11y_interactive_supports_focus
+222: 
+223: {#if !routeId && editor.creatorOpen}
+224:   <div class="overlay" role="dialog" aria-modal="true" aria-label={t('creator.title')} onclick={() => (editor.creatorOpen = false)}>
+             ^
+225:     <div class="modal" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+226:       <h2>{t('creator.title')}</h2>
+5:28:12 PM [vite-plugin-svelte] src/App.svelte:224:2 Visible, non-interactive element `<div>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events
+222: 
+223: {#if !routeId && editor.creatorOpen}
+224:   <div class="overlay" role="dialog" aria-modal="true" aria-label={t('creator.title')} onclick={() => (editor.creatorOpen = false)}>
+             ^
+225:     <div class="modal" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+226:       <h2>{t('creator.title')}</h2>
+5:28:12 PM [vite-plugin-svelte] src/App.svelte:225:4 Visible, non-interactive element `<div>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events
+223: {#if !routeId && editor.creatorOpen}
+224:   <div class="overlay" role="dialog" aria-modal="true" aria-label={t('creator.title')} onclick={() => (editor.creatorOpen = false)}>
+225:     <div class="modal" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+               ^
+226:       <h2>{t('creator.title')}</h2>
+227:       <p>{t('creator.body')}</p>
+5:28:12 PM [vite-plugin-svelte] src/App.svelte:225:4 Non-interactive element `<div>` should not be assigned mouse or keyboard event listeners
+https://svelte.dev/e/a11y_no_noninteractive_element_interactions
+223: {#if !routeId && editor.creatorOpen}
+224:   <div class="overlay" role="dialog" aria-modal="true" aria-label={t('creator.title')} onclick={() => (editor.creatorOpen = false)}>
+225:     <div class="modal" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+               ^
+226:       <h2>{t('creator.title')}</h2>
+227:       <p>{t('creator.body')}</p>
+5:28:12 PM [vite-plugin-svelte] src/App.svelte:239:25 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+237:   <div class="toasts" aria-live="polite">
+238:     {#each editor.toasts as item (item.id)}
+239:       <div class="toast" class:error={item.kind === 'error'} class:ok={item.kind === 'ok'}>{item.text}</div>
+                                                                 ^
+240:     {/each}
+241:   </div>
+5:28:13 PM [vite-plugin-svelte] src/components/Editor.svelte:199:16 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+197:       <button class="ghost sm" onclick={toggleTheme}>{editor.theme === 'dark' ? t('common.light') : t('common.dark')}</button>
+198:       <div class="lang" role="group" aria-label={t('common.language')}>
+199:         <button class:active={i18n.locale === 'fa'} onclick={() => setLocale('fa')}>{t('common.fa')}</button>
+                                                        ^
+200:         <button class:active={i18n.locale === 'en'} onclick={() => setLocale('en')}>English</button>
+201:       </div>
+5:28:13 PM [vite-plugin-svelte] src/components/Editor.svelte:200:16 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+198:       <div class="lang" role="group" aria-label={t('common.language')}>
+199:         <button class:active={i18n.locale === 'fa'} onclick={() => setLocale('fa')}>{t('common.fa')}</button>
+200:         <button class:active={i18n.locale === 'en'} onclick={() => setLocale('en')}>English</button>
+                                                        ^
+201:       </div>
+202:     </div>
+5:28:13 PM [vite-plugin-svelte] src/components/Editor.svelte:209:8 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+207:       <button
+208:         class="rail-btn"
+209:         class:active={editor.layout.leftOpen}
+                                                  ^
+210:         onclick={toggleLeft}
+211:         aria-label={t('editor.hierarchy')}
+5:28:13 PM [vite-plugin-svelte] src/components/Editor.svelte:240:18 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+238:                   role="tab"
+239:                   aria-selected={editor.layout.rightTab === tab.id}
+240:                   class:active={editor.layout.rightTab === tab.id}
+                                                                       ^
+241:                   onclick={() => setRightTab(tab.id)}
+242:                 >
+5:28:13 PM [vite-plugin-svelte] src/components/Editor.svelte:307:10 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+305:         <button
+306:           class="rail-btn"
+307:           class:active={editor.layout.rightOpen && editor.layout.rightTab === tab.id}
+                                                                                          ^
+308:           onclick={() => {
+309:             if (editor.layout.rightOpen && editor.layout.rightTab === tab.id) toggleRight();
+5:28:13 PM [vite-plugin-svelte] src/components/Editor.svelte:331:10 `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated
+329:         <p class="confirm-msg">{i18n.locale === 'fa' ? editor.confirmState.messageFa : editor.confirmState.messageEn}</p>
+330:         {#if editor.confirmState.preview}
+331:           {@const d = editor.confirmState.preview.diff}
+                                                            ^
+332:           <p class="diff-summary">{i18n.locale === 'fa' ? d.summaryFa : d.summaryEn}</p>
+333:           {#if d.changedFields.length}
+5:28:13 PM [vite-plugin-svelte] src/components/Editor.svelte:373:4 Elements with the 'dialog' interactive role must have a tabindex value
+https://svelte.dev/e/a11y_interactive_supports_focus
+371: 
+372:   {#if editor.shortcutsOpen}
+373:     <div class="overlay" role="dialog" aria-modal="true" aria-label={t('editor.shortcutsTitle')} onclick={() => (editor.shortcutsOpen = false)}>
+               ^
+374:       <div class="modal wide" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+375:         <h2>{t('editor.shortcutsTitle')}</h2>
+5:28:13 PM [vite-plugin-svelte] src/components/Editor.svelte:373:4 Visible, non-interactive element `<div>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events
+371: 
+372:   {#if editor.shortcutsOpen}
+373:     <div class="overlay" role="dialog" aria-modal="true" aria-label={t('editor.shortcutsTitle')} onclick={() => (editor.shortcutsOpen = false)}>
+               ^
+374:       <div class="modal wide" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+375:         <h2>{t('editor.shortcutsTitle')}</h2>
+5:28:13 PM [vite-plugin-svelte] src/components/Editor.svelte:374:6 Visible, non-interactive element `<div>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events
+372:   {#if editor.shortcutsOpen}
+373:     <div class="overlay" role="dialog" aria-modal="true" aria-label={t('editor.shortcutsTitle')} onclick={() => (editor.shortcutsOpen = false)}>
+374:       <div class="modal wide" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+                 ^
+375:         <h2>{t('editor.shortcutsTitle')}</h2>
+376:         <dl class="shortcut-list">
+5:28:13 PM [vite-plugin-svelte] src/components/Editor.svelte:374:6 Non-interactive element `<div>` should not be assigned mouse or keyboard event listeners
+https://svelte.dev/e/a11y_no_noninteractive_element_interactions
+372:   {#if editor.shortcutsOpen}
+373:     <div class="overlay" role="dialog" aria-modal="true" aria-label={t('editor.shortcutsTitle')} onclick={() => (editor.shortcutsOpen = false)}>
+374:       <div class="modal wide" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+                 ^
+375:         <h2>{t('editor.shortcutsTitle')}</h2>
+376:         <dl class="shortcut-list">
+5:28:13 PM [vite-plugin-svelte] src/components/Editor.svelte:393:4 Elements with the 'dialog' interactive role must have a tabindex value
+https://svelte.dev/e/a11y_interactive_supports_focus
+391: 
+392:   {#if editor.auditOpen}
+393:     <div class="overlay" role="dialog" aria-modal="true" aria-label={t('editor.audit')} onclick={() => (editor.auditOpen = false)}>
+               ^
+394:       <div class="modal wide" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+395:         <h2>{t('editor.audit')}</h2>
+5:28:13 PM [vite-plugin-svelte] src/components/Editor.svelte:393:4 Visible, non-interactive element `<div>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events
+391: 
+392:   {#if editor.auditOpen}
+393:     <div class="overlay" role="dialog" aria-modal="true" aria-label={t('editor.audit')} onclick={() => (editor.auditOpen = false)}>
+               ^
+394:       <div class="modal wide" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+395:         <h2>{t('editor.audit')}</h2>
+5:28:13 PM [vite-plugin-svelte] src/components/Editor.svelte:394:6 Visible, non-interactive element `<div>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events
+392:   {#if editor.auditOpen}
+393:     <div class="overlay" role="dialog" aria-modal="true" aria-label={t('editor.audit')} onclick={() => (editor.auditOpen = false)}>
+394:       <div class="modal wide" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+                 ^
+395:         <h2>{t('editor.audit')}</h2>
+396:         {#if editor.audit.length === 0}
+5:28:13 PM [vite-plugin-svelte] src/components/Editor.svelte:394:6 Non-interactive element `<div>` should not be assigned mouse or keyboard event listeners
+https://svelte.dev/e/a11y_no_noninteractive_element_interactions
+392:   {#if editor.auditOpen}
+393:     <div class="overlay" role="dialog" aria-modal="true" aria-label={t('editor.audit')} onclick={() => (editor.auditOpen = false)}>
+394:       <div class="modal wide" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+                 ^
+395:         <h2>{t('editor.audit')}</h2>
+396:         {#if editor.audit.length === 0}
+5:28:13 PM [vite-plugin-svelte] src/components/Editor.svelte:422:4 Elements with the 'dialog' interactive role must have a tabindex value
+https://svelte.dev/e/a11y_interactive_supports_focus
+420: 
+421:   {#if editor.creatorOpen}
+422:     <div class="overlay" role="dialog" aria-modal="true" aria-label={t('creator.title')} onclick={() => (editor.creatorOpen = false)}>
+               ^
+423:       <div class="modal" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+424:         <h2>{t('creator.title')}</h2>
+5:28:13 PM [vite-plugin-svelte] src/components/Editor.svelte:422:4 Visible, non-interactive element `<div>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events
+420: 
+421:   {#if editor.creatorOpen}
+422:     <div class="overlay" role="dialog" aria-modal="true" aria-label={t('creator.title')} onclick={() => (editor.creatorOpen = false)}>
+               ^
+423:       <div class="modal" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+424:         <h2>{t('creator.title')}</h2>
+5:28:13 PM [vite-plugin-svelte] src/components/Editor.svelte:423:6 Visible, non-interactive element `<div>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events
+421:   {#if editor.creatorOpen}
+422:     <div class="overlay" role="dialog" aria-modal="true" aria-label={t('creator.title')} onclick={() => (editor.creatorOpen = false)}>
+423:       <div class="modal" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+                 ^
+424:         <h2>{t('creator.title')}</h2>
+425:         <p>{t('creator.body')}</p>
+5:28:13 PM [vite-plugin-svelte] src/components/Editor.svelte:423:6 Non-interactive element `<div>` should not be assigned mouse or keyboard event listeners
+https://svelte.dev/e/a11y_no_noninteractive_element_interactions
+421:   {#if editor.creatorOpen}
+422:     <div class="overlay" role="dialog" aria-modal="true" aria-label={t('creator.title')} onclick={() => (editor.creatorOpen = false)}>
+423:       <div class="modal" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+                 ^
+424:         <h2>{t('creator.title')}</h2>
+425:         <p>{t('creator.body')}</p>
+5:28:13 PM [vite-plugin-svelte] src/components/Editor.svelte:436:25 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+434:   <div class="toasts" aria-live="polite">
+435:     {#each editor.toasts as item (item.id)}
+436:       <div class="toast" class:error={item.kind === 'error'} class:ok={item.kind === 'ok'}>{item.text}</div>
+                                                                 ^
+437:     {/each}
+438:   </div>
+5:28:13 PM [vite-plugin-svelte] src/components/HierarchyPanel.svelte:141:2 Elements with the 'tree' interactive role must have a tabindex value
+https://svelte.dev/e/a11y_interactive_supports_focus
+139:   </div>
+140: 
+141:   <div
+           ^
+142:     class="tree"
+143:     role="tree"
+5:28:13 PM [vite-plugin-svelte] src/components/HierarchyPanel.svelte:152:6 `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated
+150:     {/if}
+151:     {#each rows as row (row.node.id)}
+152:       {@const n = row.node}
+                                ^
+153:       <div
+154:         class="tree-row"
+5:28:13 PM [vite-plugin-svelte] src/components/HierarchyPanel.svelte:155:8 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+153:       <div
+154:         class="tree-row"
+155:         class:selected={editor.selectedIds.includes(n.id)}
+                                                               ^
+156:         class:drag-over={dragTarget === n.id}
+157:         class:hidden-node={!n.visible}
+5:28:13 PM [vite-plugin-svelte] src/components/HierarchyPanel.svelte:191:12 Actions (`use:`) are deprecated. Use attachments (`{@attach ...}`) instead
+https://svelte.dev/e/action_deprecated
+189:               if (e.key === 'Escape') editingId = null;
+190:             }}
+191:             use:focusInput
+                               ^
+192:             aria-label={t('editor.rename')}
+193:           />
+5:28:13 PM [vite-plugin-svelte] src/components/HierarchyPanel.svelte:195:10 `<span>` with a dblclick handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+193:           />
+194:         {:else}
+195:           <span class="name" ondblclick={() => startRename(n)} title={n.name}>{n.name}</span>
+                                                                                                  ^
+196:         {/if}
+197:         <span class="row-actions">
+5:28:13 PM [vite-plugin-svelte] src/components/InspectorPanel.svelte:179:8 `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated
+177:       {/if}
+178:       {#each node.components as comp, ci (comp.type + '-' + ci)}
+179:         {@const schema = componentSchemas[comp.type]}
+                                                          ^
+180:         <div class="component-card">
+181:           <div class="component-head">
+5:28:13 PM [vite-plugin-svelte] src/components/InspectorPanel.svelte:279:18 `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated
+277:                   </select>
+278:                 {:else if field.kind === 'meshShape'}
+279:                   {@const shape = (comp.shape as MeshShapeLike) ?? meshShapeDefault('box')}
+                                                                                                ^
+280:                   <div class="shape-controls">
+281:                     <select value={shape.kind} onchange={(e) => changeShape(comp, e.currentTarget.value)}>
+5:28:13 PM [vite-plugin-svelte] src/components/InspectorPanel.svelte:325:18 `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated
+323:                   </div>
+324:                 {:else if field.kind === 'mover'}
+325:                   {@const moving = comp.moving as Record<string, unknown> | null}
+                                                                                      ^
+326:                   <div class="shape-controls">
+327:                     <label class="checkline">
+5:28:13 PM [vite-plugin-svelte] src/components/SceneCanvas.svelte:447:14 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+445:   <div class="canvas-tools">
+446:     <div class="seg" role="group" aria-label={t('editor.scene')}>
+447:       <button class:active={editor.viewMode === 'iso'} onclick={() => (editor.viewMode = 'iso')}>{t('editor.canvasIso')}</button>
+                                                           ^
+448:       <button class:active={editor.viewMode === 'top'} onclick={() => (editor.viewMode = 'top')}>{t('editor.canvasTop')}</button>
+449:     </div>
+5:28:13 PM [vite-plugin-svelte] src/components/SceneCanvas.svelte:448:14 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+446:     <div class="seg" role="group" aria-label={t('editor.scene')}>
+447:       <button class:active={editor.viewMode === 'iso'} onclick={() => (editor.viewMode = 'iso')}>{t('editor.canvasIso')}</button>
+448:       <button class:active={editor.viewMode === 'top'} onclick={() => (editor.viewMode = 'top')}>{t('editor.canvasTop')}</button>
+                                                           ^
+449:     </div>
+450:     <div class="seg">
+✓ 124 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.46 kB │ gzip:  0.29 kB
+dist/assets/index-CtiFlGFO.css   22.64 kB │ gzip:  5.02 kB
+dist/assets/index-B3f65hrt.js   141.18 kB │ gzip: 46.02 kB
+
+✓ built in 1.33s

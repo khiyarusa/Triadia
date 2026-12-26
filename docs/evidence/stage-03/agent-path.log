@@ -1,0 +1,8 @@
+preview status 200
+diff summary fa: ۱ جسم اضافه می‌شه: Agent platform
+diff summary en: 1 entity added: Agent platform
+added nodes: [{"id":"n-agent-demo","kind":"platform","name":"Agent platform"}]
+commit status 200, actor agent, tool add_platform, cost 88
+hash before a2866408d2363e7e351dcef41064923f26967fb777516bbe255ea884aacb04ac, after agent 7b88670a9554935242b544764f9ce8b99b706387b624c9bea1dee16303ea3caa
+audit modal rows 4, latest: دستیار ۱ جسم اضافه می‌شه: Agent platform createNode · a28664 → 7b8867 · add_platform
+undo restored exact pre hash: true (a2866408d236)

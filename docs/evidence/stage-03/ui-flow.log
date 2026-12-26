@@ -1,0 +1,24 @@
+home title: Triadia — بازی‌ساز سه‌بعدی
+captured home-fa-dark.png
+captured home-en-light.png
+created slice project via UI: proj-69811978
+fa RTL rail geometry: hierarchy x=1232, tools x=0, drawer-left x=968, drawer-right x=48
+captured editor-fa-dark.png
+locale fa->en IR hash unchanged: true (aaede6b16ad3)
+captured editor-en-dark.png
+captured editor-en-light.png
+captured editor-fa-light.png
+captured editor-fa-collapsed.png
+layout persisted after reload (left drawer count 0)
+reset layout restored drawers (left drawer count 1)
+captured editor-fa-weak.png
+captured editor-en-weak.png
+behavior cards visible: 8
+captured editor-fa-behaviors.png
+delete confirmation shown: قراره ۳ تا جسم (با زیرمجموعه‌هاشون) حذف بشن. مطمئنی؟
+cancelled delete kept hash: true
+add/undo/redo rows: 16 -> 17 -> 16 -> 17
+captured agent-audit-fa.png
+agent path undo hash equal: true
+console errors: none
+expected 409 confirmations: 1

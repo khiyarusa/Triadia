@@ -1,0 +1,241 @@
+export type Vec3 = [number, number, number];
+
+export interface Transform {
+  position: Vec3;
+  rotationEulerDeg: Vec3;
+  scale: Vec3;
+}
+
+export interface Node {
+  id: string;
+  parentId: string | null;
+  name: string;
+  transform: Transform;
+  kind: string;
+  components: Component[];
+  visible: boolean;
+  locked: boolean;
+  tags: string[];
+}
+
+export interface Component {
+  type: string;
+  [key: string]: unknown;
+}
+
+export interface MeshShapeLike {
+  kind: string;
+  size?: [number, number, number];
+  radius?: number;
+  height?: number;
+  [key: string]: unknown;
+}
+
+export interface Environment {
+  skyPreset: string;
+  ambientColor: Vec3;
+  ambientEnergy: number;
+  skyTopColor: Vec3;
+  skyBottomColor: Vec3;
+  groundColor: Vec3;
+  fogEnabled: boolean;
+  fogColor: Vec3;
+  fogDensity: number;
+  sunColor: Vec3;
+  sunEnergy: number;
+  sunDirectionDeg: Vec3;
+  [key: string]: unknown;
+}
+
+export interface SpawnPoint {
+  id: string;
+  nodeId: string;
+  name: string;
+}
+
+export interface Scene {
+  id: string;
+  nameFa: string;
+  nameEn: string;
+  rootNodeIds: string[];
+  nodes: Node[];
+  environment: Environment;
+  spawnPoints: SpawnPoint[];
+}
+
+export interface BehaviorDef {
+  id: string;
+  targetNodeId: string;
+  cardKind: string;
+  params: Record<string, unknown>;
+  sentenceFa: string;
+  sentenceEn: string;
+}
+
+export interface AssetRef {
+  id: string;
+  hash: string;
+  kind: string;
+  path: string;
+  sourceUrl: string;
+  licence: string;
+  licenceUrl?: string;
+  author?: string;
+  retrievedAt?: string;
+  originalName?: string;
+  optimizedVariants?: string[];
+}
+
+export interface Settings {
+  preset: 'weak' | 'balanced' | 'ultra';
+  advanced: Record<string, unknown>;
+  input: Record<string, string[]>;
+  audio: Record<string, number>;
+  export: Record<string, unknown>;
+}
+
+export interface Project {
+  irVersion: number;
+  id: string;
+  nameFa: string;
+  nameEn: string;
+  templateOrigin: string;
+  createdWith: string;
+  settings: Settings;
+  scenes: Scene[];
+  assets: AssetRef[];
+  behaviors: BehaviorDef[];
+  strings: Record<string, Record<string, string>>;
+  meta: Record<string, unknown>;
+}
+
+export interface ValidationIssue {
+  severity: 'error' | 'warning';
+  code: string;
+  nodeId?: string | null;
+  path: string;
+  messageFa: string;
+  messageEn: string;
+}
+
+export interface DiffEntity {
+  id: string;
+  name: string;
+  kind: string;
+}
+
+export interface FieldChange {
+  targetId: string;
+  targetName: string;
+  field: string;
+  old: unknown;
+  new: unknown;
+  labelFa: string;
+  labelEn: string;
+}
+
+export interface BudgetCounts {
+  nodes: number;
+  lights: number;
+  triangles: number;
+  particles: number;
+}
+
+export interface Diff {
+  beforeHash: string;
+  afterHash: string;
+  changed: boolean;
+  addedNodes: DiffEntity[];
+  removedNodes: DiffEntity[];
+  changedFields: FieldChange[];
+  addedBehaviors: string[];
+  removedBehaviors: string[];
+  addedAssets: string[];
+  removedAssets: string[];
+  budgetDelta: Record<string, unknown>;
+  warnings: ValidationIssue[];
+  humanFa: string[];
+  humanEn: string[];
+  summaryFa: string;
+  summaryEn: string;
+}
+
+export interface Confirmation {
+  required: boolean;
+  messageFa: string | null;
+  messageEn: string | null;
+}
+
+export interface HistorySummary {
+  canUndo: boolean;
+  canRedo: boolean;
+  undoDepth: number;
+  redoDepth: number;
+  undoLabelFa: string | null;
+  undoLabelEn: string | null;
+  redoLabelFa: string | null;
+  redoLabelEn: string | null;
+}
+
+export interface AuditEntry {
+  id: string;
+  transactionId: string;
+  timestampMs: number;
+  actorKind: string;
+  tool: string | null;
+  labelFa: string;
+  labelEn: string;
+  commandKinds: string[];
+  tokenCost: number | null;
+  reversible: boolean;
+  beforeHash: string;
+  afterHash: string;
+  parentTransactionId: string | null;
+}
+
+export interface ProjectLoad {
+  project: Project;
+  issues: ValidationIssue[];
+  history: HistorySummary;
+  audit: AuditEntry[];
+  hash: string;
+}
+
+export interface CommitOutcome {
+  diff: Diff;
+  audit: AuditEntry;
+  hash: string;
+  canUndo: boolean;
+  canRedo: boolean;
+  undoDepth: number;
+  redoDepth: number;
+  project: Project;
+}
+
+export interface BusError {
+  code: string;
+  messageFa: string;
+  messageEn: string;
+  suggestionFa?: string;
+  suggestionEn?: string;
+  issues?: ValidationIssue[];
+}
+
+export interface PreviewResponse {
+  diff: Diff;
+  confirmation: Confirmation;
+  warnings: ValidationIssue[];
+  beforeHash: string;
+  afterHash: string;
+}
+
+export interface ProjectSummary {
+  id: string;
+  nameFa: string;
+  nameEn: string;
+  locale: string;
+  templateOrigin: string;
+  updatedAt: number;
+  nodeCount: number;
+  preset: string;
+}

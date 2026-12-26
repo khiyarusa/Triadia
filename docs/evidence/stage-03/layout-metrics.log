@@ -1,0 +1,11 @@
+viewport 1280x720
+topbar 1280x46; statusbar 30px; rails 48px / 48px
+canvas 1184x644 => share 92.5% width x 89.4% height
+tree rows 16; selected inspector groups 3
+fa RTL: hierarchy rail at x=1232 (inline-start right), tools rail at x=0
+locale switch IR hash unchanged: true
+collapsed rails: left drawer=0, right drawer=0
+layout persistence: after reload left=0, after reset left=1
+weak mode: data-weak=1, drawer blur=none
+confirmation cancel kept hash: true
+add/undo/redo rows: 16 -> 17 -> 16 -> 17

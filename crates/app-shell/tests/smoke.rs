@@ -189,6 +189,32 @@ fn app_boots_creates_saves_reopens_and_exits_zero() {
     assert_eq!(agent_undone_json["hash"], hash_before_agent);
     assert_eq!(agent_undone_json["project"]["nameEn"], "Smoke game");
 
+    // Stage 03: slice template entry creates a valid playable scene and lists
+    // recent projects with node count + template origin.
+    let (status, slice_created) = request(
+        port,
+        "POST",
+        "/api/projects",
+        Some(r#"{"nameFa":"برش نمونه","nameEn":"Slice demo","template":"slice"}"#),
+    );
+    assert_eq!(status, 201, "slice create failed: {slice_created}");
+    let slice_json: serde_json::Value = serde_json::from_str(&slice_created).unwrap();
+    assert_eq!(slice_json["project"]["templateOrigin"], "slice-v1");
+    let slice_nodes = slice_json["project"]["scenes"][0]["nodes"]
+        .as_array()
+        .unwrap()
+        .len();
+    assert!(slice_nodes >= 12, "slice scene too small: {slice_nodes}");
+    assert!(slice_json["project"]["behaviors"].as_array().unwrap().len() >= 6);
+    let (status, listed) = request(port, "GET", "/api/projects", None);
+    assert_eq!(status, 200, "list failed: {listed}");
+    let listed_json: serde_json::Value = serde_json::from_str(&listed).unwrap();
+    let projects = listed_json["projects"].as_array().unwrap();
+    assert_eq!(projects.len(), 2);
+    assert!(projects
+        .iter()
+        .any(|p| p["templateOrigin"] == "slice-v1" && p["nodeCount"].as_u64().unwrap() >= 12));
+
     // Log file was written without leaking anything secret-shaped.
     let log = std::fs::read_to_string(data.join("logs/app.log")).unwrap_or_default();
     assert!(log.contains("project.create"));

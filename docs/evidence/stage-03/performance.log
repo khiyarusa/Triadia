@@ -1,0 +1,4 @@
+run 1: 329 ms (budget < 2000 ms, weak=1)
+run 2: 28 ms (budget < 2000 ms, weak=1)
+run 3: 18 ms (budget < 2000 ms, weak=1)
+average: 125 ms
