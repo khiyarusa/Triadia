@@ -10,6 +10,7 @@ var _forward: bool = true
 var _wait: float = 0.0
 
 func _ready() -> void:
+	add_to_group("moving_platform")
 	_start_position = position
 
 func _physics_process(delta: float) -> void:

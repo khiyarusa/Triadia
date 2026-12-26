@@ -6,6 +6,7 @@ extends Camera3D
 @export var smoothing: float = 8.0
 @export var avoid_walls: bool = true
 @export var is_active: bool = true
+@export var aim_offset: Vector3 = Vector3.ZERO
 
 var _target: Node3D
 var _yaw: float = 0.0
@@ -14,6 +15,9 @@ var _pitch: float = deg_to_rad(-18.0)
 func _ready() -> void:
 	add_to_group("camera")
 	current = is_active
+
+func set_aim_offset(offset: Vector3) -> void:
+	aim_offset = offset
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
@@ -26,7 +30,7 @@ func _physics_process(delta: float) -> void:
 		_target = get_tree().get_first_node_in_group("player") as Node3D
 	if _target == null:
 		return
-	var focus: Vector3 = _target.global_position + Vector3(0.0, 1.0, 0.0)
+	var focus: Vector3 = _target.global_position + Vector3(0.0, 1.0, 0.0) + aim_offset
 	var dir: Vector3 = Vector3(
 		sin(_yaw) * cos(_pitch),
 		-sin(_pitch),

@@ -11,16 +11,21 @@ extends CharacterBody3D
 @export var step_offset: float = 0.35
 @export var slope_limit_deg: float = 45.0
 @export var fall_y: float = -8.0
+@export var push_force: float = 40.0
 
 var _spawn_position: Vector3 = Vector3.ZERO
 var _coyote: float = 0.0
 var _buffer: float = 0.0
+var _visual: Node3D
+var _anim_state: String = "idle"
+var _anim_time: float = 0.0
 
 func _ready() -> void:
 	add_to_group("player")
 	floor_max_angle = deg_to_rad(slope_limit_deg)
 	floor_snap_length = step_offset
 	_spawn_position = global_position
+	_visual = get_node_or_null("MeshShape") as Node3D
 
 func _physics_process(delta: float) -> void:
 	if global_position.y < fall_y:
@@ -58,9 +63,56 @@ func _physics_process(delta: float) -> void:
 		velocity.y = sqrt(2.0 * gravity * jump_height)
 		_buffer = 0.0
 		_coyote = 0.0
+	var pre_slide_velocity: Vector3 = velocity
+	_try_step_up(Vector3(velocity.x, 0.0, velocity.z) * delta)
 	move_and_slide()
+	for i in range(get_slide_collision_count()):
+		var collision: KinematicCollision3D = get_slide_collision(i)
+		var body: RigidBody3D = collision.get_collider() as RigidBody3D
+		if body != null and direction.length() > 0.05:
+			body.apply_central_impulse(direction.normalized() * push_force * delta)
+	_update_animation(delta, is_on_floor(), Vector2(pre_slide_velocity.x, pre_slide_velocity.z).length())
 	if Input.is_action_just_pressed("restart"):
 		get_tree().reload_current_scene()
+
+func _try_step_up(horizontal: Vector3) -> void:
+	if horizontal.length() < 0.0005 or not is_on_floor():
+		return
+	if not test_move(global_transform, horizontal):
+		return
+	var step_up: Vector3 = Vector3(0.0, step_offset + 0.02, 0.0)
+	var up_xf: Transform3D = global_transform.translated(step_up)
+	if test_move(up_xf, horizontal):
+		return
+	var side_xf: Transform3D = up_xf.translated(horizontal * 1.05)
+	var down_col: KinematicCollision3D = KinematicCollision3D.new()
+	if test_move(side_xf, Vector3(0.0, -(step_offset + 0.08), 0.0), down_col):
+		var travel: Vector3 = down_col.get_travel()
+		if travel.y < -0.0005 and absf(travel.y) <= step_offset + 0.08:
+			var normal: Vector3 = down_col.get_normal()
+			if normal.y >= cos(deg_to_rad(slope_limit_deg)):
+				global_position = global_position + step_up + horizontal * 1.05 + travel
+
+func get_anim_state() -> String:
+	return _anim_state
+
+func _update_animation(delta: float, on_floor: bool, horizontal_speed: float) -> void:
+	var next_state: String = "idle"
+	if not on_floor:
+		next_state = "jump"
+	elif horizontal_speed > 0.25:
+		next_state = "run" if Input.is_action_pressed("run") else "walk"
+	if next_state != _anim_state:
+		_anim_state = next_state
+		print("TRIADIA_ANIM:%s" % _anim_state)
+	_anim_time += delta
+	if _visual != null:
+		if _anim_state == "walk" or _anim_state == "run":
+			_visual.position.y = sin(_anim_time * 12.0) * 0.035
+		elif _anim_state == "jump":
+			_visual.position.y = 0.03
+		else:
+			_visual.position.y = 0.0
 
 func set_checkpoint(respawn_position: Vector3) -> void:
 	_spawn_position = respawn_position

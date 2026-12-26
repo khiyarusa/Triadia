@@ -91,7 +91,7 @@ jobs:
       - name: Codegen golden, determinism and headless import
         env:
           TRIADIA_REQUIRE_GODOT: "1"
-        run: cargo test -p codegen --test codegen_tests -- --nocapture
+        run: cargo test -p codegen --tests -- --nocapture
 
   windows-artifact:
     name: Windows app-shell artifact

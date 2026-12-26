@@ -40,6 +40,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var loc: String = TranslationServer.get_locale().to_lower()
 	_locale = "fa" if loc.begins_with("fa") else "en"
+	print("TRIADIA_LOCALE:" + _locale)
 	_font = load("res://fonts/Vazirmatn-Regular.ttf") as Font
 	var root: Control = Control.new()
 	root.name = "HudRoot"
@@ -134,3 +135,37 @@ func show_message(key: String) -> void:
 	_message_label.text = _t(key)
 	_message_label.visible = true
 	_message_timer = 1.5
+
+func has_won() -> bool:
+	return _win_label.visible
+
+func get_score() -> int:
+	return _score
+
+func _build_touch_controls(root: Control) -> void:
+	var pad: Control = Control.new()
+	pad.name = "TouchStickStub"
+	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(pad)
+	_add_touch_button(pad, "◀", 24.0, -120.0, false, "move_left")
+	_add_touch_button(pad, "▶", 100.0, -120.0, false, "move_right")
+	_add_touch_button(pad, "▼", 24.0, -190.0, false, "move_back")
+	_add_touch_button(pad, "▲", -96.0, -120.0, true, "jump")
+
+func _add_touch_button(parent: Control, label: String, x: float, y: float, right_side: bool, action: String) -> void:
+	var btn: Button = Button.new()
+	btn.text = label
+	btn.custom_minimum_size = Vector2(64, 64)
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.anchor_top = 1.0
+	btn.anchor_bottom = 1.0
+	btn.anchor_left = 1.0 if right_side else 0.0
+	btn.anchor_right = 1.0 if right_side else 0.0
+	btn.offset_left = x
+	btn.offset_right = x + 64.0
+	btn.offset_top = y
+	btn.offset_bottom = y + 64.0
+	btn.button_down.connect(func() -> void: Input.action_press(action))
+	btn.button_up.connect(func() -> void: Input.action_release(action))
+	parent.add_child(btn)

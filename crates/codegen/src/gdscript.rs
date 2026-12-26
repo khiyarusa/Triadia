@@ -82,16 +82,21 @@ extends CharacterBody3D
 @export var step_offset: float = 0.35
 @export var slope_limit_deg: float = 45.0
 @export var fall_y: float = -8.0
+@export var push_force: float = 40.0
 
 var _spawn_position: Vector3 = Vector3.ZERO
 var _coyote: float = 0.0
 var _buffer: float = 0.0
+var _visual: Node3D
+var _anim_state: String = "idle"
+var _anim_time: float = 0.0
 
 func _ready() -> void:
 	add_to_group("player")
 	floor_max_angle = deg_to_rad(slope_limit_deg)
 	floor_snap_length = step_offset
 	_spawn_position = global_position
+	_visual = get_node_or_null("MeshShape") as Node3D
 
 func _physics_process(delta: float) -> void:
 	if global_position.y < fall_y:
@@ -129,9 +134,56 @@ func _physics_process(delta: float) -> void:
 		velocity.y = sqrt(2.0 * gravity * jump_height)
 		_buffer = 0.0
 		_coyote = 0.0
+	var pre_slide_velocity: Vector3 = velocity
+	_try_step_up(Vector3(velocity.x, 0.0, velocity.z) * delta)
 	move_and_slide()
+	for i in range(get_slide_collision_count()):
+		var collision: KinematicCollision3D = get_slide_collision(i)
+		var body: RigidBody3D = collision.get_collider() as RigidBody3D
+		if body != null and direction.length() > 0.05:
+			body.apply_central_impulse(direction.normalized() * push_force * delta)
+	_update_animation(delta, is_on_floor(), Vector2(pre_slide_velocity.x, pre_slide_velocity.z).length())
 	if Input.is_action_just_pressed("restart"):
 		get_tree().reload_current_scene()
+
+func _try_step_up(horizontal: Vector3) -> void:
+	if horizontal.length() < 0.0005 or not is_on_floor():
+		return
+	if not test_move(global_transform, horizontal):
+		return
+	var step_up: Vector3 = Vector3(0.0, step_offset + 0.02, 0.0)
+	var up_xf: Transform3D = global_transform.translated(step_up)
+	if test_move(up_xf, horizontal):
+		return
+	var side_xf: Transform3D = up_xf.translated(horizontal * 1.05)
+	var down_col: KinematicCollision3D = KinematicCollision3D.new()
+	if test_move(side_xf, Vector3(0.0, -(step_offset + 0.08), 0.0), down_col):
+		var travel: Vector3 = down_col.get_travel()
+		if travel.y < -0.0005 and absf(travel.y) <= step_offset + 0.08:
+			var normal: Vector3 = down_col.get_normal()
+			if normal.y >= cos(deg_to_rad(slope_limit_deg)):
+				global_position = global_position + step_up + horizontal * 1.05 + travel
+
+func get_anim_state() -> String:
+	return _anim_state
+
+func _update_animation(delta: float, on_floor: bool, horizontal_speed: float) -> void:
+	var next_state: String = "idle"
+	if not on_floor:
+		next_state = "jump"
+	elif horizontal_speed > 0.25:
+		next_state = "run" if Input.is_action_pressed("run") else "walk"
+	if next_state != _anim_state:
+		_anim_state = next_state
+		print("TRIADIA_ANIM:%s" % _anim_state)
+	_anim_time += delta
+	if _visual != null:
+		if _anim_state == "walk" or _anim_state == "run":
+			_visual.position.y = sin(_anim_time * 12.0) * 0.035
+		elif _anim_state == "jump":
+			_visual.position.y = 0.03
+		else:
+			_visual.position.y = 0.0
 
 func set_checkpoint(respawn_position: Vector3) -> void:
 	_spawn_position = respawn_position
@@ -149,6 +201,7 @@ extends Camera3D
 @export var smoothing: float = 8.0
 @export var avoid_walls: bool = true
 @export var is_active: bool = true
+@export var aim_offset: Vector3 = Vector3.ZERO
 
 var _target: Node3D
 var _yaw: float = 0.0
@@ -157,6 +210,9 @@ var _pitch: float = deg_to_rad(-18.0)
 func _ready() -> void:
 	add_to_group("camera")
 	current = is_active
+
+func set_aim_offset(offset: Vector3) -> void:
+	aim_offset = offset
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
@@ -169,7 +225,7 @@ func _physics_process(delta: float) -> void:
 		_target = get_tree().get_first_node_in_group("player") as Node3D
 	if _target == null:
 		return
-	var focus: Vector3 = _target.global_position + Vector3(0.0, 1.0, 0.0)
+	var focus: Vector3 = _target.global_position + Vector3(0.0, 1.0, 0.0) + aim_offset
 	var dir: Vector3 = Vector3(
 		sin(_yaw) * cos(_pitch),
 		-sin(_pitch),
@@ -205,6 +261,7 @@ var _forward: bool = true
 var _wait: float = 0.0
 
 func _ready() -> void:
+	add_to_group("moving_platform")
 	_start_position = position
 
 func _physics_process(delta: float) -> void:
@@ -352,6 +409,7 @@ pub fn hud_script(project: &Project) -> String {
         g.line("process_mode = Node.PROCESS_MODE_ALWAYS");
         g.line("var loc: String = TranslationServer.get_locale().to_lower()");
         g.line("_locale = \"fa\" if loc.begins_with(\"fa\") else \"en\"");
+        g.line("print(\"TRIADIA_LOCALE:\" + _locale)");
         g.line("_font = load(\"res://fonts/Vazirmatn-Regular.ttf\") as Font");
         g.line("var root: Control = Control.new()");
         g.line("root.name = \"HudRoot\"");
@@ -465,6 +523,44 @@ pub fn hud_script(project: &Project) -> String {
         g.line("_message_label.text = _t(key)");
         g.line("_message_label.visible = true");
         g.line("_message_timer = 1.5");
+    });
+    gd.blank();
+    gd.block("func has_won() -> bool:", |g| {
+        g.line("return _win_label.visible");
+    });
+    gd.blank();
+    gd.block("func get_score() -> int:", |g| {
+        g.line("return _score");
+    });
+    gd.blank();
+    gd.block("func _build_touch_controls(root: Control) -> void:", |g| {
+        g.line("var pad: Control = Control.new()");
+        g.line("pad.name = \"TouchStickStub\"");
+        g.line("pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)");
+        g.line("pad.mouse_filter = Control.MOUSE_FILTER_IGNORE");
+        g.line("root.add_child(pad)");
+        g.line("_add_touch_button(pad, \"◀\", 24.0, -120.0, false, \"move_left\")");
+        g.line("_add_touch_button(pad, \"▶\", 100.0, -120.0, false, \"move_right\")");
+        g.line("_add_touch_button(pad, \"▼\", 24.0, -190.0, false, \"move_back\")");
+        g.line("_add_touch_button(pad, \"▲\", -96.0, -120.0, true, \"jump\")");
+    });
+    gd.blank();
+    gd.block("func _add_touch_button(parent: Control, label: String, x: float, y: float, right_side: bool, action: String) -> void:", |g| {
+        g.line("var btn: Button = Button.new()");
+        g.line("btn.text = label");
+        g.line("btn.custom_minimum_size = Vector2(64, 64)");
+        g.line("btn.focus_mode = Control.FOCUS_NONE");
+        g.line("btn.anchor_top = 1.0");
+        g.line("btn.anchor_bottom = 1.0");
+        g.line("btn.anchor_left = 1.0 if right_side else 0.0");
+        g.line("btn.anchor_right = 1.0 if right_side else 0.0");
+        g.line("btn.offset_left = x");
+        g.line("btn.offset_right = x + 64.0");
+        g.line("btn.offset_top = y");
+        g.line("btn.offset_bottom = y + 64.0");
+        g.line("btn.button_down.connect(func() -> void: Input.action_press(action))");
+        g.line("btn.button_up.connect(func() -> void: Input.action_release(action))");
+        g.line("parent.add_child(btn)");
     });
     gd.finish()
 }

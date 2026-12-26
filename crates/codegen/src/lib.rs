@@ -120,6 +120,30 @@ fn input_event_key(code: u32) -> String {
     )
 }
 
+fn joy_motion(axis: u32, value: f64) -> String {
+    format!(
+        "Object(InputEventJoypadMotion,\"resource_local_to_scene\":false,\"resource_name\":\"\",\"device\":0,\"axis\":{axis},\"axis_value\":{value:.1},\"script\":null)"
+    )
+}
+
+fn joy_button(button: u32) -> String {
+    format!(
+        "Object(InputEventJoypadButton,\"resource_local_to_scene\":false,\"resource_name\":\"\",\"device\":0,\"button_index\":{button},\"pressure\":0.0,\"pressed\":false,\"script\":null)"
+    )
+}
+
+fn gamepad_events(action: &str) -> Vec<String> {
+    match action {
+        "move_forward" => vec![joy_motion(1, -1.0), joy_button(11)],
+        "move_back" => vec![joy_motion(1, 1.0), joy_button(12)],
+        "move_left" => vec![joy_motion(0, -1.0), joy_button(13)],
+        "move_right" => vec![joy_motion(0, 1.0), joy_button(14)],
+        "jump" => vec![joy_button(0)],
+        "run" => vec![joy_button(2)],
+        _ => Vec::new(),
+    }
+}
+
 fn build_project_godot(
     project: &Project,
     main_scene_res: &str,
@@ -172,6 +196,7 @@ fn build_project_godot(
                     ));
                 }
             }
+            events.extend(gamepad_events(&action_name));
             if events.is_empty() {
                 continue;
             }
@@ -185,6 +210,12 @@ fn build_project_godot(
 
     out.push_str("[physics]\n\n");
     out.push_str("3d/default_gravity=9.8\n\n");
+    out.push_str("[layer_names]\n\n");
+    out.push_str("3d_physics/layer_1=\"World — جهان\"\n");
+    out.push_str("3d_physics/layer_2=\"Player — بازیکن\"\n");
+    out.push_str("3d_physics/layer_3=\"Enemy — دشمن\"\n");
+    out.push_str("3d_physics/layer_4=\"Trigger — محرک\"\n");
+    out.push_str("3d_physics/layer_5=\"Pickup — جمع‌کردنی\"\n\n");
 
     out.push_str("[rendering]\n\n");
     let method = match project.settings.preset {
