@@ -41,6 +41,7 @@ export const en = {
   'diff.redo': 'Redo',
   'diff.redone': 'Redone.',
   'diff.audit': 'Recorded in the audit log',
+  'diff.warnings': 'Things to check',
 } as const;
 
 export const fa: Record<keyof typeof en, string> = {
@@ -86,6 +87,7 @@ export const fa: Record<keyof typeof en, string> = {
   'diff.redo': 'دوباره انجام بده',
   'diff.redone': 'دوباره انجام شد.',
   'diff.audit': 'در گزارش ممیزی ثبت شد',
+  'diff.warnings': 'چند نکته برای بررسی',
 };
 
 export type Locale = 'fa' | 'en';

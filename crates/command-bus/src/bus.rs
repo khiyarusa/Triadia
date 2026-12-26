@@ -126,6 +126,7 @@ pub struct Transaction {
     base: Project,
     staged: Project,
     commands: Vec<Command>,
+    inverses: Vec<Vec<Command>>,
     actor: Actor,
     warnings: Vec<ValidationIssue>,
     coalesce_key: Option<String>,
@@ -140,6 +141,13 @@ impl Transaction {
 
     pub fn commands(&self) -> &[Command] {
         &self.commands
+    }
+
+    /// Inverse commands computed from pre-state at apply time (one group per
+    /// staged command). The session Undo uses exact snapshots; these inverses
+    /// are available for replay/journal/agent tooling and are contract-tested.
+    pub fn inverses(&self) -> &[Vec<Command>] {
+        &self.inverses
     }
 
     pub fn staged_project(&self) -> &Project {
@@ -198,10 +206,13 @@ impl Transaction {
             ));
         }
         let before = self.staged.clone();
-        if let Err(err) = apply_command(&mut self.staged, &cmd) {
-            self.staged = before;
-            return Err(err);
-        }
+        let inverse = match apply_command(&mut self.staged, &cmd) {
+            Ok(inverse) => inverse,
+            Err(err) => {
+                self.staged = before;
+                return Err(err);
+            }
+        };
         let issues = validate_project(&self.staged);
         if has_errors(&issues) {
             self.staged = before;
@@ -213,6 +224,7 @@ impl Transaction {
             .collect();
         let diff = compute_diff(&before, &self.staged, self.warnings.clone());
         self.commands.push(cmd);
+        self.inverses.push(inverse);
         Ok(diff)
     }
 
@@ -233,21 +245,28 @@ impl Transaction {
                 ));
                 break;
             }
-            if let Err(err) = apply_command(&mut self.staged, &cmd) {
-                first_err = Some(err);
-                break;
+            match apply_command(&mut self.staged, &cmd) {
+                Ok(inverse) => {
+                    self.commands.push(cmd);
+                    self.inverses.push(inverse);
+                }
+                Err(err) => {
+                    first_err = Some(err);
+                    break;
+                }
             }
-            self.commands.push(cmd);
         }
         if let Some(err) = first_err {
             self.staged = before;
             self.commands.truncate(before_len);
+            self.inverses.truncate(before_len);
             return Err(err);
         }
         let issues = validate_project(&self.staged);
         if has_errors(&issues) {
             self.staged = before;
             self.commands.truncate(before_len);
+            self.inverses.truncate(before_len);
             return Err(validation_error(issues));
         }
         self.warnings = issues
@@ -501,6 +520,7 @@ impl CommandBus {
             base: self.project.clone(),
             staged: self.project.clone(),
             commands: Vec::new(),
+            inverses: Vec::new(),
             actor,
             warnings: Vec::new(),
             coalesce_key: None,

@@ -1,0 +1,32 @@
+    Finished `test` profile [unoptimized] target(s) in 0.10s
+     Running unittests src/lib.rs (target/debug/deps/ir-e9f2be1715d9a40c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ir_tests.rs (target/debug/deps/ir_tests-687dffe7fadf8dea)
+
+running 10 tests
+proptest: FileFailurePersistence::SourceParallel set, but failed to find lib.rs or main.rs
+proptest: FileFailurePersistence::SourceParallel set, but failed to find lib.rs or main.rs
+test arbitrary_component_round_trips ... ok
+proptest: FileFailurePersistence::SourceParallel set, but failed to find lib.rs or main.rs
+test arbitrary_bytes_never_panic_and_error_cleanly ... ok
+test canonical_serialization_is_order_independent ... ok
+test fixture_covers_every_component ... ok
+test full_fixture_round_trip_and_golden ... ok
+test migration_v0_to_v1_matches_golden ... ok
+test newer_schema_is_rejected_with_human_messages ... ok
+test validation_catches_dangling_parent_and_root_mismatch ... ok
+test validation_reports_all_failure_modes_without_panicking ... ok
+test arbitrary_valid_project_round_trips ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+
+   Doc-tests ir
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

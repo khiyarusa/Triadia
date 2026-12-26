@@ -1,0 +1,43 @@
+   Compiling ir v0.1.0 (/home/doppel/Triadia/crates/ir)
+   Compiling command-bus v0.1.0 (/home/doppel/Triadia/crates/command-bus)
+    Finished `test` profile [unoptimized] target(s) in 6.17s
+     Running unittests src/lib.rs (target/debug/deps/command_bus-e1eb55a5af417db8)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/bus_tests.rs (target/debug/deps/bus_tests-abc82aa40e137e62)
+
+running 20 tests
+test agent_transaction_cancel_is_instant_stop_and_does_not_persist_audit ... ok
+test agent_audit_record_persists_with_cost_and_tool ... ok
+test audit_write_failure_rejects_commit_without_changing_hash ... ok
+test broad_delete_requires_confirmation_and_undo_restores_hash ... ok
+test components_and_fields_apply_inverse_exact_hash ... ok
+test broad_commands_require_confirmation_and_leave_hash_on_reject ... ok
+test corrupt_command_json_errors_without_panicking ... ok
+test delete_nodes_inverse_restores_exact_hash ... ok
+test diff_matches_actual_changes_with_fa_en_labels ... ok
+test duplicate_reparent_behavior_asset_apply_inverse_exact_hash ... ok
+test continuous_gesture_coalesces_to_one_undo_step ... ok
+test failed_stage_rolls_back_atomically_and_keeps_prior_stage ... ok
+test internal_inverse_commands_are_rejected_from_outside ... ok
+proptest: FileFailurePersistence::SourceParallel set, but failed to find lib.rs or main.rs
+test every_public_command_apply_inverse_restores_exact_hash ... ok
+test rename_apply_inverse_restores_exact_hash ... ok
+test stale_transaction_is_rejected ... ok
+weak-profile bench: 10000 apply+commit+undo in 0.055s
+test ten_thousand_commands_apply_and_undo_hash ... ok
+test transaction_cancel_leaves_hash_untouched ... ok
+test undo_depth_cap_bounds_history_and_redo_clears_on_new_commit ... ok
+test random_command_sequences_undo_and_redo_exact ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.50s
+
+   Doc-tests command_bus
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

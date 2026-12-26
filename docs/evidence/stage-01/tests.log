@@ -1,0 +1,34 @@
+## cargo test -p ir
+    Finished `test` profile [unoptimized] target(s) in 0.09s
+     Running tests/ir_tests.rs (target/debug/deps/ir_tests-687dffe7fadf8dea)
+
+running 10 tests
+test arbitrary_component_round_trips ... ok
+test arbitrary_bytes_never_panic_and_error_cleanly ... ok
+test canonical_serialization_is_order_independent ... ok
+test fixture_covers_every_component ... ok
+test full_fixture_round_trip_and_golden ... ok
+test migration_v0_to_v1_matches_golden ... ok
+test newer_schema_is_rejected_with_human_messages ... ok
+test validation_catches_dangling_parent_and_root_mismatch ... ok
+test validation_reports_all_failure_modes_without_panicking ... ok
+test arbitrary_valid_project_round_trips ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+
+
+## fixture hashes
+1b05ff03cc2ffc9b194362fe98ffaf0b2175cc9f27a2430b316978a7f36598d2  crates/ir/fixtures/blank.canonical.json
+7af7ac97c4a5467c939493878cc55fdabbfc0bdf21a454b4a93ade9b03e5c3e6  crates/ir/fixtures/full_scene.canonical.json
+d3796586ed4bb87dd3d6b3dc0698c05d92bddc6dce4db199e6ed9d1d013c4770  crates/ir/fixtures/full_scene.hash
+f7c5210db34796d8b9ff13515d073a64fe187382ba911353866a6ae5c7d5fd2c  crates/ir/fixtures/v0_legacy.hash
+8b648969641f84e7753da61c41d865c38fa25b7fd8704f4b73eb8fb411a46215  crates/ir/fixtures/v0_legacy.json
+16c98c73db79b1775283f3cb1e53503dc2e22fc277cb162a01f4148399015072  crates/ir/fixtures/v0_legacy.migrated.json
+
+## timing (weak moz1 host)
+
+running 10 tests
+..........
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+ir_tests wall=0.51 s maxrss=39860 KB

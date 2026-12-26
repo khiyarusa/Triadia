@@ -129,9 +129,65 @@ fn app_boots_creates_saves_reopens_and_exits_zero() {
     let (_, reopened2) = request(port, "GET", &format!("/api/projects/{id}"), None);
     let reopened2_json: serde_json::Value = serde_json::from_str(&reopened2).unwrap();
     assert_eq!(reopened2_json["project"]["nameEn"], "Smoke game");
-    assert!(data
-        .join(format!("projects/{id}.triadia/.triadia/audit.jsonl"))
-        .exists());
+    let hash_before_agent = reopened2_json["hash"].as_str().unwrap().to_string();
+    let audit_path = data.join(format!("projects/{id}.triadia/.triadia/audit.jsonl"));
+    assert!(audit_path.exists());
+
+    // Agent path through the same HTTP Command Bus: preview Diff, commit with
+    // actor/tool/cost audit, then Undo restores the exact pre-transaction hash.
+    let agent_commands = serde_json::json!([
+        { "type": "setPreset", "preset": "weak" },
+        { "type": "setProjectName", "nameFa": "بازی دستیار", "nameEn": "Agent game" }
+    ]);
+    let (status, preview) = request(
+        port,
+        "POST",
+        &format!("/api/projects/{id}/commands/preview"),
+        Some(&serde_json::json!({ "commands": agent_commands }).to_string()),
+    );
+    assert_eq!(status, 200, "preview failed: {preview}");
+    let preview_json: serde_json::Value = serde_json::from_str(&preview).unwrap();
+    assert_eq!(preview_json["preview"]["diff"]["changed"], true);
+    assert!(preview_json["preview"]["diff"]["summaryFa"]
+        .as_str()
+        .unwrap()
+        .contains("کیفیت گرافیک"));
+    assert!(preview_json["preview"]["diff"]["summaryEn"]
+        .as_str()
+        .unwrap()
+        .contains("Graphics preset"));
+
+    let (status, agent_done) = request(
+        port,
+        "POST",
+        &format!("/api/projects/{id}/commands"),
+        Some(
+            &serde_json::json!({
+                "commands": agent_commands,
+                "confirmed": true,
+                "actor": { "kind": "agent", "tool": "style_project", "tokenCost": 321 }
+            })
+            .to_string(),
+        ),
+    );
+    assert_eq!(status, 200, "agent command failed: {agent_done}");
+    let agent_json: serde_json::Value = serde_json::from_str(&agent_done).unwrap();
+    assert_eq!(agent_json["outcome"]["audit"]["actorKind"], "agent");
+    assert_eq!(agent_json["outcome"]["audit"]["tool"], "style_project");
+    assert_eq!(agent_json["outcome"]["audit"]["tokenCost"], 321);
+    let hash_after_agent = agent_json["hash"].as_str().unwrap().to_string();
+    assert_ne!(hash_after_agent, hash_before_agent);
+    let audit_raw = std::fs::read_to_string(&audit_path).unwrap();
+    let last_audit: serde_json::Value =
+        serde_json::from_str(audit_raw.lines().last().unwrap()).unwrap();
+    assert_eq!(last_audit["tool"], "style_project");
+    assert_eq!(last_audit["afterHash"], hash_after_agent);
+
+    let (status, agent_undone) = request(port, "POST", &format!("/api/projects/{id}/undo"), None);
+    assert_eq!(status, 200, "agent undo failed: {agent_undone}");
+    let agent_undone_json: serde_json::Value = serde_json::from_str(&agent_undone).unwrap();
+    assert_eq!(agent_undone_json["hash"], hash_before_agent);
+    assert_eq!(agent_undone_json["project"]["nameEn"], "Smoke game");
 
     // Log file was written without leaking anything secret-shaped.
     let log = std::fs::read_to_string(data.join("logs/app.log")).unwrap_or_default();

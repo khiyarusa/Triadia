@@ -99,6 +99,6 @@ is rejected and the IR is untouched.
 
 `crates/command-bus/tests/bus_tests.rs::ten_thousand_commands_apply_and_undo_hash`
 stages, commits, and undoes 10,000 `setTransform` commands on a blank-project
-box scene. Measured on moz1 (weak host, debug test build): ~0.045 s for the
+box scene. Measured on moz1 (weak host, debug test build): ~0.05 s for the
 batch apply+commit+undo (asserted under 20 s); see
 `docs/evidence/stage-02/tests.log`.

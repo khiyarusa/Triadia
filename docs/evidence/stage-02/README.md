@@ -1,11 +1,12 @@
 # Stage 02 evidence — Command Bus: transactions, undo, preview/Diff
 
-- Crate: `crates/command-bus` (`Command` closed enum, `CommandBus`, `Transaction`, `AuditLog`, structured `Diff`).
+- Crate: `crates/command-bus` (`Command` closed enum covering all IR mutations, `CommandBus`, `Transaction`, `AuditLog`, structured `Diff`). Every public command returns its inverse computed from pre-state; internal inverse helpers are rejected from outside the bus (`INTERNAL_COMMAND`).
 - Contract: `docs/COMMANDS.md` (every command, inverse, confirmation class, diff shape, undo/coalescing, audit format, HTTP surface).
-- Atomic transactions: stage on clone, preview Diff, commit swaps atomically; stale transactions rejected; cancel/rollback leaves exact pre-hash.
-- Undo/redo: session-only bounded stack (default 64), exact snapshot restore; continuous drags coalesce via `coalesceKey` into one undo step.
-- Confirmation: bulk delete ≥3 entities, character/spawn/checkpoint/camera/subtree≥3, replace scene and bulk re-material require explicit confirmation (fa/en).
-- Audit: persisted JSONL at `<project>/.triadia/audit.jsonl` with actor user/agent/system, tool name, token cost, reversible flag, before/after hashes; written before state swap.
-- Tests: 11/11 command-bus tests pass including hash-equality apply+inverse, undo/redo property test, stale rejection, confirmation, coalescing, audit, and 10,000-command weak-host benchmark (~0.045 s batch apply+commit+undo). See `tests.log`.
-- App shell: all mutations go through HTTP Command Bus routes; direct `/save` is closed (`405 USE_COMMAND_BUS`); smoke test creates project → command rename → reopen → undo → audit file exists.
-- Screenshots from the running app (real preview dialog, fa RTL dark / en LTR light): `docs/evidence/stage-02/diff-fa.png`, `docs/evidence/stage-02/diff-en.png`.
+- Atomic transactions: stage on clone, preview Diff, commit swaps atomically; stale transactions rejected (`STALE_TRANSACTION`); cancel/rollback leaves exact pre-hash; failed stage/command rolls back atomically.
+- Undo/redo: session-only bounded stack (default 64; depth-cap test), exact snapshot restore and hash equality; continuous drags coalesce via `coalesceKey` into one undo step; new commit clears redo.
+- Confirmation: bulk delete ≥3 entities, character/spawn/checkpoint/camera/subtree≥3, replace scene and bulk re-material require explicit confirmation (fa/en); rejected actions leave the project hash unchanged.
+- Audit: persisted JSONL at `<project>/.triadia/audit.jsonl` with actor user/agent/system, tool name, token cost, reversible flag, before/after hashes; written before state swap; failed audit write rejects the commit and leaves the IR untouched; cancelling an agent transaction writes nothing.
+- Tests: 20/20 command-bus tests pass (`tests.log`), including apply→inverse exact hash for every public command, undo/redo property test, stale rejection, confirmations, internal rejection, failed-stage rollback, failed-audit rollback, corrupt command JSON rejection, diff accuracy with fa/en labels, coalescing, agent instant-stop cancel, audit persistence, depth cap and the 10,000-command weak-host benchmark (0.055 s batch apply+commit+undo, asserted < 20 s).
+- App shell: all mutations go through HTTP Command Bus routes; direct `/save` is closed (`405 USE_COMMAND_BUS`); smoke (`smoke.log`) creates a project → user command rename → reopen → undo, then runs an agent transaction (`actor.kind=agent`, tool `style_project`, tokenCost 321) with preview Diff, persisted audit line, and Undo restoring the exact pre-transaction hash.
+- UI: preview dialog renders human fa/en diff summaries, localized field values (not raw JSON), warnings, before/after hashes, and Apply → Undo → Redo. Real headless-Chrome run of the flow is in `ui-flow.log`; screenshots from the running app: `diff-fa.png` (fa RTL dark), `diff-en.png` (en LTR light).
+- Weak-profile measurement: moz1 (2 vCPU / 2 GB), debug test build: 10,000 commands apply+commit+undo in 0.055 s; full command-bus test suite wall 2.50 s.

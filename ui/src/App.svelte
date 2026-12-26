@@ -27,8 +27,27 @@
   let diffMessage = $state('');
   let diffCommitted = $state(false);
   let diffUndone = $state(false);
+  let diffWarnings = $state<any[]>([]);
 
   const t = (key: TextKey) => i18n.t(key);
+
+  function formatDiffValue(change: any, value: any): string {
+    const fa = i18n.locale === 'fa';
+    if ((change.field === 'projectName' || change.field === 'sceneName') && Array.isArray(value) && value.length === 2) {
+      return String(fa ? value[0] : value[1]);
+    }
+    if (value === null || value === undefined) return fa ? 'خالی' : 'none';
+    if (typeof value === 'boolean') return value ? (fa ? 'بله' : 'yes') : fa ? 'خیر' : 'no';
+    if (typeof value === 'number') return String(Number.isInteger(value) ? value : Number(value.toFixed(3)));
+    if (typeof value === 'string') return fa ? `«${value}»` : `"${value}"`;
+    if (Array.isArray(value)) {
+      return value.map((item) => formatDiffValue(change, item)).join(fa ? '، ' : ', ');
+    }
+    if (typeof value === 'object' && typeof value.type === 'string') {
+      return fa ? 'قطعه عوض می‌شه' : 'component changes';
+    }
+    return fa ? 'مقدار عوض می‌شه' : 'value changes';
+  }
 
   function applyChrome() {
     document.documentElement.lang = i18n.locale;
@@ -134,6 +153,7 @@
     diffCommitted = false;
     diffUndone = false;
     diffPreview = null;
+    diffWarnings = [];
     try {
       const created = await fetch('/api/projects', {
         method: 'POST',
@@ -154,6 +174,7 @@
       if (!res.ok) throw new Error(data?.error?.messageEn || 'preview failed');
       diffPreview = data.preview.diff;
       diffConfirmation = data.preview.confirmation;
+      diffWarnings = data.preview.warnings ?? [];
     } catch (e) {
       diffError = t('diff.error');
     } finally {
@@ -348,14 +369,23 @@
                 {#each diffPreview.changedFields as change}
                   <div class="diff-item">
                     <span class="atag">{i18n.locale === 'fa' ? change.labelFa : change.labelEn}</span>
-                    <span class="diff-old">{JSON.stringify(change.old)}</span>
-                    <span class="diff-arrow">←</span>
-                    <span class="diff-new">{JSON.stringify(change.new)}</span>
+                    <span>{change.targetName}</span>
+                    <span class="diff-old">{formatDiffValue(change, change.old)}</span>
+                    <span class="diff-arrow">{i18n.dir() === 'rtl' ? '←' : '→'}</span>
+                    <span class="diff-new">{formatDiffValue(change, change.new)}</span>
                   </div>
                 {/each}
               </div>
             {/if}
           </div>
+          {#if diffWarnings.length}
+            <div class="diff-warnings">
+              <h3>{t('diff.warnings')}</h3>
+              {#each diffWarnings as warning}
+                <p>{i18n.locale === 'fa' ? warning.messageFa : warning.messageEn}</p>
+              {/each}
+            </div>
+          {/if}
           <div class="hash-row num">
             <span>{t('diff.before')}: {diffPreview.beforeHash.slice(0, 10)}…</span>
             <span>{t('diff.after')}: {diffPreview.afterHash.slice(0, 10)}…</span>
@@ -784,15 +814,31 @@
 
   .diff-old {
     font-family: var(--font-mono);
-    direction: ltr;
     color: var(--danger);
     text-decoration: line-through;
   }
 
   .diff-new {
     font-family: var(--font-mono);
-    direction: ltr;
     color: var(--ok);
+  }
+
+  .diff-warnings {
+    margin-top: 12px;
+    padding: 8px 12px;
+    border: 1px solid color-mix(in srgb, var(--warn, #d79b2f) 45%, var(--line));
+    border-radius: 8px;
+    font-size: 12px;
+  }
+
+  .diff-warnings h3 {
+    margin: 0 0 4px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .diff-warnings p {
+    margin: 3px 0;
   }
 
   .hash-row {
