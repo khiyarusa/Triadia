@@ -1,15 +1,19 @@
 use crate::datadir::AppPaths;
 use crate::logging::{log_event, read_tail};
 use crate::projects::ProjectStore;
+use command_bus::{Actor, BusError, Command, CommandBus};
 use serde_json::{json, Value};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
 
 pub struct AppState {
     pub paths: AppPaths,
     pub store: ProjectStore,
     pub ui_dir: PathBuf,
+    pub buses: Mutex<BTreeMap<String, CommandBus>>,
 }
 
 impl AppState {
@@ -19,6 +23,7 @@ impl AppState {
             store: ProjectStore::new(paths.clone()),
             paths,
             ui_dir,
+            buses: Mutex::new(BTreeMap::new()),
         })
     }
 }
@@ -172,68 +177,264 @@ fn handle(mut request: Request, state: &AppState) {
         return;
     }
 
-    if method == Method::Get && path.starts_with("/api/projects/") {
-        let id = path.trim_start_matches("/api/projects/").to_string();
-        match state.store.load(&id) {
-            Ok(project) => respond_json(request, 200, &json!({ "project": project })),
-            Err(e) => respond_json(request, 404, &json!({ "error": e })),
+    if path.starts_with("/api/projects/") {
+        let rest = path.trim_start_matches("/api/projects/");
+        let mut parts = rest.split('/');
+        let id = parts.next().unwrap_or("").to_string();
+        let tail: Vec<&str> = parts.collect();
+        if id.is_empty() {
+            respond_json(request, 400, &json!({"error": "missing project id"}));
+            return;
         }
-        return;
-    }
+        let action = tail.join("/");
 
-    if method == Method::Post && path.starts_with("/api/projects/") && path.ends_with("/save") {
-        let id = path
-            .trim_start_matches("/api/projects/")
-            .trim_end_matches("/save")
-            .trim_end_matches('/')
-            .to_string();
-        let raw = match read_body(&mut request) {
-            Ok(b) => b,
-            Err(e) => {
-                respond_json(request, 400, &json!({"error": e}));
-                return;
-            }
-        };
-        let body: Value = match serde_json::from_slice(&raw) {
-            Ok(v) => v,
-            Err(e) => {
-                respond_json(request, 400, &json!({"error": e.to_string()}));
-                return;
-            }
-        };
-        let project_value = body.get("project").cloned().unwrap_or(body);
-        match serde_json::from_value::<ir::Project>(project_value) {
-            Ok(mut project) => {
-                if project.id != id {
-                    respond_json(request, 400, &json!({"error": "project id mismatch"}));
-                    return;
-                }
-                project.ir_version = ir::IR_SCHEMA_VERSION;
-                let issues = ir::validate_project(&project);
-                if ir::has_errors(&issues) {
-                    // Saving a loaded-and-edited copy must still reject hard errors,
-                    // but a deliberate migration/save path only warns.
+        if method == Method::Get && action.is_empty() {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let issues = ir::validate_project(bus.project());
+                    let history = bus.history_summary();
+                    let audit: Vec<_> =
+                        bus.audit_entries().iter().rev().take(50).cloned().collect();
                     respond_json(
                         request,
-                        422,
-                        &json!({"error": "invalid project", "issues": issues}),
+                        200,
+                        &json!({
+                            "project": bus.project(),
+                            "issues": issues,
+                            "history": history,
+                            "audit": audit,
+                            "hash": bus.project_hash(),
+                        }),
                     );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Get && action == "history" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => respond_json(
+                    request,
+                    200,
+                    &json!({
+                        "history": bus.history_summary(),
+                        "audit": bus.audit_entries(),
+                        "hash": bus.project_hash(),
+                    }),
+                ),
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "commands/preview" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
                     return;
                 }
-                match state.store.save(&project) {
-                    Ok(()) => {
-                        log_event("info", "project.save", &[("id", &project.id)]);
-                        respond_json(request, 200, &json!({ "ok": true }));
-                    }
-                    Err(e) => respond_json(request, 500, &json!({ "error": e })),
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let commands = match parse_commands(&body) {
+                Ok(c) => c,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
                 }
+            };
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => match bus.preview_transaction(&commands) {
+                    Ok(preview) => respond_json(request, 200, &json!({ "preview": preview })),
+                    Err(err) => respond_bus_error(request, &err),
+                },
+                Err((status, err)) => respond_json(request, status, &err),
             }
-            Err(e) => respond_json(request, 400, &json!({"error": e.to_string()})),
+            return;
         }
-        return;
+
+        if method == Method::Post && action == "commands" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let commands = match parse_commands(&body) {
+                Ok(c) => c,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let confirmed = body
+                .get("confirmed")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let actor: Actor = body
+                .get("actor")
+                .cloned()
+                .and_then(|v| serde_json::from_value(v).ok())
+                .unwrap_or_else(Actor::user);
+            let coalesce = body
+                .get("coalesceKey")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string());
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let mut txn = bus.begin(actor);
+                    if coalesce.is_some() {
+                        txn.set_coalesce_key(coalesce);
+                    }
+                    let result = txn.stage_batch(commands).and_then(|_| {
+                        let bus_ref: &mut CommandBus = bus;
+                        // stage_batch held no borrow; commit swaps atomically.
+                        let staged = bus_ref;
+                        let txn = txn;
+                        txn.commit(staged, confirmed)
+                    });
+                    match result {
+                        Ok(outcome) => {
+                            if let Err(e) = state.store.save(bus.project()) {
+                                log_event("error", "project.save", &[("id", &id), ("error", &e)]);
+                                respond_json(request, 500, &json!({"error": e}));
+                                return;
+                            }
+                            log_event(
+                                "info",
+                                "project.command",
+                                &[("id", &id), ("hash", &outcome.hash)],
+                            );
+                            respond_json(
+                                request,
+                                200,
+                                &json!({
+                                    "outcome": outcome,
+                                    "history": bus.history_summary(),
+                                    "hash": bus.project_hash(),
+                                }),
+                            );
+                        }
+                        Err(err) => respond_bus_error(request, &err),
+                    }
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && (action == "undo" || action == "redo") {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let result = if action == "undo" {
+                        bus.undo()
+                    } else {
+                        bus.redo()
+                    };
+                    match result {
+                        Ok(_) => {
+                            if let Err(e) = state.store.save(bus.project()) {
+                                respond_json(request, 500, &json!({"error": e}));
+                                return;
+                            }
+                            log_event(
+                                "info",
+                                "project.history",
+                                &[("id", &id), ("action", &action)],
+                            );
+                            respond_json(
+                                request,
+                                200,
+                                &json!({
+                                    "project": bus.project(),
+                                    "history": bus.history_summary(),
+                                    "hash": bus.project_hash(),
+                                    "audit": bus.audit_entries().iter().rev().take(20).cloned().collect::<Vec<_>>(),
+                                }),
+                            );
+                        }
+                        Err(err) => respond_bus_error(request, &err),
+                    }
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "save" {
+            respond_json(
+                request,
+                405,
+                &json!({
+                    "error": {
+                        "code": "USE_COMMAND_BUS",
+                        "messageFa": "ذخیرهٔ مستقیم پروژه بسته‌ست؛ همهٔ تغییرها باید از مسیر فرمان‌ها برن.",
+                        "messageEn": "Direct project saving is closed; all changes must go through the Command Bus."
+                    }
+                }),
+            );
+            return;
+        }
     }
 
     let _ = request.respond(Response::from_string("not found").with_status_code(404));
+}
+
+fn ensure_bus<'a>(
+    state: &AppState,
+    buses: &'a mut BTreeMap<String, CommandBus>,
+    id: &str,
+) -> Result<&'a mut CommandBus, (u16, Value)> {
+    if !buses.contains_key(id) {
+        let project = state.store.load(id).map_err(|e| {
+            (
+                404u16,
+                json!({"error": {"code": "PROJECT_NOT_FOUND", "messageFa": "این پروژه پیدا نشد.", "messageEn": e}}),
+            )
+        })?;
+        let audit_path = state
+            .store
+            .project_dir(id)
+            .join(".triadia")
+            .join("audit.jsonl");
+        let bus = CommandBus::with_audit_path(project, audit_path)
+            .map_err(|e| (500u16, json!({"error": e})))?;
+        buses.insert(id.to_string(), bus);
+    }
+    Ok(buses.get_mut(id).unwrap())
+}
+
+fn parse_commands(body: &Value) -> Result<Vec<Command>, String> {
+    if let Some(arr) = body.get("commands").and_then(|v| v.as_array()) {
+        return serde_json::from_value(Value::Array(arr.clone()))
+            .map_err(|e| format!("invalid commands: {e}"));
+    }
+    if let Some(cmd) = body.get("command") {
+        let one: Command =
+            serde_json::from_value(cmd.clone()).map_err(|e| format!("invalid command: {e}"))?;
+        return Ok(vec![one]);
+    }
+    let one: Command =
+        serde_json::from_value(body.clone()).map_err(|e| format!("invalid command: {e}"))?;
+    Ok(vec![one])
+}
+
+fn respond_bus_error(request: Request, err: &BusError) {
+    let status = match err.code.as_str() {
+        "CONFIRMATION_REQUIRED" | "STALE_TRANSACTION" => 409,
+        "VALIDATION_FAILED" => 422,
+        "NOTHING_TO_UNDO" | "NOTHING_TO_REDO" => 404,
+        _ => 400,
+    };
+    respond_json(request, status, &json!({ "error": err }));
 }
 
 #[cfg(test)]

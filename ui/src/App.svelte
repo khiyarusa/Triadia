@@ -17,6 +17,16 @@
   let showLogs = $state(false);
   let logs = $state<string[]>([]);
   let logError = $state('');
+  let showDiff = $state(false);
+  let diffPreview = $state<any>(null);
+  let diffConfirmation = $state<any>(null);
+  let diffCommands = $state<any[]>([]);
+  let diffProjectId = $state('');
+  let diffBusy = $state(false);
+  let diffError = $state('');
+  let diffMessage = $state('');
+  let diffCommitted = $state(false);
+  let diffUndone = $state(false);
 
   const t = (key: TextKey) => i18n.t(key);
 
@@ -69,6 +79,144 @@
     loadLogs();
   }
 
+  function demoCommands() {
+    return [
+      {
+        type: 'createNode',
+        sceneId: null,
+        node: {
+          id: 'n-demo-platform',
+          parentId: null,
+          name: 'Sample platform',
+          transform: { position: [0, 0.25, 0], rotationEulerDeg: [0, 0, 0], scale: [1, 1, 1] },
+          kind: 'platform',
+          components: [
+            { type: 'mesh', shape: { kind: 'box', size: [4, 0.5, 4] } },
+            {
+              type: 'material',
+              color: '#ff8a3d',
+              roughness: 0.62,
+              metalness: 0.08,
+              emissive: '#000000',
+              emissiveStrength: 0,
+              textureAssetId: null,
+              transparency: 0,
+              uvScale: 1
+            },
+            {
+              type: 'collider',
+              shape: 'box',
+              size: [4, 0.5, 4],
+              radius: 0.5,
+              height: 1.5,
+              trigger: false,
+              layer: 'World'
+            }
+          ],
+          visible: true,
+          locked: false,
+          tags: ['demo']
+        }
+      },
+      {
+        type: 'setProjectName',
+        nameFa: 'پروژهٔ نمونه',
+        nameEn: 'Sample project'
+      }
+    ];
+  }
+
+  async function openDiffDemo() {
+    showDiff = true;
+    diffBusy = true;
+    diffError = '';
+    diffMessage = '';
+    diffCommitted = false;
+    diffUndone = false;
+    diffPreview = null;
+    try {
+      const created = await fetch('/api/projects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nameFa: 'پروژهٔ تازه', nameEn: 'New project' })
+      });
+      if (!created.ok) throw new Error('create failed');
+      const createdData = await created.json();
+      diffProjectId = createdData.project.id;
+      const commands = demoCommands();
+      diffCommands = commands;
+      const res = await fetch(`/api/projects/${diffProjectId}/commands/preview`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ commands })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error?.messageEn || 'preview failed');
+      diffPreview = data.preview.diff;
+      diffConfirmation = data.preview.confirmation;
+    } catch (e) {
+      diffError = t('diff.error');
+    } finally {
+      diffBusy = false;
+    }
+  }
+
+  async function applyDiff() {
+    diffBusy = true;
+    diffError = '';
+    try {
+      const res = await fetch(`/api/projects/${diffProjectId}/commands`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          commands: diffCommands,
+          confirmed: true,
+          actor: { kind: 'user' }
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error?.messageEn || 'commit failed');
+      diffPreview = data.outcome.diff;
+      diffCommitted = true;
+      diffUndone = false;
+      diffMessage = t('diff.committed');
+    } catch (e) {
+      diffError = t('diff.error');
+    } finally {
+      diffBusy = false;
+    }
+  }
+
+  async function undoDiff() {
+    diffBusy = true;
+    diffError = '';
+    try {
+      const res = await fetch(`/api/projects/${diffProjectId}/undo`, { method: 'POST' });
+      if (!res.ok) throw new Error('undo failed');
+      diffUndone = true;
+      diffMessage = t('diff.undone');
+    } catch (e) {
+      diffError = t('diff.error');
+    } finally {
+      diffBusy = false;
+    }
+  }
+
+  async function redoDiff() {
+    diffBusy = true;
+    diffError = '';
+    try {
+      const res = await fetch(`/api/projects/${diffProjectId}/redo`, { method: 'POST' });
+      if (!res.ok) throw new Error('redo failed');
+      diffUndone = false;
+      diffMessage = t('diff.redone');
+    } catch (e) {
+      diffError = t('diff.error');
+    } finally {
+      diffBusy = false;
+    }
+  }
+
   onMount(() => {
     const params = new URLSearchParams(location.search);
     const queryLang = params.get('lang');
@@ -79,6 +227,9 @@
       queryTheme === 'light' || queryTheme === 'dark' ? queryTheme : storedTheme === 'light' ? 'light' : 'dark';
     applyChrome();
     loadHealth();
+    if (params.get('demo') === 'diff') {
+      openDiffDemo();
+    }
   });
 </script>
 
@@ -131,6 +282,9 @@
           <span>IR v{health.irVersion}</span>
           <span>{health.godotPin}</span>
         </div>
+        <div class="demo-row">
+          <button class="primary" onclick={openDiffDemo}>{t('diff.demoOpen')}</button>
+        </div>
       </section>
     {/if}
   </main>
@@ -150,6 +304,82 @@
         <p class="muted">{t('creator.nameNote')}</p>
         <div class="modal-actions">
           <button class="primary" onclick={() => (showCreator = false)}>{t('common.close')}</button>
+        </div>
+      </div>
+    </div>
+  {/if}
+
+  {#if showDiff}
+    <div class="overlay" role="dialog" aria-modal="true" aria-label={t('diff.title')} onclick={() => (showDiff = false)}>
+      <div class="modal wide diff-modal" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+        <div class="diff-head">
+          <div>
+            <h2>{t('diff.title')}</h2>
+            <p class="muted">{t('diff.subtitle')}</p>
+          </div>
+          <button class="ghost" onclick={() => (showDiff = false)}>{t('diff.close')}</button>
+        </div>
+        {#if diffBusy && !diffPreview}
+          <p class="muted">{t('diff.working')}</p>
+        {:else if diffError}
+          <p class="error-text">{diffError}</p>
+        {:else if diffPreview}
+          <p class="diff-summary">{i18n.locale === 'fa' ? diffPreview.summaryFa : diffPreview.summaryEn}</p>
+          <div class="diff-grid">
+            {#if diffPreview.addedNodes?.length}
+              <div class="diff-block">
+                <h3>{t('diff.added')}</h3>
+                {#each diffPreview.addedNodes as node}
+                  <div class="diff-item"><span class="atag">{node.kind}</span><span>{node.name}</span></div>
+                {/each}
+              </div>
+            {/if}
+            {#if diffPreview.removedNodes?.length}
+              <div class="diff-block">
+                <h3>{t('diff.removed')}</h3>
+                {#each diffPreview.removedNodes as node}
+                  <div class="diff-item"><span class="atag">{node.kind}</span><span>{node.name}</span></div>
+                {/each}
+              </div>
+            {/if}
+            {#if diffPreview.changedFields?.length}
+              <div class="diff-block wide-block">
+                <h3>{t('diff.fields')}</h3>
+                {#each diffPreview.changedFields as change}
+                  <div class="diff-item">
+                    <span class="atag">{i18n.locale === 'fa' ? change.labelFa : change.labelEn}</span>
+                    <span class="diff-old">{JSON.stringify(change.old)}</span>
+                    <span class="diff-arrow">←</span>
+                    <span class="diff-new">{JSON.stringify(change.new)}</span>
+                  </div>
+                {/each}
+              </div>
+            {/if}
+          </div>
+          <div class="hash-row num">
+            <span>{t('diff.before')}: {diffPreview.beforeHash.slice(0, 10)}…</span>
+            <span>{t('diff.after')}: {diffPreview.afterHash.slice(0, 10)}…</span>
+          </div>
+          {#if diffMessage}
+            <p class="ok-text">{diffMessage}</p>
+          {/if}
+          {#if diffCommitted}
+            <p class="muted small">{t('diff.audit')}</p>
+          {/if}
+        {/if}
+        <div class="modal-actions">
+          {#if !diffCommitted && diffPreview}
+            <button class="ghost" onclick={() => (showDiff = false)}>{t('common.cancel')}</button>
+            <button class="primary" disabled={diffBusy} onclick={applyDiff}>{t('diff.apply')}</button>
+          {/if}
+          {#if diffCommitted && !diffUndone}
+            <button class="primary" disabled={diffBusy} onclick={undoDiff}>{t('diff.undo')}</button>
+            <button class="ghost" onclick={() => (showDiff = false)}>{t('diff.close')}</button>
+          {/if}
+          {#if diffUndone}
+            <button class="ghost" disabled={diffBusy} onclick={redoDiff}>{t('diff.redo')}</button>
+            <button class="ghost" onclick={() => (showDiff = false)}>{t('diff.close')}</button>
+          {/if}
         </div>
       </div>
     </div>
@@ -479,5 +709,108 @@
     direction: ltr;
     text-align: left;
     white-space: pre-wrap;
+  }
+
+  .demo-row {
+    margin-top: 18px;
+  }
+
+  .diff-modal {
+    width: min(720px, 100%);
+    max-height: 86vh;
+    overflow: auto;
+  }
+
+  .diff-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .diff-head p {
+    margin: 0;
+  }
+
+  .diff-summary {
+    margin: 14px 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--accent-2) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent-2) 35%, var(--line));
+    line-height: 1.8;
+  }
+
+  .diff-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+  }
+
+  .diff-block {
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+  }
+
+  .wide-block {
+    grid-column: 1 / -1;
+  }
+
+  .diff-block h3 {
+    margin: 0 0 6px;
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .diff-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 0;
+    font-size: 13px;
+  }
+
+  .atag {
+    font-size: 11px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    color: var(--accent);
+  }
+
+  .diff-old {
+    font-family: var(--font-mono);
+    direction: ltr;
+    color: var(--danger);
+    text-decoration: line-through;
+  }
+
+  .diff-new {
+    font-family: var(--font-mono);
+    direction: ltr;
+    color: var(--ok);
+  }
+
+  .hash-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-top: 12px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .ok-text {
+    color: var(--ok);
+    margin: 10px 0 0;
+  }
+
+  .small {
+    font-size: 12px;
+    margin: 6px 0 0;
   }
 </style>

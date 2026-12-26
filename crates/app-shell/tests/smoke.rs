@@ -39,6 +39,10 @@ fn request(port: u16, method: &str, path: &str, body: Option<&str>) -> (u16, Str
     (status, body)
 }
 
+fn save_body_for_denied(project: &serde_json::Value) -> String {
+    serde_json::json!({ "project": project }).to_string()
+}
+
 #[test]
 fn app_boots_creates_saves_reopens_and_exits_zero() {
     let data = std::env::temp_dir().join(format!("triadia-e2e-{}", std::process::id()));
@@ -80,23 +84,54 @@ fn app_boots_creates_saves_reopens_and_exits_zero() {
     assert_eq!(status, 201, "create failed: {created}");
     let parsed: serde_json::Value = serde_json::from_str(&created).unwrap();
     let id = parsed["project"]["id"].as_str().unwrap().to_string();
-    let mut project = parsed["project"].clone();
+    let project = parsed["project"].clone();
 
-    // Save a changed project, then reopen and verify the change survived.
-    project["nameEn"] = serde_json::json!("Smoke game saved");
-    let save_body = serde_json::json!({ "project": project }).to_string();
+    // All mutations go through the Command Bus: rename via command, reopen.
+    assert!(project["nameEn"].is_string());
+    let cmd_body = serde_json::json!({
+        "commands": [{
+            "type": "setProjectName",
+            "nameFa": "بازی آزمایشی تازه",
+            "nameEn": "Smoke game saved"
+        }],
+        "confirmed": true,
+        "actor": { "kind": "user" }
+    })
+    .to_string();
     let (status, saved) = request(
         port,
         "POST",
-        &format!("/api/projects/{id}/save"),
-        Some(&save_body),
+        &format!("/api/projects/{id}/commands"),
+        Some(&cmd_body),
     );
-    assert_eq!(status, 200, "save failed: {saved}");
+    assert_eq!(status, 200, "command failed: {saved}");
 
     let (status, reopened) = request(port, "GET", &format!("/api/projects/{id}"), None);
     assert_eq!(status, 200, "reopen failed: {reopened}");
     let reopened_json: serde_json::Value = serde_json::from_str(&reopened).unwrap();
     assert_eq!(reopened_json["project"]["nameEn"], "Smoke game saved");
+    assert_eq!(reopened_json["history"]["canUndo"], true);
+
+    // Direct save endpoint is closed (locked rule: Command Bus only).
+    let (status, _) = request(
+        port,
+        "POST",
+        &format!("/api/projects/{id}/save"),
+        Some(&save_body_for_denied(&project)),
+    );
+    assert_eq!(status, 405);
+
+    // Undo restores the original name and persists it.
+    let (status, undone) = request(port, "POST", &format!("/api/projects/{id}/undo"), None);
+    assert_eq!(status, 200, "undo failed: {undone}");
+    let undone_json: serde_json::Value = serde_json::from_str(&undone).unwrap();
+    assert_eq!(undone_json["project"]["nameEn"], "Smoke game");
+    let (_, reopened2) = request(port, "GET", &format!("/api/projects/{id}"), None);
+    let reopened2_json: serde_json::Value = serde_json::from_str(&reopened2).unwrap();
+    assert_eq!(reopened2_json["project"]["nameEn"], "Smoke game");
+    assert!(data
+        .join(format!("projects/{id}.triadia/.triadia/audit.jsonl"))
+        .exists());
 
     // Log file was written without leaking anything secret-shaped.
     let log = std::fs::read_to_string(data.join("logs/app.log")).unwrap_or_default();

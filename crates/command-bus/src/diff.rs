@@ -1,0 +1,676 @@
+use crate::command::{component_label_en, component_label_fa, fa_number};
+use ir::types::*;
+use ir::validate::ValidationIssue;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DiffEntity {
+    pub id: String,
+    pub name: String,
+    pub kind: NodeKind,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FieldChange {
+    pub target_id: String,
+    pub target_name: String,
+    pub field: String,
+    pub old: Value,
+    pub new: Value,
+    pub label_fa: String,
+    pub label_en: String,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct BudgetCounts {
+    pub nodes: u32,
+    pub lights: u32,
+    pub triangles: u32,
+    pub particles: u32,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct BudgetDelta {
+    pub old: BudgetCounts,
+    pub new: BudgetCounts,
+    pub nodes_delta: i64,
+    pub lights_delta: i64,
+    pub triangles_delta: i64,
+    pub particles_delta: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Diff {
+    pub before_hash: String,
+    pub after_hash: String,
+    pub changed: bool,
+    pub added_nodes: Vec<DiffEntity>,
+    pub removed_nodes: Vec<DiffEntity>,
+    pub changed_fields: Vec<FieldChange>,
+    pub added_behaviors: Vec<String>,
+    pub removed_behaviors: Vec<String>,
+    pub added_assets: Vec<String>,
+    pub removed_assets: Vec<String>,
+    pub budget_delta: BudgetDelta,
+    pub warnings: Vec<ValidationIssue>,
+    pub human_fa: Vec<String>,
+    pub human_en: Vec<String>,
+    pub summary_fa: String,
+    pub summary_en: String,
+}
+
+pub fn budget_counts(project: &Project) -> BudgetCounts {
+    let mut counts = BudgetCounts::default();
+    for scene in &project.scenes {
+        for node in &scene.nodes {
+            counts.nodes += 1;
+            for component in &node.components {
+                match component {
+                    Component::Light { light_type, .. } if light_type != "ambient" => {
+                        counts.lights += 1
+                    }
+                    Component::Mesh { shape } => {
+                        counts.triangles += ir::types::estimate_triangles(shape)
+                    }
+                    Component::Particle {
+                        amount, emitting, ..
+                    } if *emitting => counts.particles += *amount,
+                    _ => {}
+                }
+            }
+        }
+    }
+    counts
+}
+
+fn node_field_label(field: &str) -> (String, String) {
+    match field {
+        "name" => ("نام".into(), "Name".into()),
+        "position" => ("مکان".into(), "Position".into()),
+        "rotation" => ("چرخش".into(), "Rotation".into()),
+        "scale" => ("اندازه".into(), "Scale".into()),
+        "visible" => ("نمایش".into(), "Visibility".into()),
+        "locked" => ("قفل".into(), "Lock".into()),
+        "parentId" => ("والد".into(), "Parent".into()),
+        "tags" => ("برچسب‌ها".into(), "Tags".into()),
+        "components" => ("قطعه‌ها".into(), "Components".into()),
+        other => (other.to_string(), other.to_string()),
+    }
+}
+
+fn preset_fa(preset: Preset) -> &'static str {
+    match preset {
+        Preset::Weak => "سبک",
+        Preset::Balanced => "متعادل",
+        Preset::Ultra => "فوق‌العاده",
+    }
+}
+
+fn preset_en(preset: Preset) -> &'static str {
+    match preset {
+        Preset::Weak => "weak",
+        Preset::Balanced => "balanced",
+        Preset::Ultra => "ultra",
+    }
+}
+
+fn node_map(project: &Project) -> BTreeMap<&str, &Node> {
+    let mut map = BTreeMap::new();
+    for scene in &project.scenes {
+        for node in &scene.nodes {
+            map.insert(node.id.as_str(), node);
+        }
+    }
+    map
+}
+
+fn scene_map(project: &Project) -> BTreeMap<&str, &Scene> {
+    project.scenes.iter().map(|s| (s.id.as_str(), s)).collect()
+}
+
+fn json_val<T: Serialize>(value: &T) -> Value {
+    serde_json::to_value(value).unwrap_or(Value::Null)
+}
+
+pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>) -> Diff {
+    let before_hash = ir::content_hash(old).unwrap_or_default();
+    let after_hash = ir::content_hash(new).unwrap_or_default();
+    let old_nodes = node_map(old);
+    let new_nodes = node_map(new);
+
+    let mut added_nodes = Vec::new();
+    for (id, node) in &new_nodes {
+        if !old_nodes.contains_key(id) {
+            added_nodes.push(DiffEntity {
+                id: node.id.clone(),
+                name: node.name.clone(),
+                kind: node.kind,
+            });
+        }
+    }
+    let mut removed_nodes = Vec::new();
+    for (id, node) in &old_nodes {
+        if !new_nodes.contains_key(id) {
+            removed_nodes.push(DiffEntity {
+                id: node.id.clone(),
+                name: node.name.clone(),
+                kind: node.kind,
+            });
+        }
+    }
+
+    let mut changed_fields = Vec::new();
+    let mut human_fa = Vec::new();
+    let mut human_en = Vec::new();
+
+    if !added_nodes.is_empty() {
+        let names_fa = added_nodes
+            .iter()
+            .map(|n| n.name.clone())
+            .collect::<Vec<_>>()
+            .join("، ");
+        let names_en = added_nodes
+            .iter()
+            .map(|n| n.name.clone())
+            .collect::<Vec<_>>()
+            .join(", ");
+        human_fa.push(format!(
+            "{} جسم اضافه می‌شه: {}",
+            fa_number(added_nodes.len()),
+            names_fa
+        ));
+        human_en.push(format!(
+            "{} {} added: {}",
+            added_nodes.len(),
+            if added_nodes.len() == 1 {
+                "entity"
+            } else {
+                "entities"
+            },
+            names_en
+        ));
+    }
+    if !removed_nodes.is_empty() {
+        let names_fa = removed_nodes
+            .iter()
+            .map(|n| n.name.clone())
+            .collect::<Vec<_>>()
+            .join("، ");
+        let names_en = removed_nodes
+            .iter()
+            .map(|n| n.name.clone())
+            .collect::<Vec<_>>()
+            .join(", ");
+        human_fa.push(format!(
+            "{} جسم حذف می‌شه: {}",
+            fa_number(removed_nodes.len()),
+            names_fa
+        ));
+        human_en.push(format!(
+            "{} {} removed: {}",
+            removed_nodes.len(),
+            if removed_nodes.len() == 1 {
+                "entity"
+            } else {
+                "entities"
+            },
+            names_en
+        ));
+    }
+
+    for (id, new_node) in &new_nodes {
+        let Some(old_node) = old_nodes.get(id) else {
+            continue;
+        };
+        if old_node.name != new_node.name {
+            changed_fields.push(FieldChange {
+                target_id: new_node.id.clone(),
+                target_name: new_node.name.clone(),
+                field: "name".into(),
+                old: json_val(&old_node.name),
+                new: json_val(&new_node.name),
+                label_fa: "نام".into(),
+                label_en: "Name".into(),
+            });
+            human_fa.push(format!(
+                "اسم «{}» به «{}» عوض می‌شه",
+                old_node.name, new_node.name
+            ));
+            human_en.push(format!(
+                "\"{}\" is renamed to \"{}\"",
+                old_node.name, new_node.name
+            ));
+        }
+        if old_node.transform.position != new_node.transform.position {
+            push_field(
+                &mut changed_fields,
+                &mut human_fa,
+                &mut human_en,
+                new_node,
+                "position",
+                json_val(&old_node.transform.position),
+                json_val(&new_node.transform.position),
+            );
+        }
+        if old_node.transform.rotation_euler_deg != new_node.transform.rotation_euler_deg {
+            push_field(
+                &mut changed_fields,
+                &mut human_fa,
+                &mut human_en,
+                new_node,
+                "rotation",
+                json_val(&old_node.transform.rotation_euler_deg),
+                json_val(&new_node.transform.rotation_euler_deg),
+            );
+        }
+        if old_node.transform.scale != new_node.transform.scale {
+            push_field(
+                &mut changed_fields,
+                &mut human_fa,
+                &mut human_en,
+                new_node,
+                "scale",
+                json_val(&old_node.transform.scale),
+                json_val(&new_node.transform.scale),
+            );
+        }
+        if old_node.visible != new_node.visible {
+            push_field(
+                &mut changed_fields,
+                &mut human_fa,
+                &mut human_en,
+                new_node,
+                "visible",
+                json_val(&old_node.visible),
+                json_val(&new_node.visible),
+            );
+        }
+        if old_node.locked != new_node.locked {
+            push_field(
+                &mut changed_fields,
+                &mut human_fa,
+                &mut human_en,
+                new_node,
+                "locked",
+                json_val(&old_node.locked),
+                json_val(&new_node.locked),
+            );
+        }
+        if old_node.parent_id != new_node.parent_id {
+            push_field(
+                &mut changed_fields,
+                &mut human_fa,
+                &mut human_en,
+                new_node,
+                "parentId",
+                json_val(&old_node.parent_id),
+                json_val(&new_node.parent_id),
+            );
+        }
+        if old_node.tags != new_node.tags {
+            push_field(
+                &mut changed_fields,
+                &mut human_fa,
+                &mut human_en,
+                new_node,
+                "tags",
+                json_val(&old_node.tags),
+                json_val(&new_node.tags),
+            );
+        }
+        if old_node.kind != new_node.kind {
+            changed_fields.push(FieldChange {
+                target_id: new_node.id.clone(),
+                target_name: new_node.name.clone(),
+                field: "kind".into(),
+                old: json_val(&old_node.kind),
+                new: json_val(&new_node.kind),
+                label_fa: "نوع".into(),
+                label_en: "Kind".into(),
+            });
+        }
+        // Components compared by type in sorted order so order changes on
+        // same-type components are still reported.
+        let old_components = components_by_type(old_node);
+        let new_components = components_by_type(new_node);
+        let mut types: BTreeSet<&str> = BTreeSet::new();
+        types.extend(old_components.keys().copied());
+        types.extend(new_components.keys().copied());
+        for comp_type in types {
+            let old_value = old_components.get(comp_type).copied();
+            let new_value = new_components.get(comp_type).copied();
+            if old_value != new_value {
+                let label_fa = component_label_fa(comp_type);
+                let label_en = component_label_en(comp_type);
+                changed_fields.push(FieldChange {
+                    target_id: new_node.id.clone(),
+                    target_name: new_node.name.clone(),
+                    field: format!("component:{comp_type}"),
+                    old: old_value.map(json_val).unwrap_or(Value::Null),
+                    new: new_value.map(json_val).unwrap_or(Value::Null),
+                    label_fa: label_fa.to_string(),
+                    label_en: label_en.to_string(),
+                });
+                human_fa.push(format!("«{}» روی «{}» عوض می‌شه", label_fa, new_node.name));
+                human_en.push(format!("{} on \"{}\" changes", label_en, new_node.name));
+            }
+        }
+        // Preservation of lock: validation handles references; fields above
+        // cover every visible node difference.
+    }
+
+    // Environment changes per scene.
+    let old_scenes = scene_map(old);
+    let new_scenes = scene_map(new);
+    for (scene_id, old_scene) in &old_scenes {
+        if let Some(new_scene) = new_scenes.get(scene_id) {
+            if old_scene.environment != new_scene.environment {
+                changed_fields.push(FieldChange {
+                    target_id: new_scene.id.clone(),
+                    target_name: new_scene.name_en.clone(),
+                    field: "environment".into(),
+                    old: json_val(&old_scene.environment),
+                    new: json_val(&new_scene.environment),
+                    label_fa: "محیط صحنه".into(),
+                    label_en: "Scene environment".into(),
+                });
+                human_fa.push("محیط صحنه عوض می‌شه".into());
+                human_en.push("Scene environment changes".into());
+            }
+            if old_scene.name_fa != new_scene.name_fa || old_scene.name_en != new_scene.name_en {
+                changed_fields.push(FieldChange {
+                    target_id: new_scene.id.clone(),
+                    target_name: new_scene.name_en.clone(),
+                    field: "sceneName".into(),
+                    old: json_val(&(&old_scene.name_fa, &old_scene.name_en)),
+                    new: json_val(&(&new_scene.name_fa, &new_scene.name_en)),
+                    label_fa: "اسم صحنه".into(),
+                    label_en: "Scene name".into(),
+                });
+            }
+        }
+    }
+
+    // Behaviors.
+    let old_beh: BTreeMap<&str, &BehaviorDef> =
+        old.behaviors.iter().map(|b| (b.id.as_str(), b)).collect();
+    let new_beh: BTreeMap<&str, &BehaviorDef> =
+        new.behaviors.iter().map(|b| (b.id.as_str(), b)).collect();
+    let mut added_behaviors = Vec::new();
+    let mut removed_behaviors = Vec::new();
+    for (id, b) in &new_beh {
+        if !old_beh.contains_key(id) {
+            added_behaviors.push(b.card_kind.clone());
+        }
+    }
+    for (id, b) in &old_beh {
+        if !new_beh.contains_key(id) {
+            removed_behaviors.push(b.card_kind.clone());
+        }
+    }
+    for (id, old_b) in &old_beh {
+        if let Some(new_b) = new_beh.get(id) {
+            if old_b != new_b {
+                changed_fields.push(FieldChange {
+                    target_id: new_b.target_node_id.clone(),
+                    target_name: new_b.card_kind.clone(),
+                    field: format!("behavior:{id}"),
+                    old: json_val(*old_b),
+                    new: json_val(*new_b),
+                    label_fa: "تنظیمات رفتار".into(),
+                    label_en: "Behavior settings".into(),
+                });
+                human_fa.push(format!(
+                    "رفتار «{}» عوض می‌شه",
+                    card_kind_fa(&new_b.card_kind)
+                ));
+                human_en.push(format!("Behavior \"{}\" changes", new_b.card_kind));
+            }
+        }
+    }
+    if !added_behaviors.is_empty() {
+        human_fa.push(format!(
+            "{} رفتار اضافه می‌شه: {}",
+            fa_number(added_behaviors.len()),
+            added_behaviors
+                .iter()
+                .map(|c| card_kind_fa(c))
+                .collect::<Vec<_>>()
+                .join("، ")
+        ));
+        human_en.push(format!(
+            "{} behavior(s) added: {}",
+            added_behaviors.len(),
+            added_behaviors.join(", ")
+        ));
+    }
+    if !removed_behaviors.is_empty() {
+        human_fa.push(format!(
+            "{} رفتار حذف می‌شه: {}",
+            fa_number(removed_behaviors.len()),
+            removed_behaviors
+                .iter()
+                .map(|c| card_kind_fa(c))
+                .collect::<Vec<_>>()
+                .join("، ")
+        ));
+        human_en.push(format!(
+            "{} behavior(s) removed: {}",
+            removed_behaviors.len(),
+            removed_behaviors.join(", ")
+        ));
+    }
+
+    // Assets.
+    let old_assets: BTreeMap<&str, &AssetRef> =
+        old.assets.iter().map(|a| (a.id.as_str(), a)).collect();
+    let new_assets: BTreeMap<&str, &AssetRef> =
+        new.assets.iter().map(|a| (a.id.as_str(), a)).collect();
+    let mut added_assets = Vec::new();
+    let mut removed_assets = Vec::new();
+    for (id, a) in &new_assets {
+        if !old_assets.contains_key(id) {
+            added_assets.push(a.original_name.clone().if_empty(&a.id).to_string());
+            human_fa.push(format!(
+                "دارایی «{}» با مجوز {} اضافه می‌شه",
+                a.original_name.clone().if_empty(&a.id),
+                a.licence
+            ));
+            human_en.push(format!(
+                "Asset \"{}\" installs with licence {}",
+                a.original_name.clone().if_empty(&a.id),
+                a.licence
+            ));
+        }
+    }
+    for (id, a) in &old_assets {
+        if !new_assets.contains_key(id) {
+            removed_assets.push(a.original_name.clone().if_empty(&a.id).to_string());
+            human_fa.push(format!(
+                "دارایی «{}» برداشته می‌شه",
+                a.original_name.clone().if_empty(&a.id)
+            ));
+            human_en.push(format!(
+                "Asset \"{}\" is removed",
+                a.original_name.clone().if_empty(&a.id)
+            ));
+        }
+    }
+
+    // Settings.
+    if old.settings.preset != new.settings.preset {
+        changed_fields.push(FieldChange {
+            target_id: "settings".into(),
+            target_name: "preset".into(),
+            field: "preset".into(),
+            old: json_val(&old.settings.preset),
+            new: json_val(&new.settings.preset),
+            label_fa: "کیفیت گرافیک".into(),
+            label_en: "Graphics preset".into(),
+        });
+        human_fa.push(format!(
+            "کیفیت گرافیک از {} به {} عوض می‌شه",
+            preset_fa(old.settings.preset),
+            preset_fa(new.settings.preset)
+        ));
+        human_en.push(format!(
+            "Graphics preset changes from {} to {}",
+            preset_en(old.settings.preset),
+            preset_en(new.settings.preset)
+        ));
+    }
+    if old.settings.advanced != new.settings.advanced {
+        changed_fields.push(FieldChange {
+            target_id: "settings".into(),
+            target_name: "advanced".into(),
+            field: "advanced".into(),
+            old: json_val(&old.settings.advanced),
+            new: json_val(&new.settings.advanced),
+            label_fa: "تنظیمات پیشرفته".into(),
+            label_en: "Advanced graphics".into(),
+        });
+        human_fa.push("تنظیمات پیشرفتهٔ گرافیک عوض می‌شه".into());
+        human_en.push("Advanced graphics settings change".into());
+    }
+    if old.settings.export != new.settings.export {
+        changed_fields.push(FieldChange {
+            target_id: "settings".into(),
+            target_name: "export".into(),
+            field: "export".into(),
+            old: json_val(&old.settings.export),
+            new: json_val(&new.settings.export),
+            label_fa: "تنظیمات خروجی".into(),
+            label_en: "Export settings".into(),
+        });
+        human_fa.push("تنظیمات خروجی عوض می‌شه".into());
+        human_en.push("Export settings change".into());
+    }
+    if old.name_fa != new.name_fa || old.name_en != new.name_en {
+        changed_fields.push(FieldChange {
+            target_id: "project".into(),
+            target_name: "project".into(),
+            field: "projectName".into(),
+            old: json_val(&(&old.name_fa, &old.name_en)),
+            new: json_val(&(&new.name_fa, &new.name_en)),
+            label_fa: "اسم پروژه".into(),
+            label_en: "Project name".into(),
+        });
+        human_fa.push("اسم پروژه عوض می‌شه".into());
+        human_en.push("Project name changes".into());
+    }
+    if old.strings != new.strings {
+        changed_fields.push(FieldChange {
+            target_id: "project".into(),
+            target_name: "strings".into(),
+            field: "strings".into(),
+            old: json_val(&old.strings),
+            new: json_val(&new.strings),
+            label_fa: "متن‌های بازی".into(),
+            label_en: "Game texts".into(),
+        });
+        human_fa.push("متن‌های بازی عوض می‌شن".into());
+        human_en.push("Game texts change".into());
+    }
+
+    let old_budget = budget_counts(old);
+    let new_budget = budget_counts(new);
+    let budget_delta = BudgetDelta {
+        old: old_budget,
+        new: new_budget,
+        nodes_delta: new_budget.nodes as i64 - old_budget.nodes as i64,
+        lights_delta: new_budget.lights as i64 - old_budget.lights as i64,
+        triangles_delta: new_budget.triangles as i64 - old_budget.triangles as i64,
+        particles_delta: new_budget.particles as i64 - old_budget.particles as i64,
+    };
+
+    let changed = before_hash != after_hash;
+    if human_fa.is_empty() {
+        human_fa.push("تغییری در پروژه نیست".into());
+        human_en.push("No changes to the project".into());
+    }
+    let summary_fa = human_fa.join("؛ ");
+    let summary_en = human_en.join("; ");
+
+    Diff {
+        before_hash,
+        after_hash,
+        changed,
+        added_nodes,
+        removed_nodes,
+        changed_fields,
+        added_behaviors,
+        removed_behaviors,
+        added_assets,
+        removed_assets,
+        budget_delta,
+        warnings,
+        human_fa,
+        human_en,
+        summary_fa,
+        summary_en,
+    }
+}
+
+fn push_field(
+    changed_fields: &mut Vec<FieldChange>,
+    human_fa: &mut Vec<String>,
+    human_en: &mut Vec<String>,
+    node: &Node,
+    field: &str,
+    old: Value,
+    new: Value,
+) {
+    let (label_fa, label_en) = node_field_label(field);
+    changed_fields.push(FieldChange {
+        target_id: node.id.clone(),
+        target_name: node.name.clone(),
+        field: field.to_string(),
+        old,
+        new,
+        label_fa: label_fa.clone(),
+        label_en: label_en.clone(),
+    });
+    human_fa.push(format!("{} «{}» عوض می‌شه", label_fa, node.name));
+    human_en.push(format!("{} of \"{}\" changes", label_en, node.name));
+}
+
+fn components_by_type(node: &Node) -> BTreeMap<&'static str, &Component> {
+    let mut map = BTreeMap::new();
+    for c in &node.components {
+        map.insert(crate::command::component_type_name(c), c);
+    }
+    map
+}
+
+pub fn card_kind_fa(kind: &str) -> String {
+    match kind {
+        "player_move" => "حرکت بازیکن".into(),
+        "collectible" => "جمع‌کردنی".into(),
+        "patrol_enemy" => "دشمن گشتی".into(),
+        "moving_platform" => "سکوی متحرک".into(),
+        "goal_win" => "برد مرحله".into(),
+        "respawn_fall" => "شروع دوباره بعد از افتادن".into(),
+        "checkpoint" => "چک‌پوینت".into(),
+        other => other.to_string(),
+    }
+}
+
+trait IfEmpty {
+    fn if_empty<'a>(&'a self, fallback: &'a str) -> &'a str;
+}
+impl IfEmpty for String {
+    fn if_empty<'a>(&'a self, fallback: &'a str) -> &'a str {
+        if self.trim().is_empty() {
+            fallback
+        } else {
+            self.as_str()
+        }
+    }
+}

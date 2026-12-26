@@ -1,0 +1,104 @@
+# Command Bus contract (stage 02)
+
+Every IR mutation — human editor action or in-tool agent tool — goes through
+`command_bus::CommandBus`. No other code path writes the IR directly (the
+HTTP `/save` endpoint is closed and returns `USE_COMMAND_BUS`).
+
+## Transactions
+
+- `bus.begin(actor)` returns a `Transaction` with a clone of the current IR.
+- `txn.stage(cmd)` (or `txn.stage_batch(commands)`) applies commands to the
+  staged copy, computes the inverse from pre-state, validates, and returns a
+  structured `Diff`. On error the staged state rolls back to before the
+  command/batch.
+- `txn.preview()` returns `{ diff, confirmation, warnings, beforeHash,
+  afterHash }` without changing the session.
+- `txn.commit(&mut bus, confirmed)` checks confirmation, stale base hash,
+  validation, writes the audit record first, then atomically swaps the IR,
+  pushes one history entry and clears redo. A failed commit leaves the
+  session hash unchanged.
+- `txn.cancel()` / `txn.rollback()` discards the transaction; the session
+  stays at the exact pre-transaction hash (instant-stop hook).
+- One writer at a time: a transaction staged against an older hash is rejected
+  with `STALE_TRANSACTION` (fa/en), so UI/agent edits cannot silently clobber.
+
+## Commands, inverses and confirmation classes
+
+Confirmation classes: `direct` (normal edit), `confirm` (broad/destructive;
+`is_confirmation_worthy` returns true and commit requires `confirmed: true`).
+
+| Command | Effect | Inverse (computed at apply time) | Class |
+|---|---|---|---|
+| `createNode` | Adds entity to scene, maintains root ids | `deleteNodes(id)` | direct |
+| `deleteNodes` | Removes entities + descendants, spawns, targeting behaviors and behavior components | `restoreNodes` (full removed nodes, spawns, behaviors, components at original indexes) | confirm if ≥3 nodes, a character/spawn/checkpoint/camera, or subtree ≥3 |
+| `duplicateNodes` | Deterministic copies via `stable_id(namespace, id)` | `deleteNodes(new ids)` | direct |
+| `reparentNode` | Changes parent, cycle-checked, updates root ids | `reparentNode(old parent)` | direct |
+| `renameNode` | Sets display name | `renameNode(old name)` | direct |
+| `setTransform` | Sets position/rotation/scale | `setTransform(old transform)` | direct |
+| `setVisible` / `setLocked` | Toggles flags | old bool | direct |
+| `setTags` | Replaces tags | old tags | direct |
+| `addComponent` | Inserts component (optional index) | `removeComponentAt(index)` | direct |
+| `removeComponent` | Removes component of type | `addComponent(old component, old index)` | direct |
+| `setComponentField` | Sets typed field on component | `setComponentAtIndex(old component)` | direct |
+| `addBehaviorCard` / `setBehaviorCard` | Adds/replaces behavior definition | remove / previous definition | direct |
+| `removeBehaviorCard` | Removes definition | `addBehaviorCard(old def)` | direct |
+| `installAsset` / `removeAsset` | Adds/removes provenance record | remove / old record | direct |
+| `setTexture` | Sets material texture asset id | old texture id | direct |
+| `setEnvironment` | Replaces scene environment | old environment | direct |
+| `setPreset` | weak / balanced / ultra | old preset | direct |
+| `setAdvancedGraphics` | Hidden advanced values | old values | direct |
+| `setProjectName` | fa/en project title | old titles | direct |
+| `setStrings` | Replaces locale string map | old map or `removeLocale` | direct |
+| `setExportSettings` | Windows/Android export presets | old export settings | direct |
+| `setSceneName` | fa/en scene title | old titles | direct |
+| `setSpawnPoints` | Replaces spawn list | old list | direct |
+| `setInputMap` | Replaces input action bindings | old map | direct |
+| `setAudioSettings` | Replaces audio volumes | old settings | direct |
+| `replaceScene` | Replaces whole scene (`scene.id` must match) | replace with old scene | **confirm** |
+| `bulkRematerial` | Bulk changes color/roughness/metalness | `restoreComponents` (old material per node) | **confirm** |
+| `restoreNodes`, `restoreComponents`, `setComponentAtIndex`, `removeLocale`, `removeComponentAt` | Internal inverse helpers | n/a | rejected from UI/agent (`INTERNAL_COMMAND`) |
+
+## Diff preview
+
+`Diff` (`command_bus::diff`) contains before/after hashes, changed flag,
+added/removed entities, field changes (old/new JSON + fa/en labels),
+added/removed behaviors/assets, budget deltas, validation warnings, human
+fa/en summary and sentence lists. The UI renders the same structure in both
+languages; raw JSON is never shown as the primary diff.
+
+## Undo, redo and coalescing
+
+- Session-only bounded stacks (default depth cap 64). Undo restores the exact
+  `before` snapshot; redo restores the exact `after` snapshot — hash equality
+  is asserted by tests.
+- Continuous gestures call `txn.set_coalesce_key(Some("drag:<node>"))`; commits
+  with the same key merge into the previous history entry so one drag is one
+  undo step.
+- A new commit clears the redo stack.
+
+## Audit log
+
+Each commit and undo/redo appends a JSON-lines record to
+`<project>/.triadia/audit.jsonl` (written atomically before state swap):
+`id`, `transactionId`, `timestampMs`, `actorKind` (`user`/`agent`/`system`),
+`tool`, `labelFa`/`labelEn`, `commandKinds`, `tokenCost`, `reversible`,
+`beforeHash`, `afterHash`, `parentTransactionId`. The log contains no secrets
+and is loaded on session start. If writing the audit record fails, the commit
+is rejected and the IR is untouched.
+
+## HTTP surface (app-shell)
+
+- `POST /api/projects/:id/commands/preview` `{ commands: [...] }` → `{ preview }`
+- `POST /api/projects/:id/commands` `{ commands, confirmed, actor, coalesceKey }`
+  → `{ outcome, history, hash }`; `409` on confirmation/stale, `422` on validation.
+- `POST /api/projects/:id/undo` / `redo` → `{ project, history, hash, audit }`
+- `GET /api/projects/:id` → `{ project, issues, history, audit, hash }`
+- `POST /api/projects/:id/save` is closed with `405 USE_COMMAND_BUS`.
+
+## Weak-profile benchmark
+
+`crates/command-bus/tests/bus_tests.rs::ten_thousand_commands_apply_and_undo_hash`
+stages, commits, and undoes 10,000 `setTransform` commands on a blank-project
+box scene. Measured on moz1 (weak host, debug test build): ~0.045 s for the
+batch apply+commit+undo (asserted under 20 s); see
+`docs/evidence/stage-02/tests.log`.
