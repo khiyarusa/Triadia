@@ -165,7 +165,6 @@ Android toolchain pins: JDK 17 (Eclipse Temurin 17 LTS); Android SDK platform AP
 | @rolldown/pluginutils | 1.1.2 | MIT |
 | @sveltejs/acorn-typescript | 1.0.13 | MIT |
 | @sveltejs/load-config | 0.2.4 | MIT |
-| @sveltejs/ts-content-mapper | 0.2.2 | MIT |
 | @sveltejs/vite-plugin-svelte | 7.4.0 | MIT |
 | @tweenjs/tween.js | 23.1.3 | MIT |
 | @types/chai | 5.2.3 | MIT |
@@ -174,7 +173,6 @@ Android toolchain pins: JDK 17 (Eclipse Temurin 17 LTS); Android SDK platform AP
 | @types/stats.js | 0.17.4 | MIT |
 | @types/three | 0.188.0 | MIT |
 | @types/webxr | 0.5.24 | MIT |
-| @typescript/typescript-linux-x64 | 7.1.2 | Apache-2.0 |
 | @vitest/mocker | 5.1.2 | MIT |
 | @vitest/spy | 5.1.2 | MIT |
 | acorn | 8.19.2 | MIT |
@@ -188,7 +186,6 @@ Android toolchain pins: JDK 17 (Eclipse Temurin 17 LTS); Android SDK platform AP
 | chokidar | 4.0.3 | MIT |
 | data-urls | 8.0.0 | MIT |
 | decimal.js | 10.6.0 | MIT |
-| dedent-js | 1.0.1 | MIT |
 | detect-libc | 2.1.2 | Apache-2.0 |
 | devalue | 6.0.4 | MIT |
 | entities | 9.0.0 | BSD-2-Clause |
@@ -227,12 +224,10 @@ Android toolchain pins: JDK 17 (Eclipse Temurin 17 LTS); Android SDK platform AP
 | rolldown | 1.6.0 | MIT |
 | sade | 1.8.1 | MIT |
 | saxes | 6.0.0 | ISC |
-| scule | 1.3.0 | MIT |
 | source-map-js | 1.3.0 | BSD-3-Clause |
 | std-env | 4.3.0 | MIT |
 | svelte | 5.63.0 | MIT |
 | svelte-check | 4.8.2 | MIT |
-| svelte2tsx | 0.7.68 | MIT |
 | three | 0.188.0 | MIT |
 | tinybench | 6.2.6 | MIT |
 | tinyexec | 1.6.0 | MIT |
@@ -241,13 +236,11 @@ Android toolchain pins: JDK 17 (Eclipse Temurin 17 LTS); Android SDK platform AP
 | tldts-core | 7.6.10 | MIT |
 | tough-cookie | 6.1.1 | BSD-3-Clause |
 | tr46 | 7.0.0 | MIT |
-| typescript | 7.1.2 | Apache-2.0 |
+| typescript | 5.9.3 | Apache-2.0 |
 | undici | 8.14.1 | MIT |
 | vite | 8.4.6 | MIT |
 | vitefu | 1.1.4 | MIT |
 | vitest | 5.1.2 | MIT |
-| vscode-jsonrpc | 10.0.0 | MIT |
-| vscode-jsonrpc | 8.2.1 | MIT |
 | w3c-xmlserializer | 6.0.0 | MIT |
 | webidl-conversions | 8.0.1 | BSD-2-Clause |
 | whatwg-mimetype | 5.0.0 | MIT |
