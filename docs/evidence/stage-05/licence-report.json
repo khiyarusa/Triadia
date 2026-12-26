@@ -1,0 +1,88 @@
+{
+  "product": "Triadia",
+  "projectNameFa": "کارگاه دارایی",
+  "projectNameEn": "Asset workshop",
+  "irVersion": 1,
+  "engine": "Godot Engine 4.8-stable — MIT licence (engine, Play and export runtime)",
+  "fonts": "Vazirmatn v33.003 — SIL Open Font License 1.1 (bundled fa/en font)",
+  "assets": [
+    {
+      "assetId": "asset-903f04285305",
+      "name": "brick_wall_001_diffuse_1k.png",
+      "kind": "texture",
+      "source": "Poly Haven",
+      "sourceUrl": "https://polyhaven.com/a/brick_wall_001",
+      "author": "Rob Tuytel, Dimitrios Savva",
+      "licence": "CC0 1.0 Universal",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "licenceEvidence": "CC0 confirmed on the Poly Haven asset API listing and polyhaven.com/license (verified 2026-12-26)",
+      "retrievedAt": "2026-12-26",
+      "sha256": "903f042853052b3b4dcbf9a511d688b77983f5af641a3effbb2e130d159daed0",
+      "sizeBytes": 1782607,
+      "triangles": 0,
+      "optimizedVariants": [],
+      "attribution": "none required (CC0 1.0 Universal)",
+      "verification": "verified"
+    },
+    {
+      "assetId": "asset-6d48a7e3bd9f",
+      "name": "rigged_anim.gltf",
+      "kind": "model",
+      "source": "User-supplied",
+      "sourceUrl": "user-supplied://local/rigged_anim.gltf",
+      "author": "You",
+      "licence": "user-supplied, rights asserted by user",
+      "licenceUrl": "",
+      "licenceEvidence": "User confirmed they have the rights to use this file at import time.",
+      "retrievedAt": "2026-12-26",
+      "sha256": "6d48a7e3bd9f7346879654d3f206a6dea49c6d6fe24a3737ee03c86b60040880",
+      "sizeBytes": 3361,
+      "triangles": 1,
+      "optimizedVariants": [],
+      "attribution": "rigged_anim.gltf — You (user-supplied, rights asserted by user)",
+      "verification": "verified"
+    },
+    {
+      "assetId": "asset-8c7d00d5780e",
+      "name": "tone.wav",
+      "kind": "audio",
+      "source": "User-supplied",
+      "sourceUrl": "user-supplied://local/tone.wav",
+      "author": "You",
+      "licence": "user-supplied, rights asserted by user",
+      "licenceUrl": "",
+      "licenceEvidence": "User confirmed they have the rights to use this file at import time.",
+      "retrievedAt": "2026-12-26",
+      "sha256": "8c7d00d5780e03cd220e3c81f3701edc29db214e68ac9a58c265003544c8aa4e",
+      "sizeBytes": 11068,
+      "triangles": 0,
+      "optimizedVariants": [
+        "normalized"
+      ],
+      "attribution": "tone.wav — You (user-supplied, rights asserted by user)",
+      "verification": "verified"
+    },
+    {
+      "assetId": "asset-483d87947edb",
+      "name": "Facade023A_1K-PNG_Color.png",
+      "kind": "material",
+      "source": "ambientCG",
+      "sourceUrl": "https://ambientcg.com/view?id=Facade023A",
+      "author": "ambientCG",
+      "licence": "CC0 1.0 Universal",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "licenceEvidence": "CC0 confirmed on ambientcg.com/license and the asset API record (verified 2026-12-26)",
+      "retrievedAt": "2026-12-26",
+      "sha256": "483d87947edb629dece83661e9a137e109cee4353b6577ba7933361fb7048190",
+      "sizeBytes": 568825,
+      "triangles": 0,
+      "optimizedVariants": [
+        "512x512"
+      ],
+      "attribution": "none required (CC0 1.0 Universal)",
+      "verification": "verified"
+    }
+  ],
+  "warnings": [],
+  "blocked": false
+}

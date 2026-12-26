@@ -1,0 +1,167 @@
+{
+  "manifestVersion": 1,
+  "assets": [
+    {
+      "id": "asset-903f04285305",
+      "hash": "903f042853052b3b4dcbf9a511d688b77983f5af641a3effbb2e130d159daed0",
+      "kind": "texture",
+      "path": "assets/903f042853052b3b4dcbf9a511d688b77983f5af641a3effbb2e130d159daed0.png",
+      "sourceUrl": "https://polyhaven.com/a/brick_wall_001",
+      "licence": "CC0 1.0 Universal",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "author": "Rob Tuytel, Dimitrios Savva",
+      "retrievedAt": "2026-12-26",
+      "originalName": "brick_wall_001_diffuse_1k.png",
+      "optimizedVariants": []
+    },
+    {
+      "id": "asset-6d48a7e3bd9f",
+      "hash": "6d48a7e3bd9f7346879654d3f206a6dea49c6d6fe24a3737ee03c86b60040880",
+      "kind": "model",
+      "path": "assets/6d48a7e3bd9f7346879654d3f206a6dea49c6d6fe24a3737ee03c86b60040880.gltf",
+      "sourceUrl": "user-supplied://local/rigged_anim.gltf",
+      "licence": "user-supplied, rights asserted by user",
+      "licenceUrl": "",
+      "author": "You",
+      "retrievedAt": "2026-12-26",
+      "originalName": "rigged_anim.gltf",
+      "optimizedVariants": []
+    },
+    {
+      "id": "asset-8c7d00d5780e",
+      "hash": "8c7d00d5780e03cd220e3c81f3701edc29db214e68ac9a58c265003544c8aa4e",
+      "kind": "audio",
+      "path": "assets/8c7d00d5780e03cd220e3c81f3701edc29db214e68ac9a58c265003544c8aa4e.wav",
+      "sourceUrl": "user-supplied://local/tone.wav",
+      "licence": "user-supplied, rights asserted by user",
+      "licenceUrl": "",
+      "author": "You",
+      "retrievedAt": "2026-12-26",
+      "originalName": "tone.wav",
+      "optimizedVariants": [
+        "normalized"
+      ]
+    }
+  ],
+  "records": {
+    "asset-6d48a7e3bd9f": {
+      "assetId": "asset-6d48a7e3bd9f",
+      "displayName": "rigged_anim.gltf",
+      "kind": "model",
+      "source": "User-supplied",
+      "sourceUrl": "user-supplied://local/rigged_anim.gltf",
+      "author": "You",
+      "licence": "user-supplied, rights asserted by user",
+      "licenceUrl": "",
+      "licenceEvidence": "User confirmed they have the rights to use this file at import time.",
+      "retrievedAt": "2026-12-26",
+      "sha256": "6d48a7e3bd9f7346879654d3f206a6dea49c6d6fe24a3737ee03c86b60040880",
+      "format": "gltf",
+      "originalName": "rigged_anim.gltf",
+      "sizeBytes": 3361,
+      "optimizedBytes": 3361,
+      "triangles": 1,
+      "textureWidth": 0,
+      "textureHeight": 0,
+      "textureColourSpace": "",
+      "textureFormat": "",
+      "textureMaps": [],
+      "audioDurationSecs": 0.0,
+      "audioSampleRate": 0,
+      "rigBones": 2,
+      "animations": [
+        {
+          "name": "Walk",
+          "durationSecs": 1.0,
+          "channels": 1
+        }
+      ],
+      "morphTargets": 1,
+      "thumbnail": "thumbnails/6d48a7e3bd9f7346879654d3f206a6dea49c6d6fe24a3737ee03c86b60040880.png",
+      "optimizedVariants": [],
+      "componentFiles": [],
+      "warningsFa": [
+        "بعضی مش‌ها نرمال ندارن؛ نورپردازی ممکنه تخت به نظر برسه."
+      ],
+      "warningsEn": [
+        "Some meshes have no NORMAL attribute; lighting may look flat."
+      ],
+      "attribution": "rigged_anim.gltf — You (user-supplied, rights asserted by user)",
+      "verification": "verified"
+    },
+    "asset-8c7d00d5780e": {
+      "assetId": "asset-8c7d00d5780e",
+      "displayName": "tone.wav",
+      "kind": "audio",
+      "source": "User-supplied",
+      "sourceUrl": "user-supplied://local/tone.wav",
+      "author": "You",
+      "licence": "user-supplied, rights asserted by user",
+      "licenceUrl": "",
+      "licenceEvidence": "User confirmed they have the rights to use this file at import time.",
+      "retrievedAt": "2026-12-26",
+      "sha256": "8c7d00d5780e03cd220e3c81f3701edc29db214e68ac9a58c265003544c8aa4e",
+      "format": "wav",
+      "originalName": "tone.wav",
+      "sizeBytes": 11068,
+      "optimizedBytes": 11068,
+      "triangles": 0,
+      "textureWidth": 0,
+      "textureHeight": 0,
+      "textureColourSpace": "",
+      "textureFormat": "",
+      "textureMaps": [],
+      "audioDurationSecs": 0.25,
+      "audioSampleRate": 22050,
+      "rigBones": 0,
+      "animations": [],
+      "morphTargets": 0,
+      "thumbnail": "thumbnails/8c7d00d5780e03cd220e3c81f3701edc29db214e68ac9a58c265003544c8aa4e.png",
+      "optimizedVariants": [
+        "normalized"
+      ],
+      "componentFiles": [
+        "assets/650559119763077a389319685214cb9ee8d4c541e664eaa6938b419735fd88b9.wav"
+      ],
+      "warningsFa": [],
+      "warningsEn": [],
+      "attribution": "tone.wav — You (user-supplied, rights asserted by user)",
+      "verification": "verified"
+    },
+    "asset-903f04285305": {
+      "assetId": "asset-903f04285305",
+      "displayName": "brick_wall_001_diffuse_1k.png",
+      "kind": "texture",
+      "source": "Poly Haven",
+      "sourceUrl": "https://polyhaven.com/a/brick_wall_001",
+      "author": "Rob Tuytel, Dimitrios Savva",
+      "licence": "CC0 1.0 Universal",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "licenceEvidence": "CC0 confirmed on the Poly Haven asset API listing and polyhaven.com/license (verified 2026-12-26)",
+      "retrievedAt": "2026-12-26",
+      "sha256": "903f042853052b3b4dcbf9a511d688b77983f5af641a3effbb2e130d159daed0",
+      "format": "png",
+      "originalName": "brick_wall_001_diffuse_1k.png",
+      "sizeBytes": 1782607,
+      "optimizedBytes": 1782607,
+      "triangles": 0,
+      "textureWidth": 1024,
+      "textureHeight": 1024,
+      "textureColourSpace": "srgb",
+      "textureFormat": "png",
+      "textureMaps": [],
+      "audioDurationSecs": 0.0,
+      "audioSampleRate": 0,
+      "rigBones": 0,
+      "animations": [],
+      "morphTargets": 0,
+      "thumbnail": "thumbnails/903f042853052b3b4dcbf9a511d688b77983f5af641a3effbb2e130d159daed0.png",
+      "optimizedVariants": [],
+      "componentFiles": [],
+      "warningsFa": [],
+      "warningsEn": [],
+      "attribution": "none required (CC0 1.0 Universal)",
+      "verification": "verified"
+    }
+  }
+}

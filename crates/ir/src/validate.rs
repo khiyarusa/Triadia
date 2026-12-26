@@ -122,39 +122,43 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
                 ),
             ));
         } else {
-            let lic = asset.licence.to_ascii_lowercase();
-            if lic == "unknown" || lic == "unlicensed" || lic == "all rights reserved" {
-                issues.push(issue(
-                    IssueSeverity::Error,
-                    "LICENCE_UNKNOWN",
-                    None,
-                    format!("assets[{}].licence", asset.id),
-                    format!(
-                        "مجوز دارایی «{}» نامشخصه و به‌طور پیش‌فرض مسدوده.",
-                        asset.original_name.if_empty(&asset.id)
-                    ),
-                    format!(
-                        "Asset \"{}\" has an unknown licence and is blocked by default.",
-                        asset.original_name.if_empty(&asset.id)
-                    ),
-                ));
-            } else if lic != "cc0" {
-                issues.push(issue(
-                    IssueSeverity::Warning,
-                    "LICENCE_NON_CC0",
-                    None,
-                    format!("assets[{}].licence", asset.id),
-                    format!(
-                        "مجوز دارایی «{}» {} است، نه CC0؛ در گزارش خروجی ثبت می‌شه.",
-                        asset.original_name.if_empty(&asset.id),
-                        asset.licence
-                    ),
-                    format!(
-                        "Asset \"{}\" is licensed {} rather than CC0; it will be listed in the export report.",
-                        asset.original_name.if_empty(&asset.id),
-                        asset.licence
-                    ),
-                ));
+            use crate::licence::{classify_licence, LicenceVerdict};
+            match classify_licence(&asset.licence) {
+                LicenceVerdict::Blocked => {
+                    issues.push(issue(
+                        IssueSeverity::Error,
+                        "LICENCE_UNKNOWN",
+                        None,
+                        format!("assets[{}].licence", asset.id),
+                        format!(
+                            "مجوز دارایی «{}» نامشخص یا محدودکننده‌ست و به‌طور پیش‌فرض مسدوده.",
+                            asset.original_name.if_empty(&asset.id)
+                        ),
+                        format!(
+                            "Asset \"{}\" has an unknown or restrictive licence and is blocked by default.",
+                            asset.original_name.if_empty(&asset.id)
+                        ),
+                    ));
+                }
+                LicenceVerdict::Attribution | LicenceVerdict::UserSupplied => {
+                    issues.push(issue(
+                        IssueSeverity::Warning,
+                        "LICENCE_NON_CC0",
+                        None,
+                        format!("assets[{}].licence", asset.id),
+                        format!(
+                            "مجوز دارایی «{}» {} است، نه CC0؛ در گزارش خروجی ثبت می‌شه.",
+                            asset.original_name.if_empty(&asset.id),
+                            asset.licence
+                        ),
+                        format!(
+                            "Asset \"{}\" is licensed {} rather than CC0; it will be listed in the export report.",
+                            asset.original_name.if_empty(&asset.id),
+                            asset.licence
+                        ),
+                    ));
+                }
+                LicenceVerdict::Cc0 => {}
             }
         }
     }

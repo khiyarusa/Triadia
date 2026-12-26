@@ -91,15 +91,7 @@ impl ProjectStore {
             format!("{json}\n").as_bytes(),
         )
         .map_err(|e| e.to_string())?;
-        let manifest = serde_json::to_string_pretty(&serde_json::json!({
-            "assets": project.assets,
-        }))
-        .map_err(|e| e.to_string())?;
-        atomic_write(
-            &dir.join("assets.manifest.json"),
-            format!("{manifest}\n").as_bytes(),
-        )
-        .map_err(|e| e.to_string())?;
+        asset_pipeline::sync_manifest(&dir, &project.assets)?;
         for (lang, map) in &project.strings {
             if !lang
                 .chars()

@@ -245,3 +245,45 @@ proptest! {
         let _ = parse_project_bytes(&bytes);
     }
 }
+
+#[test]
+fn asset_licence_gate_blocks_restrictive_licences_and_warns_non_cc0() {
+    use ir::types::{AssetKind, AssetRef};
+    use ir::{validate_project, IssueSeverity};
+    let mut project = ir::blank_project("proj-licence", "مجوز", "Licence");
+    let make = |id: &str, licence: &str| AssetRef {
+        id: id.into(),
+        hash: "a".repeat(64),
+        kind: AssetKind::Texture,
+        path: format!("assets/{id}.png"),
+        source_url: "https://example.invalid/a.png".into(),
+        licence: licence.into(),
+        licence_url: String::new(),
+        author: "Tester".into(),
+        retrieved_at: "2026-12-26".into(),
+        original_name: format!("{id}.png"),
+        optimized_variants: vec![],
+    };
+    project.assets.push(make("asset-cc0", "CC0 1.0 Universal"));
+    assert!(validate_project(&project)
+        .iter()
+        .all(|i| i.severity != IssueSeverity::Error));
+    project.assets.push(make("asset-by", "CC BY 4.0"));
+    let issues = validate_project(&project);
+    assert!(issues
+        .iter()
+        .any(|i| i.code == "LICENCE_NON_CC0" && i.severity == IssueSeverity::Warning));
+    assert!(issues.iter().all(|i| i.severity != IssueSeverity::Error));
+    for blocked in ["CC BY-NC 4.0", "CC BY-ND 4.0", "CC BY-SA 4.0", "unknown"] {
+        let mut p = project.clone();
+        p.assets.retain(|a| a.id != "asset-by");
+        p.assets.push(make("asset-blocked", blocked));
+        let issues = validate_project(&p);
+        assert!(
+            issues
+                .iter()
+                .any(|i| i.code == "LICENCE_UNKNOWN" && i.severity == IssueSeverity::Error),
+            "{blocked} should be blocked"
+        );
+    }
+}

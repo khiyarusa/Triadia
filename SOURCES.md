@@ -71,6 +71,12 @@ SHA-256 values are recorded in `docs/pins.json` and checked by
   (https://sketchfab.com/features/download); account/download terms apply.
   Slice: browse-and-link only, not enabled for agent downloads.
 
+Stage 05 registry snapshot: `crates/asset-pipeline/fixtures/registry_snapshot.json`
+holds 16 curated real CC0 assets (8 Poly Haven 1K PNG textures, 8 ambientCG 1K
+PNG material bundles) with metadata, thumbnail and download URLs verbatim from
+the public APIs on 2026-12-26. Kenney returned HTTP 403 to automated fetches on
+2026-12-26 and is listed as browse-and-link only for the slice; no scraping.
+
 Every downloaded/installed asset records source URL, author, licence,
 download date and SHA-256 in the project's `assets.manifest.json` and licence
 report. Unknown-licence content is blocked by default.

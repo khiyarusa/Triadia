@@ -47,6 +47,7 @@ Android toolchain pins: JDK 17 (Eclipse Temurin 17 LTS); Android SDK platform AP
 | bit-vec | 0.10.2 | Apache-2.0 OR MIT | crates.io |
 | bitflags | 2.13.2 | MIT OR Apache-2.0 | crates.io |
 | blake3 | 1.8.9 | CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception | crates.io |
+| block-buffer | 0.12.3 | MIT OR Apache-2.0 | crates.io |
 | borsh | 1.9.0 | MIT OR Apache-2.0 | crates.io |
 | borsh-derive | 1.9.0 | Apache-2.0 | crates.io |
 | bumpalo | 3.20.4 | MIT OR Apache-2.0 | crates.io |
@@ -60,10 +61,13 @@ Android toolchain pins: JDK 17 (Eclipse Temurin 17 LTS); Android SDK platform AP
 | chunked_transfer | 1.5.0 | MIT OR Apache-2.0 | crates.io |
 | codegen | 0.1.0 | MIT | workspace |
 | command-bus | 0.1.0 | MIT | workspace |
+| const-oid | 0.10.3 | Apache-2.0 OR MIT | crates.io |
 | constant_time_eq | 0.6.2 | CC0-1.0 OR MIT-0 OR Apache-2.0 | crates.io |
 | core_detect | 1.0.0 | MIT/Apache-2.0 | crates.io |
 | cpufeatures | 0.3.2 | MIT OR Apache-2.0 | crates.io |
 | crc32fast | 1.5.6 | MIT OR Apache-2.0 | crates.io |
+| crypto-common | 0.2.2 | MIT OR Apache-2.0 | crates.io |
+| digest | 0.11.3 | MIT OR Apache-2.0 | crates.io |
 | equivalent | 1.0.3 | Apache-2.0 OR MIT | crates.io |
 | errno | 0.3.15 | MIT OR Apache-2.0 | crates.io |
 | fastrand | 2.5.0 | Apache-2.0 OR MIT | crates.io |
@@ -77,6 +81,7 @@ Android toolchain pins: JDK 17 (Eclipse Temurin 17 LTS); Android SDK platform AP
 | getrandom | 0.4.4 | MIT OR Apache-2.0 | crates.io |
 | hashbrown | 0.17.2 | MIT OR Apache-2.0 | crates.io |
 | httpdate | 1.0.4 | MIT OR Apache-2.0 | crates.io |
+| hybrid-array | 0.4.16 | MIT OR Apache-2.0 | crates.io |
 | image | 0.25.10 | MIT OR Apache-2.0 | crates.io |
 | indexmap | 2.15.0 | Apache-2.0 OR MIT | crates.io |
 | ir | 0.1.0 | MIT | workspace |
@@ -113,6 +118,7 @@ Android toolchain pins: JDK 17 (Eclipse Temurin 17 LTS); Android SDK platform AP
 | serde_derive | 1.0.230 | MIT OR Apache-2.0 | crates.io |
 | serde_json | 1.0.157 | MIT OR Apache-2.0 | crates.io |
 | sha1_smol | 1.0.1 | BSD-3-Clause | crates.io |
+| sha2 | 0.11.3 | MIT OR Apache-2.0 | crates.io |
 | sharded-slab | 0.1.7 | MIT | crates.io |
 | shlex | 2.0.1 | MIT OR Apache-2.0 | crates.io |
 | simd-adler32 | 0.3.10 | MIT | crates.io |
@@ -132,6 +138,7 @@ Android toolchain pins: JDK 17 (Eclipse Temurin 17 LTS); Android SDK platform AP
 | tracing-core | 0.1.37 | MIT | crates.io |
 | tracing-serde | 0.2.1 | MIT | crates.io |
 | tracing-subscriber | 0.3.24 | MIT | crates.io |
+| typenum | 1.20.1 | MIT OR Apache-2.0 | crates.io |
 | unarray | 0.1.4 | MIT OR Apache-2.0 | crates.io |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | crates.io |
 | uuid | 1.30.0 | Apache-2.0 OR MIT | crates.io |

@@ -85,6 +85,19 @@ drawers.
   `docs/PREVIEW-PARITY.md`. Stage 04 evidence and screenshots live in
   `docs/evidence/stage-04/`.
 
+## Assets panel (stage 05)
+
+The right drawer Assets tab now has three sub-tabs: **Installed** (provenance
+cards with thumbnail, licence badge, source URL, author, SHA-256, size,
+triangle/rig/map details, fa/en warnings, remove with confirmation, plus
+Licence report txt/json downloads), **CC0 registry** (search/filter across
+Poly Haven and ambientCG with cached thumbnails, one-click Install after a
+confirmation modal showing source, author, licence, size and destination) and
+**Import file** (local glTF/GLB, image or audio with rights reminder, licence
+choice, texture max-size and WAV normalisation options; failures show inline
+fa/en errors). Preset budget limits and over-budget warnings appear above the
+installed list. Details are documented in `docs/ASSETS.md`.
+
 ## Keyboard shortcuts
 
 `?` or `F1` opens the bilingual shortcut overlay. Implemented:
