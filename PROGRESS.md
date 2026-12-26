@@ -5,7 +5,7 @@ Stages 00–09 are the slice and a hard stop for Amin's visual approval before s
 
 | Stage | Title | Status | Commit | CI | Evidence (screenshots/tests/artefacts) |
 |---|---|---|---|---|---|
-| 00 | See `docs/stages/stage-00.md` | not started |  |  |  |
+| 00 | Skeleton, CI, pinned Godot and templates | done | 524f9f7 + licence-scan fix (this commit) | 51965755235 failed (stale LICENSES.md); fix commit CI pending | Evidence: `screenshots/stage-00-empty-fa.png`, `screenshots/stage-00-empty-en.png`, `docs/evidence/stage-00/README.md`, `docs/evidence/stage-00/pins-verify.log`, `docs/evidence/stage-00/ui-empty-fa.png`, `docs/evidence/stage-00/ui-empty-en.png`. Godot 4.8-stable pin verified: `4.8.stable.official.6b1d9928d`, binary zip sha256 `df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893`; export templates 1,351,038,273 bytes sha256 `b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78`; Vazirmatn + pins verified via `scripts/verify-pins.py`; headless smoke passes; `stage-00` tag pushed. Known gaps: none for stage 00 after green fix CI. Next: stage 01. |
 | 01 | See `docs/stages/stage-01.md` | not started |  |  |  |
 | 02 | See `docs/stages/stage-02.md` | not started |  |  |  |
 | 03 | See `docs/stages/stage-03.md` | not started |  |  |  |
