@@ -35,9 +35,11 @@ real artifact.
 
 ## ADR-0003 — Canonical IR JSON (stage 01)
 
-Reserved: canonical JSON with sorted keys, fixed float formatting and LF;
-blake3 content hashes identify scene state. Details land in stage 01 and
-`docs/IR.md`.
+Accepted. Canonical JSON uses sorted keys, fixed 6-decimal float formatting,
+normalised `-0.0`, sorted semantically unordered collections, and LF; blake3
+content hashes identify project/scene state. `serde_json` enables the
+`float_roundtrip` feature so parse → serialize is bit-exact. Full contract in
+`docs/IR.md`; golden fixtures in `crates/ir/fixtures/`.
 
 ## ADR-0004 — Commit/screenshot evidence layout (stage 00)
 

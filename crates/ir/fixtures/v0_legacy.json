@@ -1,0 +1,9 @@
+{
+  "version": 0,
+  "id": "proj-legacy-1",
+  "name": "Legacy playground",
+  "objects": [
+    { "id": "legacy-box", "name": "Crate", "type": "box", "position": [1.5, 0.5, -2.0] },
+    { "id": "legacy-ball", "name": "Ball", "type": "sphere", "position": [-3.0, 1.0, 0.25] }
+  ]
+}

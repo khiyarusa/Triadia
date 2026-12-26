@@ -202,15 +202,29 @@ fn handle(mut request: Request, state: &AppState) {
             }
         };
         let project_value = body.get("project").cloned().unwrap_or(body);
-        match serde_json::from_value::<crate::projects::BootstrapProject>(project_value) {
+        match serde_json::from_value::<ir::Project>(project_value) {
             Ok(mut project) => {
                 if project.id != id {
                     respond_json(request, 400, &json!({"error": "project id mismatch"}));
                     return;
                 }
-                project.schema_version = ir::IR_SCHEMA_VERSION;
+                project.ir_version = ir::IR_SCHEMA_VERSION;
+                let issues = ir::validate_project(&project);
+                if ir::has_errors(&issues) {
+                    // Saving a loaded-and-edited copy must still reject hard errors,
+                    // but a deliberate migration/save path only warns.
+                    respond_json(
+                        request,
+                        422,
+                        &json!({"error": "invalid project", "issues": issues}),
+                    );
+                    return;
+                }
                 match state.store.save(&project) {
-                    Ok(()) => respond_json(request, 200, &json!({ "ok": true })),
+                    Ok(()) => {
+                        log_event("info", "project.save", &[("id", &project.id)]);
+                        respond_json(request, 200, &json!({ "ok": true }));
+                    }
                     Err(e) => respond_json(request, 500, &json!({ "error": e })),
                 }
             }

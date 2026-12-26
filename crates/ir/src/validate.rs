@@ -1,0 +1,783 @@
+use crate::types::{budget_for, estimate_triangles, Component, Node, Project, Scene};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ValidationIssue {
+    pub severity: IssueSeverity,
+    pub code: String,
+    #[serde(default)]
+    pub node_id: Option<String>,
+    pub path: String,
+    pub message_fa: String,
+    pub message_en: String,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum IssueSeverity {
+    Error,
+    Warning,
+}
+
+fn issue(
+    severity: IssueSeverity,
+    code: &str,
+    node_id: Option<String>,
+    path: String,
+    message_fa: String,
+    message_en: String,
+) -> ValidationIssue {
+    ValidationIssue {
+        severity,
+        code: code.into(),
+        node_id,
+        path,
+        message_fa,
+        message_en,
+    }
+}
+
+fn finite3(v: [f64; 3]) -> bool {
+    v.iter().all(|x| x.is_finite())
+}
+
+/// Full IR validation: schema, definitions, hierarchy, transforms, assets,
+/// references and preset budgets. Never panics on malformed input.
+pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
+    let mut issues = Vec::new();
+    if project.ir_version != crate::IR_SCHEMA_VERSION {
+        issues.push(issue(
+            IssueSeverity::Error,
+            "SCHEMA_VERSION",
+            None,
+            "project.irVersion".into(),
+            format!(
+                "نسخهٔ IR این پروژه {} است ولی این برنامه نسخهٔ {} را می‌شناسد.",
+                project.ir_version,
+                crate::IR_SCHEMA_VERSION
+            ),
+            format!(
+                "Project IR version is {} but this app supports version {}.",
+                project.ir_version,
+                crate::IR_SCHEMA_VERSION
+            ),
+        ));
+    }
+    if project.id.trim().is_empty() {
+        issues.push(issue(
+            IssueSeverity::Error,
+            "MISSING_PROJECT_ID",
+            None,
+            "project.id".into(),
+            "شناسهٔ پروژه خالیه.".into(),
+            "Project id is empty.".into(),
+        ));
+    }
+
+    let mut asset_ids: BTreeSet<&str> = BTreeSet::new();
+    let mut asset_map: BTreeMap<&str, &crate::types::AssetRef> = BTreeMap::new();
+    for asset in &project.assets {
+        if !asset_ids.insert(asset.id.as_str()) {
+            issues.push(issue(
+                IssueSeverity::Error,
+                "DUPLICATE_ASSET_ID",
+                None,
+                format!("assets[{}]", asset.id),
+                format!("دارایی تکراری با شناسهٔ {} پیدا شد.", asset.id),
+                format!("Duplicate asset id {}.", asset.id),
+            ));
+        }
+        asset_map.insert(asset.id.as_str(), asset);
+        if asset.hash.trim().is_empty() {
+            issues.push(issue(
+                IssueSeverity::Error,
+                "ASSET_HASH_MISSING",
+                None,
+                format!("assets[{}].hash", asset.id),
+                format!(
+                    "هش دارایی {} خالیه؛ بدون هش نمی‌شه مطمئن شد فایل همونیه.",
+                    asset.id
+                ),
+                format!(
+                    "Asset {} has no content hash; it cannot be verified.",
+                    asset.id
+                ),
+            ));
+        }
+        if asset.source_url.trim().is_empty() || asset.licence.trim().is_empty() {
+            issues.push(issue(
+                IssueSeverity::Error,
+                "LICENCE_MISSING",
+                None,
+                format!("assets[{}]", asset.id),
+                format!(
+                    "منبع یا مجوز دارایی «{}» ثبت نشده؛ تا مشخص نشه قابل استفاده و خروجی نیست.",
+                    asset.original_name.if_empty(&asset.id)
+                ),
+                format!(
+                    "Asset \"{}\" has no source or licence recorded and is blocked from use/export.",
+                    asset.original_name.if_empty(&asset.id)
+                ),
+            ));
+        } else {
+            let lic = asset.licence.to_ascii_lowercase();
+            if lic == "unknown" || lic == "unlicensed" || lic == "all rights reserved" {
+                issues.push(issue(
+                    IssueSeverity::Error,
+                    "LICENCE_UNKNOWN",
+                    None,
+                    format!("assets[{}].licence", asset.id),
+                    format!(
+                        "مجوز دارایی «{}» نامشخصه و به‌طور پیش‌فرض مسدوده.",
+                        asset.original_name.if_empty(&asset.id)
+                    ),
+                    format!(
+                        "Asset \"{}\" has an unknown licence and is blocked by default.",
+                        asset.original_name.if_empty(&asset.id)
+                    ),
+                ));
+            } else if lic != "cc0" {
+                issues.push(issue(
+                    IssueSeverity::Warning,
+                    "LICENCE_NON_CC0",
+                    None,
+                    format!("assets[{}].licence", asset.id),
+                    format!(
+                        "مجوز دارایی «{}» {} است، نه CC0؛ در گزارش خروجی ثبت می‌شه.",
+                        asset.original_name.if_empty(&asset.id),
+                        asset.licence
+                    ),
+                    format!(
+                        "Asset \"{}\" is licensed {} rather than CC0; it will be listed in the export report.",
+                        asset.original_name.if_empty(&asset.id),
+                        asset.licence
+                    ),
+                ));
+            }
+        }
+    }
+
+    let mut behavior_ids: BTreeSet<&str> = BTreeSet::new();
+    let mut behavior_map: BTreeMap<&str, &crate::types::BehaviorDef> = BTreeMap::new();
+    for behavior in &project.behaviors {
+        if !behavior_ids.insert(behavior.id.as_str()) {
+            issues.push(issue(
+                IssueSeverity::Error,
+                "DUPLICATE_BEHAVIOR_ID",
+                None,
+                format!("behaviors[{}]", behavior.id),
+                format!("رفتار تکراری با شناسهٔ {} پیدا شد.", behavior.id),
+                format!("Duplicate behavior id {}.", behavior.id),
+            ));
+        }
+        if behavior.card_kind.trim().is_empty() {
+            issues.push(issue(
+                IssueSeverity::Error,
+                "BEHAVIOR_CARD_KIND",
+                Some(behavior.target_node_id.clone()),
+                format!("behaviors[{}].cardKind", behavior.id),
+                "نوع کارت رفتار خالیه.".into(),
+                "Behavior card kind is empty.".into(),
+            ));
+        }
+        if !behavior.params.is_empty() {
+            for (k, v) in &behavior.params {
+                if let Some(f) = v.as_f64() {
+                    if !f.is_finite() {
+                        issues.push(issue(
+                            IssueSeverity::Error,
+                            "NAN_PARAM",
+                            Some(behavior.target_node_id.clone()),
+                            format!("behaviors[{}].params.{}", behavior.id, k),
+                            format!("مقدار پارامتر {} نامعتبره.", k),
+                            format!("Parameter {} has a non-finite value.", k),
+                        ));
+                    }
+                }
+            }
+        }
+        behavior_map.insert(behavior.id.as_str(), behavior);
+    }
+
+    let mut scene_ids: BTreeSet<&str> = BTreeSet::new();
+    let mut node_owner: BTreeMap<&str, &str> = BTreeMap::new();
+
+    for scene in project.scenes.iter() {
+        let scene_path = format!("scenes[{}]", scene.id);
+        if !scene_ids.insert(scene.id.as_str()) {
+            issues.push(issue(
+                IssueSeverity::Error,
+                "DUPLICATE_SCENE_ID",
+                None,
+                scene_path.clone(),
+                format!("صحنهٔ تکراری با شناسهٔ {} پیدا شد.", scene.id),
+                format!("Duplicate scene id {}.", scene.id),
+            ));
+        }
+        if !finite3(scene.environment.ambient_color)
+            || !finite3(scene.environment.sky_top_color)
+            || !finite3(scene.environment.sky_bottom_color)
+            || !finite3(scene.environment.ground_color)
+            || !finite3(scene.environment.fog_color)
+            || !finite3(scene.environment.sun_color)
+            || !finite3(scene.environment.sun_direction_deg)
+            || !scene.environment.ambient_energy.is_finite()
+            || !scene.environment.fog_density.is_finite()
+            || !scene.environment.sun_energy.is_finite()
+        {
+            issues.push(issue(
+                IssueSeverity::Error,
+                "NAN_ENVIRONMENT",
+                None,
+                format!("{scene_path}.environment"),
+                "یکی از مقادیر محیط صحنه عدد معتبر نیست.".into(),
+                "An environment value on this scene is not a finite number.".into(),
+            ));
+        }
+
+        let mut seen_nodes: BTreeSet<&str> = BTreeSet::new();
+        let mut node_map: BTreeMap<&str, &Node> = BTreeMap::new();
+        for node in &scene.nodes {
+            if !seen_nodes.insert(node.id.as_str()) {
+                issues.push(issue(
+                    IssueSeverity::Error,
+                    "DUPLICATE_NODE_ID",
+                    Some(node.id.clone()),
+                    format!("{scene_path}.nodes[{}]", node.id),
+                    format!("دو تا جسم با شناسهٔ {} وجود داره.", node.id),
+                    format!("Two entities share id {}.", node.id),
+                ));
+            }
+            if node_owner
+                .insert(node.id.as_str(), scene.id.as_str())
+                .is_some_and(|prev_scene| prev_scene != scene.id)
+            {
+                issues.push(issue(
+                    IssueSeverity::Error,
+                    "DUPLICATE_NODE_ID",
+                    Some(node.id.clone()),
+                    format!("{scene_path}.nodes[{}]", node.id),
+                    format!("شناسهٔ جسم {} در چند صحنه تکرار شده.", node.id),
+                    format!("Entity id {} is repeated across scenes.", node.id),
+                ));
+            }
+            node_map.insert(node.id.as_str(), node);
+            if !finite3(node.transform.position)
+                || !finite3(node.transform.rotation_euler_deg)
+                || !finite3(node.transform.scale)
+            {
+                issues.push(issue(
+                    IssueSeverity::Error,
+                    "NAN_TRANSFORM",
+                    Some(node.id.clone()),
+                    format!("{scene_path}.nodes[{}].transform", node.id),
+                    format!("مکان، چرخش یا اندازهٔ «{}» عدد معتبر نیست.", node.name),
+                    format!(
+                        "Transform of \"{}\" contains a non-finite number.",
+                        node.name
+                    ),
+                ));
+            } else if node.transform.scale.contains(&0.0) {
+                issues.push(issue(
+                    IssueSeverity::Warning,
+                    "ZERO_SCALE",
+                    Some(node.id.clone()),
+                    format!("{scene_path}.nodes[{}].transform.scale", node.id),
+                    format!("اندازهٔ «{}» در یک راستا صفره و ممکنه دیده نشه.", node.name),
+                    format!(
+                        "\"{}\" has zero scale on an axis and may not be visible.",
+                        node.name
+                    ),
+                ));
+            }
+            for comp in &node.components {
+                validate_component(
+                    comp,
+                    node,
+                    &scene_path,
+                    &asset_map,
+                    &behavior_map,
+                    &mut issues,
+                );
+            }
+        }
+
+        // Parent existence + cycles.
+        for node in &scene.nodes {
+            if let Some(parent) = &node.parent_id {
+                if !node_map.contains_key(parent.as_str()) {
+                    issues.push(issue(
+                        IssueSeverity::Error,
+                        "DANGLING_PARENT",
+                        Some(node.id.clone()),
+                        format!("{scene_path}.nodes[{}].parentId", node.id),
+                        format!("والد جسم «{}» در این صحنه پیدا نشد.", node.name),
+                        format!("Parent of \"{}\" does not exist in this scene.", node.name),
+                    ));
+                }
+            }
+            let mut cursor = node.parent_id.as_deref();
+            let mut hops = 0usize;
+            while let Some(parent_id) = cursor {
+                hops += 1;
+                if hops > scene.nodes.len() + 1 {
+                    issues.push(issue(
+                        IssueSeverity::Error,
+                        "HIERARCHY_CYCLE",
+                        Some(node.id.clone()),
+                        format!("{scene_path}.nodes[{}].parentId", node.id),
+                        format!("والدهای جسم «{}» در یک حلقه گیر کردن.", node.name),
+                        format!("Parents of \"{}\" form a cycle.", node.name),
+                    ));
+                    break;
+                }
+                if parent_id == node.id {
+                    issues.push(issue(
+                        IssueSeverity::Error,
+                        "HIERARCHY_CYCLE",
+                        Some(node.id.clone()),
+                        format!("{scene_path}.nodes[{}].parentId", node.id),
+                        format!("جسم «{}» نمی‌تونه والد خودش باشه.", node.name),
+                        format!("\"{}\" cannot be its own parent.", node.name),
+                    ));
+                    break;
+                }
+                cursor = node_map.get(parent_id).and_then(|p| p.parent_id.as_deref());
+            }
+        }
+
+        // Root id consistency.
+        let actual_roots: BTreeSet<&str> = scene
+            .nodes
+            .iter()
+            .filter(|n| n.parent_id.is_none())
+            .map(|n| n.id.as_str())
+            .collect();
+        let listed_roots: BTreeSet<&str> = scene.root_node_ids.iter().map(|s| s.as_str()).collect();
+        if listed_roots != actual_roots {
+            issues.push(issue(
+                IssueSeverity::Error,
+                "ROOT_IDS_MISMATCH",
+                None,
+                format!("{scene_path}.rootNodeIds"),
+                "فهرست ریشه‌های صحنه با والد جسم‌ها یکی نیست.".into(),
+                "Scene rootNodeIds does not match nodes without a parent.".into(),
+            ));
+        }
+
+        // Spawn points must point at nodes.
+        for spawn in &scene.spawn_points {
+            if !node_map.contains_key(spawn.node_id.as_str()) {
+                issues.push(issue(
+                    IssueSeverity::Error,
+                    "DANGLING_SPAWN_POINT",
+                    Some(spawn.node_id.clone()),
+                    format!("{scene_path}.spawnPoints[{}]", spawn.id),
+                    format!(
+                        "نقطهٔ شروع «{}» به جسمی اشاره می‌کنه که وجود نداره.",
+                        spawn.name
+                    ),
+                    format!("Spawn point \"{}\" points to a missing node.", spawn.name),
+                ));
+            }
+        }
+
+        let budget = budget_for(project.settings.preset);
+        let light_count = scene
+            .nodes
+            .iter()
+            .filter(|n| {
+                n.components.iter().any(
+                    |c| matches!(c, Component::Light { light_type, .. } if light_type != "ambient"),
+                )
+            })
+            .count() as u32;
+        if light_count > budget.max_lights {
+            issues.push(issue(
+                IssueSeverity::Warning,
+                "OVER_BUDGET_LIGHTS",
+                None,
+                format!("{scene_path}.lights"),
+                format!(
+                    "تعداد نورهای صحنه برای حالت {} زیاد است: {} تا هست ولی حدش {} تاست. چند تا رو کم کن یا نور خورشید رو نگه دار.",
+                    preset_name_fa(project.settings.preset),
+                    light_count,
+                    budget.max_lights
+                ),
+                format!(
+                    "Scene has {} lights but the {} preset allows {}.",
+                    light_count,
+                    preset_name_en(project.settings.preset),
+                    budget.max_lights
+                ),
+            ));
+        }
+        let triangles: u32 = scene
+            .nodes
+            .iter()
+            .flat_map(|n| n.components.iter())
+            .filter_map(|c| match c {
+                Component::Mesh { shape } => Some(estimate_triangles(shape)),
+                _ => None,
+            })
+            .sum();
+        if triangles > budget.max_triangles {
+            issues.push(issue(
+                IssueSeverity::Warning,
+                "OVER_BUDGET_TRIANGLES",
+                None,
+                format!("{scene_path}.triangles"),
+                format!(
+                    "حجم مش‌های صحنه حدود {} مثلثه و از حد {} برای حالت {} بیشتره.",
+                    triangles,
+                    budget.max_triangles,
+                    preset_name_fa(project.settings.preset)
+                ),
+                format!(
+                    "Scene meshes total about {} triangles, over the {} limit for the {} preset.",
+                    triangles,
+                    budget.max_triangles,
+                    preset_name_en(project.settings.preset)
+                ),
+            ));
+        }
+        let particles: u32 = scene
+            .nodes
+            .iter()
+            .flat_map(|n| n.components.iter())
+            .filter_map(|c| match c {
+                Component::Particle {
+                    amount, emitting, ..
+                } if *emitting => Some(*amount),
+                _ => None,
+            })
+            .sum();
+        if particles > budget.max_particles {
+            issues.push(issue(
+                IssueSeverity::Warning,
+                "OVER_BUDGET_PARTICLES",
+                None,
+                format!("{scene_path}.particles"),
+                format!(
+                    "تعداد ذره‌ها {} تاست و از حد {} در حالت {} بیشتره.",
+                    particles,
+                    budget.max_particles,
+                    preset_name_fa(project.settings.preset)
+                ),
+                format!(
+                    "Scene has {} live particles, over the {} limit for the {} preset.",
+                    particles,
+                    budget.max_particles,
+                    preset_name_en(project.settings.preset)
+                ),
+            ));
+        }
+    }
+
+    // Behaviors must target an existing node.
+    for behavior in &project.behaviors {
+        if !node_owner.contains_key(behavior.target_node_id.as_str()) {
+            issues.push(issue(
+                IssueSeverity::Error,
+                "DANGLING_BEHAVIOR_TARGET",
+                Some(behavior.target_node_id.clone()),
+                format!("behaviors[{}].targetNodeId", behavior.id),
+                format!(
+                    "رفتار «{}» به جسمی اشاره می‌کنه که وجود نداره.",
+                    behavior.card_kind
+                ),
+                format!(
+                    "Behavior \"{}\" points to a missing entity.",
+                    behavior.card_kind
+                ),
+            ));
+        }
+    }
+
+    // fa/en string completeness: every key in fa should exist in en and vice versa.
+    if let Some(fa) = project.strings.get("fa") {
+        if let Some(en) = project.strings.get("en") {
+            for key in fa.keys() {
+                if !en.contains_key(key) {
+                    issues.push(issue(
+                        IssueSeverity::Warning,
+                        "MISSING_EN_STRING",
+                        None,
+                        format!("strings.en.{key}"),
+                        format!("ترجمهٔ انگلیسی متن «{}» جا افتاده.", key),
+                        format!("English text for \"{}\" is missing.", key),
+                    ));
+                }
+            }
+            for key in en.keys() {
+                if !fa.contains_key(key) {
+                    issues.push(issue(
+                        IssueSeverity::Warning,
+                        "MISSING_FA_STRING",
+                        None,
+                        format!("strings.fa.{key}"),
+                        format!("ترجمهٔ فارسی متن «{}» جا افتاده.", key),
+                        format!("Persian text for \"{}\" is missing.", key),
+                    ));
+                }
+            }
+        }
+    }
+    issues
+}
+
+fn validate_component(
+    comp: &Component,
+    node: &Node,
+    scene_path: &str,
+    assets: &BTreeMap<&str, &crate::types::AssetRef>,
+    behaviors: &BTreeMap<&str, &crate::types::BehaviorDef>,
+    issues: &mut Vec<ValidationIssue>,
+) {
+    let path = format!("{scene_path}.nodes[{}].components", node.id);
+    match comp {
+        Component::Material {
+            texture_asset_id: Some(asset_id),
+            color,
+            roughness,
+            metalness,
+            emissive,
+            emissive_strength,
+            transparency,
+            uv_scale,
+            ..
+        } => {
+            if !assets.contains_key(asset_id.as_str()) {
+                issues.push(issue(
+                    IssueSeverity::Error,
+                    "DANGLING_ASSET_REF",
+                    Some(node.id.clone()),
+                    format!("{path}.textureAssetId"),
+                    format!(
+                        "بافت «{}» برای «{}» در فهرست دارایی‌ها نیست.",
+                        asset_id, node.name
+                    ),
+                    format!(
+                        "Texture \"{}\" on \"{}\" is not in the asset list.",
+                        asset_id, node.name
+                    ),
+                ));
+            }
+            if !valid_hex_color(color) || !valid_hex_color(emissive) {
+                issues.push(issue(
+                    IssueSeverity::Error,
+                    "INVALID_COLOR",
+                    Some(node.id.clone()),
+                    path.clone(),
+                    format!("کد رنگ «{}» درست نیست؛ نمونهٔ درست #7ec8e3 است.", node.name),
+                    format!(
+                        "Colour code on \"{}\" is invalid; the format is #7ec8e3.",
+                        node.name
+                    ),
+                ));
+            }
+            if !roughness.is_finite()
+                || !metalness.is_finite()
+                || !emissive_strength.is_finite()
+                || !transparency.is_finite()
+                || !uv_scale.is_finite()
+                || *roughness < 0.0
+                || *roughness > 1.0
+                || *metalness < 0.0
+                || *metalness > 1.0
+                || *transparency < 0.0
+                || *transparency > 1.0
+                || *uv_scale <= 0.0
+            {
+                issues.push(issue(
+                    IssueSeverity::Error,
+                    "MATERIAL_RANGE",
+                    Some(node.id.clone()),
+                    path.clone(),
+                    format!("یکی از مقدارهای متریال «{}» بیرون از محدوده‌ست.", node.name),
+                    format!(
+                        "A material value on \"{}\" is outside its allowed range.",
+                        node.name
+                    ),
+                ));
+            }
+        }
+        Component::Audio {
+            asset_id: Some(asset_id),
+            ..
+        } => {
+            if !assets.contains_key(asset_id.as_str()) {
+                issues.push(issue(
+                    IssueSeverity::Error,
+                    "DANGLING_ASSET_REF",
+                    Some(node.id.clone()),
+                    format!("{path}.assetId"),
+                    format!(
+                        "صدای «{}» برای «{}» در فهرست دارایی‌ها نیست.",
+                        asset_id, node.name
+                    ),
+                    format!(
+                        "Audio \"{}\" on \"{}\" is not in the asset list.",
+                        asset_id, node.name
+                    ),
+                ));
+            }
+        }
+        Component::Behavior { behavior_id } => {
+            if !behaviors.contains_key(behavior_id.as_str()) {
+                issues.push(issue(
+                    IssueSeverity::Error,
+                    "DANGLING_BEHAVIOR_REF",
+                    Some(node.id.clone()),
+                    format!("{path}.behaviorId"),
+                    format!(
+                        "رفتار ارجاع‌شدهٔ «{}» روی «{}» تعریف نشده.",
+                        behavior_id, node.name
+                    ),
+                    format!(
+                        "Behavior \"{}\" referenced on \"{}\" is not defined.",
+                        behavior_id, node.name
+                    ),
+                ));
+            }
+        }
+        Component::Light {
+            intensity,
+            color,
+            direction,
+            range,
+            ..
+        } => {
+            if !intensity.is_finite()
+                || !range.is_finite()
+                || *intensity < 0.0
+                || *range <= 0.0
+                || !finite3(*color)
+                || !finite3(*direction)
+            {
+                issues.push(issue(
+                    IssueSeverity::Error,
+                    "LIGHT_RANGE",
+                    Some(node.id.clone()),
+                    path.clone(),
+                    format!("تنظیمات نور «{}» معتبر نیست.", node.name),
+                    format!("Light settings on \"{}\" are invalid.", node.name),
+                ));
+            }
+        }
+        Component::Character {
+            speed,
+            run_speed,
+            jump_height,
+            gravity,
+            ..
+        } => {
+            if !speed.is_finite()
+                || !run_speed.is_finite()
+                || !jump_height.is_finite()
+                || !gravity.is_finite()
+                || *speed <= 0.0
+                || *run_speed < *speed
+                || *jump_height <= 0.0
+                || *gravity <= 0.0
+            {
+                issues.push(issue(
+                    IssueSeverity::Error,
+                    "CHARACTER_RANGE",
+                    Some(node.id.clone()),
+                    path.clone(),
+                    format!("تنظیمات حرکت «{}» معتبر نیست: سرعت‌ها و پرش باید مثبت باشن.", node.name),
+                    format!("Movement settings on \"{}\" are invalid: speed, jump and gravity must be positive.", node.name),
+                ));
+            }
+        }
+        Component::RigidBody { mass, moving, .. } => {
+            if !mass.is_finite() || *mass <= 0.0 {
+                issues.push(issue(
+                    IssueSeverity::Error,
+                    "RIGID_BODY_MASS",
+                    Some(node.id.clone()),
+                    path.clone(),
+                    format!("جرم جسم «{}» باید بیشتر از صفر باشه.", node.name),
+                    format!("Mass on \"{}\" must be greater than zero.", node.name),
+                ));
+            }
+            if let Some(mover) = moving {
+                if !finite3(mover.to) || !mover.speed.is_finite() || mover.speed <= 0.0 {
+                    issues.push(issue(
+                        IssueSeverity::Error,
+                        "MOVER_RANGE",
+                        Some(node.id.clone()),
+                        path.clone(),
+                        format!("مسیر حرکت سکوی «{}» معتبر نیست.", node.name),
+                        format!("Moving path on \"{}\" is invalid.", node.name),
+                    ));
+                }
+            }
+        }
+        Component::Particle {
+            amount,
+            lifetime,
+            color,
+            ..
+        } => {
+            if *amount > 50_000 || !lifetime.is_finite() || *lifetime <= 0.0 || !finite3(*color) {
+                issues.push(issue(
+                    IssueSeverity::Error,
+                    "PARTICLE_RANGE",
+                    Some(node.id.clone()),
+                    path.clone(),
+                    format!("تنظیمات ذره‌ها روی «{}» معتبر نیست.", node.name),
+                    format!("Particle settings on \"{}\" are invalid.", node.name),
+                ));
+            }
+        }
+        _ => {}
+    }
+}
+
+fn valid_hex_color(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    bytes.len() == 7 && bytes[0] == b'#' && bytes[1..].iter().all(|b| b.is_ascii_hexdigit())
+}
+
+pub fn preset_name_fa(preset: crate::types::Preset) -> &'static str {
+    match preset {
+        crate::types::Preset::Weak => "سبک",
+        crate::types::Preset::Balanced => "متعادل",
+        crate::types::Preset::Ultra => "فوق‌العاده",
+    }
+}
+
+pub fn preset_name_en(preset: crate::types::Preset) -> &'static str {
+    match preset {
+        crate::types::Preset::Weak => "weak",
+        crate::types::Preset::Balanced => "balanced",
+        crate::types::Preset::Ultra => "ultra",
+    }
+}
+
+pub fn has_errors(issues: &[ValidationIssue]) -> bool {
+    issues.iter().any(|i| i.severity == IssueSeverity::Error)
+}
+
+pub trait IfEmpty {
+    fn if_empty<'a>(&'a self, fallback: &'a str) -> &'a str;
+}
+
+impl IfEmpty for String {
+    fn if_empty<'a>(&'a self, fallback: &'a str) -> &'a str {
+        if self.trim().is_empty() {
+            fallback
+        } else {
+            self.as_str()
+        }
+    }
+}
+
+/// Convenience: first scene or a default empty scene description for messages.
+pub fn primary_scene(project: &Project) -> Option<&Scene> {
+    project.scenes.first()
+}

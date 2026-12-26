@@ -1,0 +1,18 @@
+[package]
+name = "triadia-fuzz"
+version = "0.0.0"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+ir = { path = "../crates/ir" }
+
+[[bin]]
+name = "parse_ir"
+path = "fuzz_targets/parse_ir.rs"
+test = false
+doc = false
+bench = false

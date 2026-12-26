@@ -1,20 +1,8 @@
 use crate::datadir::{atomic_write, AppPaths};
+use ir::types::Project;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
-
-/// Minimal persisted project shape for stage 00. Stage 01 replaces the body
-/// with the full versioned IR document while keeping the folder layout.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct BootstrapProject {
-    pub schema_version: u32,
-    pub id: String,
-    pub name_fa: String,
-    pub name_en: String,
-    pub locale: String,
-    pub scenes: Vec<serde_json::Value>,
-}
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -23,8 +11,10 @@ pub struct ProjectSummary {
     pub name_fa: String,
     pub name_en: String,
     pub locale: String,
+    pub template_origin: String,
     pub updated_at: u64,
     pub node_count: usize,
+    pub preset: String,
 }
 
 pub struct ProjectStore {
@@ -44,28 +34,8 @@ impl ProjectStore {
         self.project_dir(id).join("project.ir.json")
     }
 
-    pub fn create_blank(&self, name_fa: &str, name_en: &str) -> Result<BootstrapProject, String> {
-        let id = format!("proj-{}", &uuid::Uuid::new_v4().to_string()[..8]);
-        let project = BootstrapProject {
-            schema_version: 1,
-            id: id.clone(),
-            name_fa: name_fa.to_string(),
-            name_en: name_en.to_string(),
-            locale: "fa".to_string(),
-            scenes: Vec::new(),
-        };
-        self.save(&project)?;
-        Ok(project)
-    }
-
-    pub fn save(&self, project: &BootstrapProject) -> Result<(), String> {
-        if project.id.is_empty()
-            || project.id.len() > 64
-            || project.id.contains('/')
-            || project.id.contains('\\')
-        {
-            return Err("invalid project id".into());
-        }
+    pub fn create_project(&self, project: &Project) -> Result<(), String> {
+        validate_id(&project.id)?;
         let dir = self.project_dir(&project.id);
         for sub in [
             "assets",
@@ -77,27 +47,78 @@ impl ProjectStore {
         ] {
             fs::create_dir_all(dir.join(sub)).map_err(|e| e.to_string())?;
         }
-        let json = serde_json::to_string_pretty(project).map_err(|e| e.to_string())?;
-        atomic_write(&self.project_file(&project.id), json.as_bytes())
-            .map_err(|e| e.to_string())?;
+        self.save(project)
+    }
+
+    pub fn create_blank(&self, name_fa: &str, name_en: &str) -> Result<Project, String> {
+        let id = format!("proj-{}", &uuid::Uuid::new_v4().to_string()[..8]);
+        let project = ir::blank_project(&id, name_fa, name_en);
+        self.create_project(&project)?;
+        Ok(project)
+    }
+
+    /// Save the canonical IR plus derived strings mirrors. The canonical file
+    /// is the single source of truth; strings/ mirrors are for convenience.
+    pub fn save(&self, project: &Project) -> Result<(), String> {
+        validate_id(&project.id)?;
+        let dir = self.project_dir(&project.id);
+        for sub in [
+            "assets",
+            "strings",
+            "thumbnails",
+            "generated",
+            "exports",
+            ".triadia",
+        ] {
+            fs::create_dir_all(dir.join(sub)).map_err(|e| e.to_string())?;
+        }
+        let json = ir::save_canonical(project).map_err(|e| e.to_string())?;
         atomic_write(
-            &dir.join("assets.manifest.json"),
-            b"{\n  \"assets\": []\n}\n",
+            &self.project_file(&project.id),
+            format!("{json}\n").as_bytes(),
         )
         .map_err(|e| e.to_string())?;
-        for lang in ["fa", "en"] {
-            let p = dir.join("strings").join(format!("{lang}.json"));
-            if !p.exists() {
-                atomic_write(&p, b"{}\n").map_err(|e| e.to_string())?;
+        let manifest = serde_json::to_string_pretty(&serde_json::json!({
+            "assets": project.assets,
+        }))
+        .map_err(|e| e.to_string())?;
+        atomic_write(
+            &dir.join("assets.manifest.json"),
+            format!("{manifest}\n").as_bytes(),
+        )
+        .map_err(|e| e.to_string())?;
+        for (lang, map) in &project.strings {
+            if !lang
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+            {
+                return Err(format!("invalid string locale key: {lang}"));
             }
+            let body = serde_json::to_string_pretty(map).map_err(|e| e.to_string())?;
+            atomic_write(
+                &dir.join("strings").join(format!("{lang}.json")),
+                format!("{body}\n").as_bytes(),
+            )
+            .map_err(|e| e.to_string())?;
         }
         Ok(())
     }
 
-    pub fn load(&self, id: &str) -> Result<BootstrapProject, String> {
+    pub fn load(&self, id: &str) -> Result<Project, String> {
+        validate_id(id)?;
         let raw = fs::read_to_string(self.project_file(id))
             .map_err(|_| format!("project not found: {id}"))?;
-        serde_json::from_str(&raw).map_err(|e| format!("corrupt project file: {e}"))
+        let project = ir::parse_project_bytes(raw.as_bytes()).map_err(|e| e.to_string())?;
+        Ok(project)
+    }
+
+    pub fn load_with_issues(
+        &self,
+        id: &str,
+    ) -> Result<(Project, Vec<ir::ValidationIssue>), String> {
+        let project = self.load(id)?;
+        let issues = ir::validate_project(&project);
+        Ok((project, issues))
     }
 
     pub fn list(&self) -> Vec<ProjectSummary> {
@@ -112,30 +133,28 @@ impl ProjectStore {
             }
             let file = path.join("project.ir.json");
             if let Ok(raw) = fs::read_to_string(&file) {
-                if let Ok(project) = serde_json::from_str::<BootstrapProject>(&raw) {
+                if let Ok(project) = ir::parse_project_bytes(raw.as_bytes()) {
                     let updated_at = fs::metadata(&file)
                         .and_then(|m| m.modified())
                         .ok()
                         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                         .map(|d| d.as_secs())
                         .unwrap_or(0);
-                    let node_count = project
-                        .scenes
-                        .iter()
-                        .map(|s| {
-                            s.get("nodes")
-                                .and_then(|n| n.as_array())
-                                .map(|a| a.len())
-                                .unwrap_or(0)
-                        })
-                        .sum();
+                    let node_count = project.scenes.iter().map(|s| s.nodes.len()).sum();
                     out.push(ProjectSummary {
                         id: project.id,
                         name_fa: project.name_fa,
                         name_en: project.name_en,
-                        locale: project.locale,
+                        locale: project
+                            .strings
+                            .get("fa")
+                            .and_then(|m| m.get("game.title"))
+                            .map(|_| "fa".to_string())
+                            .unwrap_or_else(|| "fa".to_string()),
+                        template_origin: project.template_origin,
                         updated_at,
                         node_count,
+                        preset: format!("{:?}", project.settings.preset).to_lowercase(),
                     });
                 }
             }
@@ -145,26 +164,71 @@ impl ProjectStore {
     }
 }
 
-/// Stage 00 acceptance smoke: boot the core, create a blank project, save it,
-/// reopen it and verify it is identical.
+fn validate_id(id: &str) -> Result<(), String> {
+    if id.is_empty()
+        || id.len() > 64
+        || id.contains('/')
+        || id.contains('\\')
+        || id.contains("..")
+        || !id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return Err("invalid project id".into());
+    }
+    Ok(())
+}
+
+/// Stage 00/01 acceptance smoke: boot the core, create a blank project, save it,
+/// reopen it and verify the canonical IR is identical.
 pub fn headless_smoke(data_dir: &Path) -> Result<String, String> {
     let paths = AppPaths::new(data_dir);
     paths.ensure_layout().map_err(|e| e.to_string())?;
     let store = ProjectStore::new(paths);
     let created = store.create_blank("بازی تازه", "New game")?;
-    let saved_again = store.load(&created.id)?;
-    if saved_again != created {
-        return Err("reopened project differs from created project".into());
-    }
-    store.save(&saved_again)?;
     let reopened = store.load(&created.id)?;
     if reopened != created {
-        return Err("save-after-reopen not identical".into());
+        return Err("reopened project differs from created project".into());
+    }
+    let first = ir::canonical_json(&created).map_err(|e| e.to_string())?;
+    store.save(&reopened)?;
+    let second = fs::read_to_string(store.project_file(&created.id))
+        .map_err(|e| e.to_string())?
+        .trim_end()
+        .to_string();
+    if first != second {
+        return Err("save -> load -> save canonical bytes drifted".into());
     }
     Ok(format!(
         "smoke ok: created, saved and reopened {}",
         created.id
     ))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LayoutState {
+    pub version: u32,
+    #[serde(default)]
+    pub dock: String,
+    #[serde(default)]
+    pub sidebar_collapsed: bool,
+    #[serde(default)]
+    pub left_collapsed: bool,
+    #[serde(default)]
+    pub theme: String,
+}
+
+impl LayoutState {
+    pub fn default_layout() -> Self {
+        Self {
+            version: 1,
+            dock: "scene".into(),
+            sidebar_collapsed: false,
+            left_collapsed: false,
+            theme: "dark".into(),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -188,5 +252,12 @@ mod tests {
         let second = paths.ensure_layout().unwrap();
         assert!(second.is_none());
         let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn invalid_project_ids_are_rejected() {
+        assert!(validate_id("../evil").is_err());
+        assert!(validate_id("a/b").is_err());
+        assert!(validate_id("ok-id_1").is_ok());
     }
 }
