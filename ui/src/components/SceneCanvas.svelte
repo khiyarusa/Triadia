@@ -4,457 +4,578 @@
     editor,
     activeScene,
     select,
-    setTransform
+    applyTransformBatch,
+    toast
   } from '../lib/editor.svelte';
   import { i18n, localizedNumber, type TextKey } from '../lib/i18n.svelte';
-  import type { Node } from '../lib/types';
+  import { buildPreviewDescriptor } from '../lib/preview-scene';
+  import {
+    ViewportThree,
+    supportsWebGL,
+    type DragReadout,
+    type SnapBadge,
+    type ViewportStats
+  } from '../lib/viewport-three';
+  import { viewportBridge } from '../lib/viewport-bridge';
+  import {
+    GRAPHICS_BUDGETS,
+    type AxisLock,
+    type PresetName,
+    type ViewMode,
+    type Viewpoint
+  } from '../lib/viewport-math';
 
   const t = (key: TextKey, params?: Record<string, string | number>) => i18n.t(key, params);
   const scene = $derived(activeScene());
-  let canvasEl = $state<HTMLCanvasElement | null>(null);
-  let wrapEl = $state<HTMLDivElement | null>(null);
-  let zoom = $state(26);
-  let panX = $state(0);
-  let panY = $state(0);
-  let hoverId = $state<string | null>(null);
-  let dragInfo = $state<{ id: string; x: number; z: number } | null>(null);
-  let scale = 26;
-  let boxes: { id: string; x: number; y: number; w: number; h: number }[] = [];
+  const project = $derived(editor.project);
 
-  function cssVar(name: string, fallback: string): string {
-    if (!wrapEl) return fallback;
-    const v = getComputedStyle(wrapEl).getPropertyValue(name).trim();
-    return v || fallback;
+  let hostEl = $state<HTMLDivElement | null>(null);
+  let vp: ViewportThree | null = null;
+  let ready = $state(false);
+  let webglOk = $state(true);
+  let webglError = $state('');
+  let lastAppliedMode: ViewMode = 'persp';
+
+  let stats = $state<ViewportStats>({ fps: 0, drawCalls: 0, renderedTriangles: 0, instances: 0 });
+  let sceneStats = $state({ triangles: 0, lights: 0, meshes: 0, entities: 0 });
+  let readout = $state<DragReadout | null>(null);
+  let snapBadge = $state<SnapBadge | null>(null);
+  let marquee = $state<{ x: number; y: number; w: number; h: number } | null>(null);
+  let viewpoints = $state<Viewpoint[]>([]);
+
+  const activePreset = $derived((project?.settings.preset ?? 'balanced') as PresetName);
+  const budget = $derived(GRAPHICS_BUDGETS[activePreset]);
+  const drawCalls = $derived(stats.drawCalls);
+  const overBudget = $derived.by(() => {
+    const out: string[] = [];
+    if (sceneStats.triangles > budget.maxTriangles) {
+      out.push(`${t('editor.triangles')}: ${localizedNumber(sceneStats.triangles)} / ${localizedNumber(budget.maxTriangles)}`);
+    }
+    if (sceneStats.lights > budget.maxLights) {
+      out.push(`${t('editor.lights')}: ${localizedNumber(sceneStats.lights)} / ${localizedNumber(budget.maxLights)}`);
+    }
+    if (drawCalls > budget.maxDrawCalls) {
+      out.push(`${t('editor.drawCalls')}: ${localizedNumber(drawCalls)} / ${localizedNumber(budget.maxDrawCalls)}`);
+    }
+    return out;
+  });
+
+  function percent(value: number, max: number): number {
+    if (!(max > 0)) return 0;
+    return Math.max(0, Math.min(100, Math.round((value / max) * 100)));
   }
 
-  function meshSize(node: Node): { x: number; y: number; z: number; shape: string } {
-    const mesh = node.components.find((c) => c.type === 'mesh') as Record<string, unknown> | undefined;
-    const s = (mesh?.shape as Record<string, unknown> | undefined) ?? null;
-    if (!s) return { x: 0.8, y: 0.8, z: 0.8, shape: 'dot' };
-    const kind = String(s.kind ?? 'box');
-    if (kind === 'sphere') {
-      const r = Number(s.radius ?? 0.5);
-      return { x: r * 2, y: r * 2, z: r * 2, shape: kind };
-    }
-    if (kind === 'cylinder' || kind === 'cone') {
-      const r = Number(s.radius ?? 0.5);
-      return { x: r * 2, y: Number(s.height ?? 2), z: r * 2, shape: kind };
-    }
-    if (kind === 'capsule') {
-      const r = Number(s.radius ?? 0.35);
-      return { x: r * 2, y: Number(s.height ?? 1.6), z: r * 2, shape: kind };
-    }
-    const size = Array.isArray(s.size) ? (s.size as number[]) : [1, 1, 1];
-    return { x: Number(size[0] ?? 1), y: Number(size[1] ?? 1), z: Number(size[2] ?? 1), shape: kind };
-  }
+  const selectedNodes = $derived.by(() => {
+    const sc = activeScene();
+    if (!sc) return [];
+    return sc.nodes.filter((n) => editor.selectedIds.includes(n.id));
+  });
 
-  function materialColor(node: Node): string {
-    const mat = node.components.find((c) => c.type === 'material') as Record<string, unknown> | undefined;
-    if (mat && typeof mat.color === 'string') return mat.color;
-    if (node.kind === 'light') return '#ffd166';
-    if (node.kind === 'camera') return '#4dd4c6';
-    return '#7ec8e3';
-  }
-
-  function draw() {
-    const canvas = canvasEl;
-    const wrap = wrapEl;
-    if (!canvas || !wrap) return;
-    const rect = wrap.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.max(1, Math.floor(rect.width));
-    const h = Math.max(1, Math.floor(rect.height));
-    if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
-      canvas.width = Math.floor(w * dpr);
-      canvas.height = Math.floor(h * dpr);
-    }
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const bg = cssVar('--bg', '#0f131a');
-    const line = cssVar('--line', '#2a3344');
-    const text = cssVar('--text', '#eef2f8');
-    const muted = cssVar('--muted', '#98a4b8');
-    const accent = cssVar('--accent', '#ff8a3d');
-    const accent2 = cssVar('--accent-2', '#4dd4c6');
-    ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, w, h);
-
-    // gradient sky wash
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, editor.theme === 'dark' ? 'rgba(77,212,198,0.07)' : 'rgba(13,148,136,0.06)');
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-
-    scale = zoom;
-    const cx = w / 2 + panX;
-    const cy = h / 2 + panY;
-    const iso = editor.viewMode === 'iso';
-    const project2d = (x: number, y: number, z: number): [number, number] => {
-      if (editor.viewMode === 'top') {
-        return [cx + x * scale, cy + z * scale];
-      }
-      const sx = (x - z) * 0.866 * scale;
-      const sy = (x + z) * 0.5 * scale - y * 0.72 * scale;
-      return [cx + sx, cy + sy];
+  const readoutValues = $derived.by(() => {
+    if (readout) return { ...readout, live: true };
+    if (!selectedNodes.length) return null;
+    const n = selectedNodes[0];
+    return {
+      position: n.transform.position.map((v) => Math.round(v * 100) / 100) as [number, number, number],
+      rotationDeg: n.transform.rotationEulerDeg.map((v) => Math.round(v * 10) / 10) as [number, number, number],
+      scale: n.transform.scale.map((v) => Math.round(v * 100) / 100) as [number, number, number],
+      count: selectedNodes.length,
+      live: false
     };
+  });
 
-    // ground grid
-    ctx.strokeStyle = line;
-    ctx.lineWidth = 1;
-    ctx.globalAlpha = 0.55;
-    const extent = 20;
-    const step = 1;
-    if (editor.viewMode === 'top') {
-      for (let i = -extent; i <= extent; i += step * 2) {
-        const [x1, y1] = project2d(i, 0, -extent);
-        const [x2, y2] = project2d(i, 0, extent);
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-        const [x3, y3] = project2d(-extent, 0, i);
-        const [x4, y4] = project2d(extent, 0, i);
-        ctx.beginPath();
-        ctx.moveTo(x3, y3);
-        ctx.lineTo(x4, y4);
-        ctx.stroke();
+  function fmt(v: number, digits = 2): string {
+    const rounded = Math.round(v * 10 ** digits) / 10 ** digits;
+    return localizedNumber(rounded, digits);
+  }
+
+  function localVec(v: [number, number, number], digits = 2): string {
+    return v.map((x) => fmt(x, digits)).join(' · ');
+  }
+
+  function viewportInsets(): string {
+    const start = editor.layout.leftOpen ? '276px' : '10px';
+    const end = editor.layout.rightOpen ? '312px' : '10px';
+    return `inset-inline-start:${start};inset-inline-end:${end};`;
+  }
+
+  function startInset(): string {
+    return `inset-inline-start:${editor.layout.leftOpen ? '276px' : '12px'};`;
+  }
+
+  function endInset(): string {
+    return `inset-inline-end:${editor.layout.rightOpen ? '312px' : '12px'};`;
+  }
+
+  function viewLabel(mode: ViewMode): TextKey {
+    if (mode === 'persp') return 'editor.canvasPersp';
+    if (mode === 'top') return 'editor.canvasTop';
+    if (mode === 'front') return 'editor.canvasFront';
+    return 'editor.canvasSide';
+  }
+
+  function toolLabel(tool: string): TextKey {
+    if (tool === 'move') return 'editor.toolMove';
+    if (tool === 'rotate') return 'editor.toolRotate';
+    if (tool === 'scale') return 'editor.toolScale';
+    return 'editor.toolSelect';
+  }
+
+  function chooseView(mode: ViewMode) {
+    if (editor.viewMode === mode) {
+      if (vp) {
+        vp.applyViewMode(mode);
+        lastAppliedMode = mode;
       }
     } else {
-      for (let i = -extent; i <= extent; i += step * 2) {
-        let [x1, y1] = project2d(i, 0, -extent);
-        let [x2, y2] = project2d(i, 0, extent);
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-        [x1, y1] = project2d(-extent, 0, i);
-        [x2, y2] = project2d(extent, 0, i);
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-      }
+      editor.viewMode = mode;
     }
-    ctx.globalAlpha = 1;
-
-    // origin axes
-    const [ox, oy] = project2d(0, 0, 0);
-    ctx.strokeStyle = accent;
-    ctx.globalAlpha = 0.8;
-    const [ax, ay] = project2d(2, 0, 0);
-    ctx.beginPath();
-    ctx.moveTo(ox, oy);
-    ctx.lineTo(ax, ay);
-    ctx.stroke();
-    ctx.strokeStyle = accent2;
-    const [bx, by] = project2d(0, 2, 0);
-    ctx.beginPath();
-    ctx.moveTo(ox, oy);
-    ctx.lineTo(bx, by);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = muted;
-    ctx.font = '11px Vazirmatn, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('X', ax + 4, ay + 4);
-    ctx.fillText('Y', bx + 4, by + 4);
-
-    if (!scene) {
-      boxes = [];
-      return;
-    }
-    const sorted = [...scene.nodes].sort((a, b) => {
-      const ya = a.transform.position[1];
-      const yb = b.transform.position[1];
-      return ya - yb;
-    });
-    boxes = [];
-    for (const n of sorted) {
-      if (!n.visible) continue;
-      const pos = n.transform.position;
-      const drag = dragInfo && dragInfo.id === n.id ? dragInfo : null;
-      const px = drag ? drag.x : pos[0];
-      const pz = drag ? drag.z : pos[2];
-      const [sx, sy] = project2d(px, pos[1], pz);
-      const sz = meshSize(n);
-      let bw: number;
-      let bh: number;
-      if (editor.viewMode === 'top') {
-        bw = Math.max(8, sz.x * scale);
-        bh = Math.max(8, sz.z * scale);
-      } else {
-        bw = Math.max(8, (sz.x + sz.z) * 0.62 * scale);
-        bh = Math.max(8, (sz.y * 0.8 + (sz.x + sz.z) * 0.25) * scale);
-      }
-      const x = sx - bw / 2;
-      const y = sy - bh / 2;
-      const selected = editor.selectedIds.includes(n.id);
-      const hovered = hoverId === n.id;
-      const color = materialColor(n);
-      ctx.globalAlpha = n.locked ? 0.55 : 1;
-
-      // shadow
-      if (editor.viewMode !== 'top') {
-        const [gx, gy] = project2d(px, 0, pz);
-        ctx.fillStyle = 'rgba(0,0,0,0.22)';
-        ctx.beginPath();
-        ctx.ellipse(gx, gy, Math.max(6, bw * 0.45), Math.max(3, bw * 0.16), 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      ctx.fillStyle = color;
-      ctx.strokeStyle = selected ? accent : hovered ? accent2 : 'rgba(0,0,0,0.35)';
-      ctx.lineWidth = selected ? 2.5 : hovered ? 1.8 : 1;
-      ctx.beginPath();
-      if (sz.shape === 'sphere' || sz.shape === 'capsule' || sz.shape === 'dot') {
-        ctx.ellipse(sx, sy, bw / 2, bh / 2, 0, 0, Math.PI * 2);
-      } else if (editor.viewMode === 'top') {
-        ctx.roundRect(x, y, bw, bh, 4);
-      } else {
-        const topY = sy - bh / 2;
-        const hw = bw / 2;
-        const depth = Math.min(hw * 0.6, bh * 0.5);
-        ctx.moveTo(sx, topY - depth * 0.4);
-        ctx.lineTo(sx + hw, topY + depth * 0.3);
-        ctx.lineTo(sx + hw, topY + depth * 0.3 + bh * 0.7);
-        ctx.lineTo(sx, topY + depth * 0.3 + bh * 0.7 + depth * 0.4);
-        ctx.lineTo(sx - hw, topY + depth * 0.3 + bh * 0.7);
-        ctx.lineTo(sx - hw, topY + depth * 0.3);
-        ctx.closePath();
-      }
-      ctx.fill();
-      ctx.stroke();
-
-      if (selected) {
-        ctx.strokeStyle = accent;
-        ctx.setLineDash([4, 3]);
-        ctx.lineWidth = 1.2;
-        ctx.strokeRect(x - 5, y - 5, bw + 10, bh + 10);
-        ctx.setLineDash([]);
-      }
-
-      // label
-      ctx.globalAlpha = 1;
-      ctx.font = `${selected ? '600 ' : ''}11px Vazirmatn, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.fillStyle = selected ? accent : text;
-      ctx.fillText(n.name, sx, y - 6);
-      if (selected || drag) {
-        ctx.fillStyle = muted;
-        ctx.fillText(
-          `${(drag ? drag.x : pos[0]).toFixed(1)}, ${pos[1].toFixed(1)}, ${(drag ? drag.z : pos[2]).toFixed(1)} ${t('editor.meters')}`,
-          sx,
-          y + bh + 14
-        );
-      }
-      boxes.push({ id: n.id, x: x - 5, y: y - 16, w: bw + 10, h: bh + 30 });
-    }
-    // budget text bottom-left
-    ctx.textAlign = 'left';
-    ctx.fillStyle = muted;
-    ctx.font = '11px Vazirmatn, sans-serif';
-    ctx.fillText(`${localizedNumber(scene.nodes.length)} ${t('editor.entities')} · ${editor.viewMode === 'top' ? t('editor.canvasTop') : t('editor.canvasIso')}`, 14, h - 14);
   }
 
-  $effect(() => {
-    // depend on reactive state
-    void editor.project;
-    void editor.hash;
-    void editor.selectedIds;
-    void editor.viewMode;
-    void editor.theme;
-    void editor.weakUi;
-    void hoverId;
-    void dragInfo;
-    void zoom;
-    void panX;
-    void panY;
-    void scene;
-    draw();
-  });
+  function setTool(tool: 'select' | 'move' | 'rotate' | 'scale') {
+    editor.viewportTool = tool;
+  }
+
+  function toggleAxis(axis: 'x' | 'y' | 'z') {
+    const next: AxisLock = editor.axisLock === axis ? 'all' : axis;
+    editor.axisLock = next;
+  }
+
+  function viewpointsKey(id: string): string {
+    return `triadia.viewpoints.${id}`;
+  }
+
+  function loadViewpoints(): void {
+    if (!editor.projectId || typeof localStorage === 'undefined') {
+      viewpoints = [];
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(viewpointsKey(editor.projectId));
+      const parsed = raw ? (JSON.parse(raw) as Viewpoint[]) : [];
+      viewpoints = Array.isArray(parsed)
+        ? parsed.filter((v) => v && typeof v.id === 'string' && typeof v.mode === 'string')
+        : [];
+    } catch {
+      viewpoints = [];
+    }
+  }
+
+  function saveViewpoints(): void {
+    if (!editor.projectId || typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem(viewpointsKey(editor.projectId), JSON.stringify(viewpoints));
+    } catch {
+      // storage full or unavailable: viewpoints stay in memory this session
+    }
+  }
+
+  function saveViewpoint(): void {
+    if (!vp) return;
+    const state = vp.getViewState();
+    const id = `vp-${Date.now()}`;
+    const name = t('editor.viewpointName', { n: localizedNumber(viewpoints.length + 1) });
+    viewpoints = [
+      ...viewpoints,
+      {
+        id,
+        name,
+        mode: state.mode,
+        target: state.target,
+        yawDeg: state.yawDeg,
+        pitchDeg: state.pitchDeg,
+        distance: state.distance,
+        zoom: state.zoom
+      } as Viewpoint & { zoom?: number }
+    ];
+    saveViewpoints();
+    toast(t('editor.viewpointSaved'), 'ok');
+  }
+
+  function applyViewpoint(v: Viewpoint & { zoom?: number }): void {
+    if (!vp) return;
+    editor.viewMode = v.mode;
+    lastAppliedMode = v.mode;
+    if (editor.viewportTool === 'select' && editor.selectedIds.length) {
+      // keep current tool; viewpoint only changes camera
+    }
+    vp.applyViewpoint(v);
+  }
+
+  function deleteViewpoint(id: string): void {
+    viewpoints = viewpoints.filter((v) => v.id !== id);
+    saveViewpoints();
+  }
+
+  function captureScreenshot(): void {
+    if (!vp) return;
+    const url = vp.capture(false);
+    if (!url) return;
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `triadia-viewport-${Date.now()}.png`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    toast(t('editor.screenshotSaved'), 'ok');
+  }
 
   onMount(() => {
-    const ro = new ResizeObserver(() => draw());
-    if (wrapEl) ro.observe(wrapEl);
-    return () => ro.disconnect();
+    if (!hostEl) return;
+    if (!supportsWebGL()) {
+      webglOk = false;
+      return;
+    }
+    try {
+      vp = new ViewportThree(hostEl, {
+        onPick: (id, additive) => select(id, additive),
+        onBoxSelect: (ids) => {
+          editor.selectedIds = ids;
+        },
+        onCommit: async (updates) => {
+          await applyTransformBatch(updates);
+        },
+        onDragReadout: (r) => {
+          readout = r;
+        },
+        onSnap: (s) => {
+          snapBadge = s;
+        },
+        onStats: (s) => {
+          stats = s;
+        },
+        onMarquee: (r) => {
+          marquee = r;
+        }
+      });
+      viewportBridge.focusSelected = () => vp?.focusSelected();
+      viewportBridge.frameAll = () => vp?.frameAll();
+      viewportBridge.cancelDrag = () => vp?.cancelDrag() ?? false;
+      viewportBridge.capture = (clean) => vp?.capture(clean) ?? null;
+      viewportBridge.isDragging = () => vp?.isDragging ?? false;
+      lastAppliedMode = editor.viewMode;
+      vp.applyViewMode(editor.viewMode);
+      loadViewpoints();
+      ready = true;
+    } catch (e) {
+      webglOk = false;
+      webglError = e instanceof Error ? e.message : '';
+      if (vp) {
+        vp.dispose();
+        vp = null;
+      }
+    }
+    return () => {
+      viewportBridge.focusSelected = () => {};
+      viewportBridge.frameAll = () => {};
+      viewportBridge.cancelDrag = () => false;
+      viewportBridge.capture = () => null;
+      viewportBridge.isDragging = () => false;
+      if (vp) {
+        vp.dispose();
+        vp = null;
+      }
+      ready = false;
+    };
   });
 
-  function hitTest(px: number, py: number): string | null {
-    for (let i = boxes.length - 1; i >= 0; i--) {
-      const b = boxes[i];
-      if (px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) return b.id;
-    }
-    return null;
-  }
+  $effect(() => {
+    if (!editor.projectId) return;
+    loadViewpoints();
+    void ready;
+  });
 
-  let pointerState: {
-    mode: 'none' | 'pan' | 'drag' | 'click';
-    id: string | null;
-    startX: number;
-    startY: number;
-    panX0: number;
-    panY0: number;
-    pos0: [number, number, number];
-    moved: boolean;
-  } = {
-    mode: 'none',
-    id: null,
-    startX: 0,
-    startY: 0,
-    panX0: 0,
-    panY0: 0,
-    pos0: [0, 0, 0],
-    moved: false
-  };
-
-  function localPoint(e: PointerEvent | MouseEvent): [number, number] {
-    const rect = wrapEl!.getBoundingClientRect();
-    return [e.clientX - rect.left, e.clientY - rect.top];
-  }
-
-  function onPointerDown(e: PointerEvent) {
-    if (!wrapEl) return;
-    wrapEl.setPointerCapture(e.pointerId);
-    const [px, py] = localPoint(e);
-    const hit = hitTest(px, py);
-    if (e.button === 1 || e.shiftKey || (!hit && e.button === 0)) {
-      pointerState = {
-        mode: hit && !e.shiftKey ? 'click' : 'pan',
-        id: hit,
-        startX: px,
-        startY: py,
-        panX0: panX,
-        panY0: panY,
-        pos0: [0, 0, 0],
-        moved: false
-      };
-      return;
-    }
-    if (!hit) return;
-    const node = scene?.nodes.find((n) => n.id === hit);
-    if (!node) return;
-    if (e.ctrlKey || e.metaKey) {
-      select(hit, true);
-      pointerState.mode = 'none';
-      return;
-    }
-    select(hit, false);
-    if (node.locked) {
-      pointerState.mode = 'none';
-      return;
-    }
-    pointerState = {
-      mode: 'drag',
-      id: hit,
-      startX: px,
-      startY: py,
-      panX0: panX,
-      panY0: panY,
-      pos0: [...node.transform.position] as [number, number, number],
-      moved: false
+  $effect(() => {
+    if (!vp || !ready) return;
+    const sc = scene;
+    const preset = activePreset;
+    void editor.hash;
+    void editor.theme;
+    void editor.weakUi;
+    if (!sc) return;
+    const desc = buildPreviewDescriptor(sc);
+    sceneStats = {
+      triangles: desc.triangles,
+      lights: desc.lightCount,
+      meshes: desc.meshCount,
+      entities: desc.nodes.length
     };
-    dragInfo = { id: hit, x: node.transform.position[0], z: node.transform.position[2] };
-  }
+    vp.sync(desc, { preset, weakUi: editor.weakUi, theme: editor.theme });
+  });
 
-  function onPointerMove(e: PointerEvent) {
-    if (!wrapEl) return;
-    const [px, py] = localPoint(e);
-    if (pointerState.mode === 'none') {
-      const hit = hitTest(px, py);
-      if (hit !== hoverId) hoverId = hit;
-      if (wrapEl) wrapEl.style.cursor = hit ? 'pointer' : 'default';
-      return;
-    }
-    const dx = px - pointerState.startX;
-    const dy = py - pointerState.startY;
-    if (Math.abs(dx) > 2 || Math.abs(dy) > 2) pointerState.moved = true;
-    if (pointerState.mode === 'pan') {
-      panX = pointerState.panX0 + dx;
-      panY = pointerState.panY0 + dy;
-      return;
-    }
-    if (pointerState.mode === 'drag' && pointerState.id) {
-      let wx: number;
-      let wz: number;
-      if (editor.viewMode === 'top') {
-        wx = pointerState.pos0[0] + dx / scale;
-        wz = pointerState.pos0[2] + dy / scale;
-      } else {
-        const A = dx / (0.866 * scale);
-        const B = dy / (0.5 * scale);
-        wx = pointerState.pos0[0] + (A + B) / 2;
-        wz = pointerState.pos0[2] + (B - A) / 2;
-      }
-      const step = e.altKey ? 0.1 : 0.5;
-      wx = Math.round(wx / step) * step;
-      wz = Math.round(wz / step) * step;
-      if (editor.weakUi) {
-        // light mode keeps integer-ish grid
-      }
-      dragInfo = { id: pointerState.id, x: wx, z: wz };
-    }
-  }
+  $effect(() => {
+    if (!vp || !ready) return;
+    const state = {
+      selectedIds: [...editor.selectedIds],
+      tool: editor.viewportTool,
+      space: editor.gizmoSpace,
+      snapEnabled: editor.snapEnabled,
+      snapGrid: editor.snapGrid,
+      snapAngle: editor.snapAngle,
+      snapVertexEdge: editor.snapVertexEdge,
+      axisLock: editor.axisLock
+    };
+    vp.setInteraction(state, editor.isolateSelected);
+  });
 
-  async function onPointerUp(e: PointerEvent) {
-    if (!wrapEl) return;
-    if (wrapEl.hasPointerCapture(e.pointerId)) wrapEl.releasePointerCapture(e.pointerId);
-    const state = pointerState;
-    pointerState = { ...pointerState, mode: 'none', id: null };
-    if (state.mode === 'drag' && state.id && dragInfo && state.moved) {
-      const node = scene?.nodes.find((n) => n.id === state.id);
-      const info = dragInfo;
-      dragInfo = null;
-      if (node) {
-        const next = {
-          ...node.transform,
-          position: [info.x, node.transform.position[1], info.z] as [number, number, number]
-        };
-        await setTransform(node.id, next);
-      }
-    } else {
-      dragInfo = null;
-      if (state.mode === 'click' && !state.moved) {
-        select(state.id, e.ctrlKey || e.metaKey);
-      }
+  $effect(() => {
+    const mode = editor.viewMode;
+    if (!vp || !ready) return;
+    if (mode !== lastAppliedMode) {
+      vp.applyViewMode(mode);
+      lastAppliedMode = mode;
     }
-  }
-
-  function onWheel(e: WheelEvent) {
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.12 : 0.89;
-    zoom = Math.max(10, Math.min(140, zoom * factor));
-  }
+  });
 </script>
 
-<div class="canvas-wrap" bind:this={wrapEl}>
-  <canvas
-    bind:this={canvasEl}
-    aria-label={t('editor.scene')}
-    onpointerdown={onPointerDown}
-    onpointermove={onPointerMove}
-    onpointerup={onPointerUp}
-    onpointercancel={onPointerUp}
-    onpointerleave={() => {
-      if (pointerState.mode === 'none') hoverId = null;
-    }}
-    onwheel={onWheel}
-  ></canvas>
-  <div class="canvas-tools">
-    <div class="seg" role="group" aria-label={t('editor.scene')}>
-      <button class:active={editor.viewMode === 'iso'} onclick={() => (editor.viewMode = 'iso')}>{t('editor.canvasIso')}</button>
-      <button class:active={editor.viewMode === 'top'} onclick={() => (editor.viewMode = 'top')}>{t('editor.canvasTop')}</button>
+<div class="canvas-wrap" bind:this={hostEl}>
+  {#if !webglOk}
+    <div class="webgl-fallback" role="alert">
+      <div class="fallback-card">
+        <div class="fallback-icon" aria-hidden="true">◫</div>
+        <h3>{t('editor.webglUnavailable')}</h3>
+        <p>{t('editor.webglHint')}</p>
+        {#if webglError}
+          <p class="muted small num">{webglError}</p>
+        {/if}
+      </div>
     </div>
-    <div class="seg">
-      <button onclick={() => (zoom = Math.max(10, zoom * 0.85))} aria-label={t('editor.zoomOut')}>−</button>
-      <span class="num zoom-val">{localizedNumber(Math.round(zoom))}</span>
-      <button onclick={() => (zoom = Math.min(140, zoom * 1.18))} aria-label={t('editor.zoomIn')}>+</button>
-      <button onclick={() => { zoom = 26; panX = 0; panY = 0; }}>{t('common.reset')}</button>
+  {/if}
+
+  {#if marquee}
+    <div
+      class="marquee"
+      style={`left:${marquee.x}px;top:${marquee.y}px;width:${marquee.w}px;height:${marquee.h}px`}
+    ></div>
+  {/if}
+
+  {#if webglOk}
+    <div class="canvas-tools" style={viewportInsets()}>
+      <div class="seg" role="group" aria-label={t('editor.views')}>
+        {#each ['persp', 'top', 'front', 'side'] as const as mode}
+          <button
+            class:active={editor.viewMode === mode}
+            data-view={mode}
+            onclick={() => chooseView(mode)}
+            title={t(viewLabel(mode))}
+          >
+            {t(viewLabel(mode))}
+          </button>
+        {/each}
+      </div>
+      <div class="seg" role="group" aria-label={t('editor.tools')}>
+        {#each ['select', 'move', 'rotate', 'scale'] as const as tool}
+          <button
+            class:active={editor.viewportTool === tool}
+            data-tool={tool}
+            onclick={() => setTool(tool)}
+            title={t(toolLabel(tool))}
+          >
+            {t(toolLabel(tool))}
+          </button>
+        {/each}
+      </div>
+      <div class="seg snap-seg" class:active={editor.snapEnabled}>
+        <button
+          class:active={editor.snapEnabled}
+          data-snap-toggle
+          onclick={() => (editor.snapEnabled = !editor.snapEnabled)}
+          title={t('editor.snapOff')}
+        >
+          {t('editor.snap')}
+        </button>
+        <select
+          aria-label={t('editor.snapGrid')}
+          value={String(editor.snapGrid)}
+          onchange={(e) => (editor.snapGrid = Number(e.currentTarget.value))}
+        >
+          <option value="0.25">{fmt(0.25)}</option>
+          <option value="0.5">{fmt(0.5)}</option>
+          <option value="1">{fmt(1, 0)}</option>
+        </select>
+        <select
+          aria-label={t('editor.snapAngle')}
+          value={String(editor.snapAngle)}
+          onchange={(e) => (editor.snapAngle = Number(e.currentTarget.value))}
+        >
+          <option value="5">{fmt(5, 0)}°</option>
+          <option value="15">{fmt(15, 0)}°</option>
+          <option value="30">{fmt(30, 0)}°</option>
+          <option value="45">{fmt(45, 0)}°</option>
+        </select>
+        <button
+          class:active={editor.snapVertexEdge}
+          data-snap-vertex
+          onclick={() => (editor.snapVertexEdge = !editor.snapVertexEdge)}
+          title={t('editor.snapVertexEdge')}
+        >
+          {t('editor.snapVertex')}
+        </button>
+      </div>
+      <div class="seg" role="group" aria-label={t('editor.gizmoSpace')}>
+        <button class:active={editor.gizmoSpace === 'world'} onclick={() => (editor.gizmoSpace = 'world')}>
+          {t('editor.spaceWorld')}
+        </button>
+        <button class:active={editor.gizmoSpace === 'local'} onclick={() => (editor.gizmoSpace = 'local')}>
+          {t('editor.spaceLocal')}
+        </button>
+      </div>
+      <div class="seg" role="group" aria-label={t('editor.axisLock')}>
+        <button class:active={editor.axisLock === 'all'} onclick={() => (editor.axisLock = 'all')}>XYZ</button>
+        <button class:active={editor.axisLock === 'x'} onclick={() => toggleAxis('x')}>X</button>
+        <button class:active={editor.axisLock === 'y'} onclick={() => toggleAxis('y')}>Y</button>
+        <button class:active={editor.axisLock === 'z'} onclick={() => toggleAxis('z')}>Z</button>
+      </div>
+      <div class="seg">
+        <button
+          class:active={editor.isolateSelected}
+          data-isolate
+          onclick={() => (editor.isolateSelected = !editor.isolateSelected)}
+          title={t('editor.isolate')}
+        >
+          {t('editor.isolate')}
+        </button>
+        <button data-frame-all onclick={() => vp?.frameAll()} title={t('editor.frameAll')}>
+          {t('editor.frameAll')}
+        </button>
+        <button data-capture onclick={captureScreenshot} title={t('editor.capture')}>
+          {t('editor.capture')}
+        </button>
+      </div>
+      <div class="seg viewpoints">
+        <button data-save-viewpoint onclick={saveViewpoint} title={t('editor.saveViewpoint')}>
+          + {t('editor.saveViewpoint')}
+        </button>
+        {#each viewpoints as v (v.id)}
+          <span class="viewpoint-chip">
+            <button data-viewpoint={v.id} onclick={() => applyViewpoint(v as Viewpoint & { zoom?: number })}>
+              {v.name}
+            </button>
+            <button
+              class="chip-x"
+              aria-label={t('common.delete')}
+              onclick={() => deleteViewpoint(v.id)}
+            >×</button>
+          </span>
+        {/each}
+      </div>
     </div>
-  </div>
-  <div class="canvas-hint muted">{t('editor.canvasHint')}</div>
+
+    {#if snapBadge}
+      <div class="snap-badge" aria-live="polite">
+        <span class="snap-dot" aria-hidden="true"></span>
+        {t(
+          snapBadge.kind === 'angle'
+            ? 'editor.snapAngleBadge'
+            : snapBadge.kind === 'vertex'
+              ? 'editor.snapVertexBadge'
+              : snapBadge.kind === 'edge'
+                ? 'editor.snapEdgeBadge'
+                : 'editor.snapGridBadge'
+        )}
+        <span class="num">{fmt(editor.snapGrid)} {t('editor.meters')}</span>
+      </div>
+    {/if}
+
+    <div class="compass" style={endInset()} aria-label={t('editor.compass')}>
+      <svg viewBox="0 0 64 64" width="58" height="58" role="img" aria-label={t('editor.compass')}>
+        {#if editor.viewMode === 'top'}
+          <line x1="32" y1="32" x2="54" y2="32" stroke="#ff8a3d" stroke-width="2.5" />
+          <text x="55" y="30" fill="#ff8a3d" font-size="10">X</text>
+          <line x1="32" y1="32" x2="32" y2="54" stroke="#4dd4c6" stroke-width="2.5" />
+          <text x="28" y="62" fill="#4dd4c6" font-size="10">Z</text>
+        {:else if editor.viewMode === 'front'}
+          <line x1="32" y1="32" x2="54" y2="32" stroke="#ff8a3d" stroke-width="2.5" />
+          <text x="55" y="30" fill="#ff8a3d" font-size="10">X</text>
+          <line x1="32" y1="32" x2="32" y2="10" stroke="#5fd38d" stroke-width="2.5" />
+          <text x="28" y="9" fill="#5fd38d" font-size="10">Y</text>
+        {:else if editor.viewMode === 'side'}
+          <line x1="32" y1="32" x2="54" y2="32" stroke="#4dd4c6" stroke-width="2.5" />
+          <text x="55" y="30" fill="#4dd4c6" font-size="10">Z</text>
+          <line x1="32" y1="32" x2="32" y2="10" stroke="#5fd38d" stroke-width="2.5" />
+          <text x="28" y="9" fill="#5fd38d" font-size="10">Y</text>
+        {:else}
+          <line x1="32" y1="36" x2="54" y2="42" stroke="#ff8a3d" stroke-width="2.5" />
+          <text x="55" y="45" fill="#ff8a3d" font-size="10">X</text>
+          <line x1="32" y1="36" x2="32" y2="12" stroke="#5fd38d" stroke-width="2.5" />
+          <text x="28" y="10" fill="#5fd38d" font-size="10">Y</text>
+          <line x1="32" y1="36" x2="12" y2="46" stroke="#4dd4c6" stroke-width="2.5" />
+          <text x="4" y="54" fill="#4dd4c6" font-size="10">Z</text>
+        {/if}
+        <circle cx="32" cy="32" r="3" fill="var(--muted)" />
+      </svg>
+    </div>
+
+    <div class="hud" style={startInset()}>
+      <div class="hud-summary">
+        <span class="hud-chip num" data-entities>
+          {t('editor.entities')}: {localizedNumber(sceneStats.entities)}
+        </span>
+        <span class="hud-chip num" data-drawcalls title={t('editor.drawCalls')}>
+          {t('editor.drawCalls')}: {localizedNumber(drawCalls)}
+        </span>
+        <span class="hud-chip num" data-fps>
+          {localizedNumber(stats.fps)} FPS
+        </span>
+        {#if stats.instances > 0}
+          <span class="hud-chip num" title={t('editor.instancing')}>
+            ⧉ {localizedNumber(stats.instances)}
+          </span>
+        {/if}
+      </div>
+      <div class="meter-block" data-budget-meter>
+        <div class="meter-row" class:over={sceneStats.triangles > budget.maxTriangles}>
+          <span>△</span>
+          <div class="meter"><i style={`width:${percent(sceneStats.triangles, budget.maxTriangles)}%`}></i></div>
+          <span class="num">
+            {localizedNumber(sceneStats.triangles)}/{localizedNumber(budget.maxTriangles)}
+          </span>
+        </div>
+        <div class="meter-row" class:over={sceneStats.lights > budget.maxLights}>
+          <span>☀</span>
+          <div class="meter"><i style={`width:${percent(sceneStats.lights, budget.maxLights)}%`}></i></div>
+          <span class="num">{localizedNumber(sceneStats.lights)}/{localizedNumber(budget.maxLights)}</span>
+        </div>
+        <div class="meter-row" class:over={drawCalls > budget.maxDrawCalls}>
+          <span>▭</span>
+          <div class="meter"><i style={`width:${percent(drawCalls, budget.maxDrawCalls)}%`}></i></div>
+          <span class="num">{localizedNumber(drawCalls)}/{localizedNumber(budget.maxDrawCalls)}</span>
+        </div>
+        {#if overBudget.length}
+          <div class="budget-warning">{t('editor.budgetOver')}: {overBudget[0]}</div>
+        {:else}
+          <div class="budget-ok">{t('editor.budgetOk')} · {t(('editor.preset.' + activePreset) as TextKey)}</div>
+        {/if}
+      </div>
+    </div>
+
+    {#if readoutValues}
+      <div class="readout" class:live={readoutValues.live} style={endInset()} data-readout>
+        <div class="readout-head">
+          <strong>{t('editor.readout')}</strong>
+          <span class="muted num">
+            {readoutValues.count > 1 ? t('editor.multiSelected', { count: localizedNumber(readoutValues.count) }) : ''}
+          </span>
+        </div>
+        <div class="readout-row">
+          <span class="muted">{t('editor.rdPosition')}</span>
+          <span class="num">{localVec(readoutValues.position)} {t('editor.meters')}</span>
+        </div>
+        <div class="readout-row">
+          <span class="muted">{t('editor.rdRotation')}</span>
+          <span class="num">{localVec(readoutValues.rotationDeg, 1)}°</span>
+        </div>
+        <div class="readout-row">
+          <span class="muted">{t('editor.rdScale')}</span>
+          <span class="num">{localVec(readoutValues.scale)}</span>
+        </div>
+      </div>
+    {/if}
+
+    <div class="canvas-hint muted" style={endInset()}>
+      {editor.viewportTool === 'select' ? t('editor.hoverHint') : t('editor.gizmoHint')}
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -468,23 +589,67 @@
     background: var(--bg);
   }
 
-  canvas {
+  .canvas-wrap :global(canvas) {
     display: block;
-    width: 100%;
-    height: 100%;
+    width: 100% !important;
+    height: 100% !important;
     touch-action: none;
     user-select: none;
+  }
+
+  .webgl-fallback {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: radial-gradient(circle at 30% 20%, var(--bg-soft), var(--bg) 70%);
+    padding: 24px;
+  }
+
+  .fallback-card {
+    max-width: 420px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--bg-elev);
+    padding: 22px 24px;
+    text-align: center;
+  }
+
+  .fallback-icon {
+    font-size: 34px;
+    color: var(--accent);
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+
+  .fallback-card h3 {
+    margin: 0 0 6px;
+    font-size: 16px;
+  }
+
+  .fallback-card p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .marquee {
+    position: absolute;
+    border: 1.5px dashed var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    pointer-events: none;
+    z-index: 6;
   }
 
   .canvas-tools {
     position: absolute;
     top: 10px;
-    inset-inline-start: 10px;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     flex-wrap: wrap;
     pointer-events: auto;
+    z-index: 5;
   }
 
   .seg {
@@ -494,17 +659,19 @@
     padding: 2px;
     border: 1px solid var(--line);
     border-radius: 8px;
-    background: color-mix(in srgb, var(--bg-elev) 88%, transparent);
+    background: color-mix(in srgb, var(--bg-elev) 90%, transparent);
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+    backdrop-filter: blur(6px);
   }
 
   .seg button {
     border: 0;
     background: transparent;
     border-radius: 6px;
-    padding: 3px 8px;
+    padding: 3px 7px;
     font-size: 11.5px;
     color: var(--muted);
+    white-space: nowrap;
   }
 
   .seg button:hover {
@@ -518,24 +685,243 @@
     font-weight: 600;
   }
 
-  .zoom-val {
-    min-width: 26px;
-    text-align: center;
+  .seg select {
+    border: 0;
+    background: transparent;
     font-size: 11px;
+    color: var(--text);
+    padding: 2px 2px;
+    border-radius: 5px;
+  }
+
+  .seg select:hover {
+    background: var(--bg-soft);
+  }
+
+  .snap-seg.active {
+    border-color: color-mix(in srgb, var(--accent-2) 55%, var(--line));
+  }
+
+  .snap-badge {
+    position: absolute;
+    top: 86px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 5;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: var(--text);
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--bg-elev) 88%, transparent);
+    pointer-events: none;
+  }
+
+  .snap-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent-2);
+    margin-inline-end: 5px;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-2) 30%, transparent);
+  }
+
+  .compass {
+    position: absolute;
+    top: 110px;
+    display: flex;
+    justify-content: flex-end;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  .compass svg {
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--bg-elev) 82%, transparent);
+    backdrop-filter: blur(5px);
+  }
+
+  .hud {
+    position: absolute;
+    bottom: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    align-items: flex-start;
+    pointer-events: none;
+    z-index: 5;
+    max-width: 260px;
+  }
+
+  .hud-summary {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+
+  .hud-chip {
+    font-size: 10.5px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--bg-elev) 88%, transparent);
+    color: var(--text);
+  }
+
+  .meter-block {
+    width: 230px;
+    padding: 6px 8px;
+    border-radius: 9px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--bg-elev) 88%, transparent);
+    backdrop-filter: blur(5px);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .meter-row {
+    display: grid;
+    grid-template-columns: 14px 1fr auto;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  .meter-row .num {
+    font-size: 9.5px;
+    min-width: 70px;
+    text-align: end;
+  }
+
+  .meter-row.over {
+    color: var(--danger);
+  }
+
+  .meter {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--bg-soft);
+    overflow: hidden;
+  }
+
+  .meter i {
+    display: block;
+    height: 100%;
+    background: var(--accent-2);
+    border-radius: inherit;
+  }
+
+  .meter-row.over .meter i {
+    background: var(--danger);
+  }
+
+  .budget-ok {
+    font-size: 9.5px;
+    color: var(--ok);
+    margin-top: 1px;
+  }
+
+  .budget-warning {
+    font-size: 9.5px;
+    color: var(--danger);
+    margin-top: 1px;
+  }
+
+  .readout {
+    position: absolute;
+    bottom: 10px;
+    padding: 7px 10px;
+    border-radius: 9px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--bg-elev) 90%, transparent);
+    backdrop-filter: blur(5px);
+    font-size: 11px;
+    min-width: 200px;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  .readout.live {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+
+  .readout-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 2px;
+  }
+
+  .readout-head strong {
+    font-size: 10.5px;
+    color: var(--accent);
+  }
+
+  .readout-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    line-height: 1.5;
+  }
+
+  .readout-row .muted {
+    font-size: 10px;
+  }
+
+  .readout-row .num {
+    font-size: 10.5px;
+  }
+
+  .viewpoints {
+    max-width: 100%;
+  }
+
+  .viewpoint-chip {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 6px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--accent-2) 14%, transparent);
+  }
+
+  .viewpoint-chip button {
+    padding: 3px 6px;
+    font-size: 11px;
+    color: var(--text);
+  }
+
+  .viewpoint-chip .chip-x {
+    padding-inline: 4px;
     color: var(--muted);
   }
 
   .canvas-hint {
     position: absolute;
     bottom: 10px;
-    inset-inline-end: 12px;
-    font-size: 11px;
+    font-size: 10.5px;
     padding: 3px 9px;
     border-radius: 999px;
     background: color-mix(in srgb, var(--bg-elev) 82%, transparent);
     border: 1px solid var(--line);
     pointer-events: none;
-    max-width: 70%;
+    max-width: 46%;
     text-align: end;
+    z-index: 4;
+  }
+
+  :global(:root[data-weak='1']) .seg,
+  :global(:root[data-weak='1']) .meter-block,
+  :global(:root[data-weak='1']) .readout,
+  :global(:root[data-weak='1']) .compass svg {
+    backdrop-filter: none !important;
   }
 </style>

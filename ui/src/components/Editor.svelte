@@ -27,6 +27,7 @@
   import AssetsPanel from './AssetsPanel.svelte';
   import BehaviorsPanel from './BehaviorsPanel.svelte';
   import SceneCanvas from './SceneCanvas.svelte';
+  import { viewportBridge } from '../lib/viewport-bridge';
 
   let { productName }: { productName: string } = $props();
   const t = (key: TextKey, params?: Record<string, string | number>) => i18n.t(key, params);
@@ -126,6 +127,39 @@
       duplicateSelected();
       return;
     }
+    if (!mod && !e.altKey) {
+      const key = e.key.toLowerCase();
+      if (key === 'f') {
+        e.preventDefault();
+        viewportBridge.focusSelected();
+        return;
+      }
+      if (e.key === 'Home') {
+        e.preventDefault();
+        viewportBridge.frameAll();
+        return;
+      }
+      if (key === 'q') {
+        editor.viewportTool = 'select';
+        return;
+      }
+      if (key === 'w') {
+        editor.viewportTool = 'move';
+        return;
+      }
+      if (key === 'e') {
+        editor.viewportTool = 'rotate';
+        return;
+      }
+      if (key === 'r') {
+        editor.viewportTool = 'scale';
+        return;
+      }
+      if (key === 'x' || key === 'y' || key === 'z') {
+        editor.axisLock = editor.axisLock === key ? 'all' : key;
+        return;
+      }
+    }
     if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
       deleteSelected();
@@ -137,6 +171,7 @@
       return;
     }
     if (e.key === 'Escape') {
+      if (viewportBridge.cancelDrag()) return;
       if (editor.confirmState) cancelPending();
       else if (editor.shortcutsOpen) editor.shortcutsOpen = false;
       else if (editor.creatorOpen) editor.creatorOpen = false;
@@ -377,6 +412,10 @@
           <dt class="num">Ctrl / ⌘ + Z</dt><dd>{t('editor.scUndo')}</dd>
           <dt class="num">Ctrl / ⌘ + Shift + Z</dt><dd>{t('editor.scRedo')}</dd>
           <dt class="num">Ctrl / ⌘ + D</dt><dd>{t('editor.scDuplicate')}</dd>
+          <dt class="num">Q / W / E / R</dt><dd>{t('editor.scTools')}</dd>
+          <dt class="num">F · Home</dt><dd>{t('editor.scFocus')} · {t('editor.scFrameAll')}</dd>
+          <dt class="num">X / Y / Z</dt><dd>{t('editor.scAxis')}</dd>
+          <dt class="num">Alt</dt><dd>{t('editor.scSnap')}</dd>
           <dt class="num">Delete</dt><dd>{t('editor.scDelete')}</dd>
           <dt class="num">Esc</dt><dd>{t('editor.scEscape')}</dd>
           <dt class="num">?</dt><dd>{t('editor.scHelp')}</dd>

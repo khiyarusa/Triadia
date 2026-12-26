@@ -48,15 +48,42 @@ is sent through the HTTP Command Bus routes (`preview`/`commands`/`undo`/
 - **Audit trail** modal shows actor, label, command kinds and before/after
   hashes from the persisted audit log.
 
-## Canvas
+## Canvas (stage 04 Three.js viewport)
 
-Stage 03 ships a dependency-free isometric/top 2D canvas preview that draws
-the active scene purely from IR nodes (mesh size, material colour, visibility,
-lock state, selection, hover, drag preview with 0.5 m grid / 0.1 m with Alt,
-labels with metre readout, axes, entity count). It is the stage 03 shell
-canvas; stage 04 replaces/extends this with the Three.js renderer and
-transform gizmos. Pointer drag previews locally and emits a single
-`setTransform` command on release, so one drag = one Undo step.
+Stage 04 replaces the stage 03 2D shell canvas with the Three.js 0.188 editing
+viewport (`ui/src/lib/viewport-three.ts` + `preview-scene.ts` +
+`viewport-math.ts`). The shell layout is unchanged: the canvas still fills the
+stage (`.canvas-wrap canvas`, 1184×644 px at 1280×720) under the floating
+drawers.
+
+- **Rendering**: IR descriptors (`buildPreviewDescriptor`) are synced
+  incrementally by entity id — geometry/material caches, per-node transforms,
+  lights, sky gradient, fog and PBR `MeshStandardMaterial` params from the IR
+  material component. Repeated identical meshes (≥16) are rendered with one
+  `InstancedMesh` bucket; picking uses a BVH over world-space AABBs.
+- **Gizmos**: `TransformControls` move/rotate/scale with world/local space,
+  grid/angle snapping (0.25/0.5/1 m, 5/15/30/45°), vertex/edge snap, Alt for
+  free movement, X/Y/Z axis constraint. Multi-select pivots at the centroid
+  and applies one world delta to every selected node, preserving offsets.
+  One drag is one Command Bus transaction (`applyTransformBatch`) and one
+  Undo step; Esc cancels a drag; live numeric readout shows metres/degrees.
+- **Selection**: click (Ctrl/Cmd-click additive), Ctrl-drag box-select,
+  hover outline, selection bounding boxes, hierarchy sync, F focus, Home frame
+  all, isolate selection.
+- **Camera**: orbit/pan/zoom, perspective + orthographic top/front/side
+  views, saved viewpoints per project in `localStorage`.
+- **Overlays**: grid, origin axes, SVG axis compass, entity count, live draw
+  calls/FPS, preset budget meter (triangles/lights/draw calls) with fa/en
+  over-budget warning, snap indicator pill.
+- **Capture**: Screenshot button / `viewportBridge.capture(clean)` renders a
+  clean PNG from the real canvas for parity work.
+- **WebGL fallback**: if WebGL is unavailable the canvas is replaced with a
+  clear fa/en guidance card (never a black canvas).
+- **Shortcuts updated**: Q/W/E/R select/move/rotate/scale, F focus, Home
+  frame all, X/Y/Z axis constraint, Alt free drag, Esc cancels drag first.
+- **Parity**: approximations vs Godot truth are documented in
+  `docs/PREVIEW-PARITY.md`. Stage 04 evidence and screenshots live in
+  `docs/evidence/stage-04/`.
 
 ## Keyboard shortcuts
 

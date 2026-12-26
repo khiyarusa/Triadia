@@ -62,3 +62,18 @@ Three.js viewport and gizmos while keeping this shell and layout contract.
 RTL uses logical CSS properties and dir-aware flex; numbers use LTR-isolated
 `.num` or localized Persian digits. Weak mode drops blur/transitions via
 `data-weak="1"`.
+
+## ADR-0006 — Three.js viewport, incremental sync and gizmo transactions (stage 04)
+
+Decision: stage 04 replaces the stage 03 2D canvas with a Three.js 0.188
+viewport driven by a pure IR descriptor (`preview-scene.ts`) and pure math
+(`viewport-math.ts`). The scene syncs incrementally by node id; repeated
+identical meshes collapse into `InstancedMesh` buckets; picking uses a BVH over
+world AABBs rather than a GPU id buffer (same result, no extra render pass).
+`TransformControls` drags compute a world delta around the multi-select
+centroid via `applyWorldDelta` and commit every selected node's final
+`setTransform` in one Command Bus transaction (`applyTransformBatch`) — one
+drag = one Diff = one Undo. Orthographic top/front/side views and saved
+viewpoints are editor-only camera state, never written to IR; `capture(clean)`
+provides the parity screenshot surface; WebGL absence shows a fa/en guidance
+card. Known approximations to Godot are tracked in `docs/PREVIEW-PARITY.md`.

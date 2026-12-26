@@ -1,0 +1,65 @@
+# PREVIEW-PARITY.md — Three.js preview vs Godot 4.8 truth
+
+The Three.js viewport is an **editing preview** of the single IR. Godot 4.8-stable
+is the Play and export truth. Both consume the same IR components (`mesh`,
+`material`, `light`, `environment`, transforms); the preview never introduces a
+separate material/light model. This file records where the preview deliberately
+approximates Godot so parity tests (stage 08) can explain differences instead of
+hiding them.
+
+## Feature-by-feature gaps
+
+| Feature | Three.js preview (0.188, editor only) | Godot 4.8 truth | Status |
+|---|---|---|---|
+| Box / plane | `BoxGeometry(size)`, plane keeps a thin slab (`max(0.04, size.y)`) | `BoxMesh` from the same IR size | approximate (plane thickness clamp) |
+| Ramp | Box slab using `size`, with the node's `rotationEulerDeg` doing the tilt (matches the `slice-v1` ramp) | `BoxMesh` + same rotation | parity target |
+| Sphere / cylinder / cone | `SphereGeometry` / `CylinderGeometry` / `ConeGeometry` with IR radius, height | Same primitives from IR | same shape class, segment count differs |
+| Capsule | `CapsuleGeometry(radius, height - 2·radius)` | `CapsuleMesh` radius + total height | same dimensions, segment count differs |
+| Transforms | `position`, `rotationEulerDeg` (YXZ order), `scale`, parent chain composed to world matrices | Godot `Transform3D` with the same YXZ Euler order | goal: matching |
+| Material colour / roughness / metalness / emissive / emissiveStrength / transparency / uvScale | `MeshStandardMaterial` with `emissiveIntensity = emissiveStrength`, `opacity = 1 - transparency` (clamped 0.05) | `StandardMaterial3D` with the same IR fields | approximate (emissive energy curve, transparency blend mode) |
+| Texture asset | `textureAssetId` carried in the material key; texture binding arrives with the stage 05 asset pipeline | Loaded `Texture2D`, sRGB/linear tagged by slot | pending stage 05 |
+| sRGB / linear output | Renderer outputs sRGB, PV input colours treated as sRGB hex | Godot linear lighting pipeline + sRGB output | approximate colour response |
+| Tone mapping | ACES Filmic, exposure 1.0 | Godot `tonemap_mode` (configurable in environment/project settings) | colour shift possible, documented gap |
+| Sun light | `DirectionalLight`, energy × 2.2 approximation, rotation Euler YXZ from `sunDirectionDeg` | `DirectionalLight3D` with Godot energy and rotation | approximate intensity/orientation |
+| Ambient | `HemisphereLight` using `ambientColor`, `groundColor`, energy × 1.6 | `Environment` ambient colour/energy + sky contribution | approximate |
+| Node lights | Directional/omni/spot mapped to Three lights; intensity scaled (×2.2 directional, ×8 point/spot); capped at preset `maxLights` | Godot `Light3D` nodes with real energy/range/attenuation | approximate; extra lights beyond budget are not rendered in preview |
+| Shadows | Directional/node shadow maps when preset enables them (`weak` off, `balanced` 1024, `ultra` 2048), PCF | Godot shadow atlas + PCF/soft shadows | approximate |
+| Sky | Gradient sky dome from `skyTopColor`/`skyBottomColor` | Godot sky preset / procedural sky from `skyPreset` | approximate |
+| Fog | `FogExp2(fogColor, fogDensity)` | Godot exponential depth fog | approximate falloff |
+| Camera view | Editor orbit/ortho cameras (50° FOV, top/front/side orthographic) independent of game camera node | Active `Camera` node component drives Play view (FOV/distance/height/collision) | intentional: editor camera is not the game camera |
+| Physics / colliders | No simulation; collider components are IR data only | Godot physics bodies, CharacterBody3D, triggers | documented gap until Play (stages 07–08) |
+| Behaviors / animation | Not simulated; nodes render at authored transforms | Godot GDScript behaviors, animation hooks | documented gap; live preview is static IR |
+| Markers (camera/light/trigger/collectible/enemy/spawn) | Preview-only gizmo markers; hidden in clean parity captures | Real Godot nodes / meshes | preview-only helpers |
+
+## Presets and budgets shown in the viewport HUD
+
+| Preset | Max lights | Max triangles | Max draw calls | Max texture | Shadows | Render scale | FPS cap |
+|---|---|---|---|---|---|---|---|
+| weak | 4 | 250,000 | 120 | 512 | off | 0.75, DPR 1 | 30 |
+| balanced | 8 | 750,000 | 300 | 1024 | 1024 map | 1.0, DPR 1.5 | 60 |
+| ultra | 16 | 2,500,000 | 800 | 2048 | 2048 map | 1.0, DPR 2 | 60 |
+
+The HUD meter reads live renderer draw calls plus IR triangle/light counts and
+warns in fa/en when the active preset budget is exceeded. Repeated identical
+geometry+material meshes (≥16 nodes) collapse into one `InstancedMesh` bucket:
+5,000 identical boxes draw as a single instanced batch in the pure planning
+benchmark (`docs/evidence/stage-04/performance-bench.log`). Picking remains
+exact via a BVH over world-space AABBs, independent of instancing.
+
+## Parity capture contract (used by stage 08)
+
+- `capture(clean = true)` hides grid, origin axes, selection outlines, hover
+  outline and the transform gizmo, renders one frame and returns a PNG data URL.
+- Fixed camera bookmarks are stored per project in `localStorage`
+  (`triadia.viewpoints.<projectId>`); the same camera state will be applied to
+  the Godot capture camera in stage 08.
+- Differences within this document's approximations are acceptable; layout,
+  object presence, silhouette or material colour lies are failures and must be
+  filed here or fixed.
+
+## Verification in this stage
+
+- Pure IR→descriptor determinism and math tests: `ui/src/lib/viewport.test.ts`.
+- Real-artifact screenshots/logs: `docs/evidence/stage-04/`.
+- Weak-profile measurements: `docs/evidence/stage-04/performance.log` and
+  `performance-bench.log` (moz1 2 vCPU/2 GB, headless SwiftShader).

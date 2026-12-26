@@ -68,8 +68,15 @@ export const editor = $state({
   auditOpen: false,
   confirmState: null as ConfirmState | null,
   toasts: [] as Toast[],
-  viewMode: 'iso' as 'iso' | 'top',
-  viewportTool: 'select' as 'select' | 'move' | 'rotate' | 'scale'
+  viewMode: 'persp' as 'persp' | 'top' | 'front' | 'side',
+  viewportTool: 'select' as 'select' | 'move' | 'rotate' | 'scale',
+  snapEnabled: true,
+  snapGrid: 0.5,
+  snapAngle: 15,
+  snapVertexEdge: false,
+  gizmoSpace: 'world' as 'world' | 'local',
+  isolateSelected: false,
+  axisLock: 'all' as 'all' | 'x' | 'y' | 'z'
 });
 
 let toastSeq = 1;
@@ -663,6 +670,22 @@ export async function reparentNode(id: string, parentId: string | null): Promise
 
 export async function setTransform(nodeId: string, transform: Transform, coalesceKey?: string): Promise<void> {
   await runCommands([{ type: 'setTransform', nodeId, transform }], { coalesceKey: coalesceKey ?? null });
+}
+
+/**
+ * Commit a gizmo gesture as one Command Bus transaction. Every selected node's
+ * final transform is a `setTransform` command in the same batch, so one drag
+ * is one Diff and one Undo step.
+ */
+export async function applyTransformBatch(
+  updates: { nodeId: string; transform: Transform }[],
+  coalesceKey?: string
+): Promise<boolean> {
+  if (!updates.length) return true;
+  return runCommands(
+    updates.map((u) => ({ type: 'setTransform', nodeId: u.nodeId, transform: u.transform })),
+    { coalesceKey: coalesceKey ?? null }
+  );
 }
 
 export async function setTags(nodeId: string, tags: string[]): Promise<void> {
