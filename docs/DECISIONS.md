@@ -1,0 +1,48 @@
+# DECISIONS.md — architecture decision log (ADR)
+
+## ADR-0001 — Locked stack accepted (stage 00)
+
+Accepted Amin's locked constraints verbatim: Godot 4.8-stable (MIT) is the
+engine/export runtime and is never rebuilt from scratch; heavy logic lives in
+Rust; Svelte/TypeScript is UI only; Three.js is the editing preview and Godot
+is Play/export truth; one IR is the single source of truth; all mutations go
+through the Command Bus with preview, Diff and Undo; agent tools are
+tier-gated and confirmed where required; every downloaded/installed item
+records source, licence and hash; graphics presets respect weak-system
+budgets; fa (RTL) and en (LTR) exist throughout maker and exported games; the
+name Triadia is tentative, has no suffix, and is a renameable constant
+(`PRODUCT_NAME` in the Rust core, mirrored in the UI from `/api/health`).
+
+## ADR-0002 — Desktop shell: Rust local server + system browser (stage 00)
+
+Decision: the app shell is a small Rust binary that serves the bundled Svelte
+UI on `127.0.0.1` and owns the core API, projects, Godot process control and
+exports. The user opens it in the system browser; the window chrome is minimal.
+
+Reasons:
+- Weak-system budget: no Chromium/Electron runtime shipped; idle shell RAM is
+  a few MB plus the browser tab the user already has. Zero WebView/GTK system
+  dependencies to break on Linux/Windows hosts.
+- The same Rust binary packages cleanly as a Windows artifact (zip with
+  `ui/dist`) and runs on moz1 without a display for smoke tests.
+- Typed IPC between UI and core stays a stable local HTTP/JSON contract; the
+  Svelte UI never touches the filesystem or spawns processes.
+
+Consequences: Play opens a separate Godot window (matches the locked rule
+that Godot's viewport is not embedded in v1). Screenshot capture uses the UI
+in headless Chrome against the same local server, so evidence comes from the
+real artifact.
+
+## ADR-0003 — Canonical IR JSON (stage 01)
+
+Reserved: canonical JSON with sorted keys, fixed float formatting and LF;
+blake3 content hashes identify scene state. Details land in stage 01 and
+`docs/IR.md`.
+
+## ADR-0004 — Commit/screenshot evidence layout (stage 00)
+
+Every stage writes evidence under `docs/evidence/stage-XX/` and links it from
+`PROGRESS.md`. Final slice screenshots are also copied to top-level
+`screenshots/` for Amin's visual approval gate. Logs never contain secrets;
+the logger redacts token-shaped strings and secret-named fields by
+construction.

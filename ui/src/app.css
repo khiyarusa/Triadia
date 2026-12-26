@@ -1,0 +1,110 @@
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/fonts/Vazirmatn-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/fonts/Vazirmatn-Medium.ttf') format('truetype');
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/fonts/Vazirmatn-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  --font-ui: 'Vazirmatn', 'DejaVu Sans', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'DejaVu Sans Mono', monospace;
+  --bg: #0f131a;
+  --bg-elev: #171c26;
+  --bg-soft: #1d2431;
+  --line: #2a3344;
+  --text: #eef2f8;
+  --muted: #98a4b8;
+  --accent: #ff8a3d;
+  --accent-2: #4dd4c6;
+  --accent-ink: #1c1108;
+  --danger: #ff5d6c;
+  --ok: #5fd38d;
+  --shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  --radius: 10px;
+}
+
+:root[data-theme='light'] {
+  --bg: #f3f5f9;
+  --bg-elev: #ffffff;
+  --bg-soft: #e9eef5;
+  --line: #d5dde9;
+  --text: #16202e;
+  --muted: #5b687a;
+  --accent: #e9661a;
+  --accent-2: #0d9488;
+  --accent-ink: #fff7ef;
+  --danger: #d92940;
+  --ok: #148a4c;
+  --shadow: 0 12px 40px rgba(30, 45, 70, 0.14);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font-ui);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 2px;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

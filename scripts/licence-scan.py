@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""Licence inventory generator and policy gate.
+
+Reads pinned external tools (docs/pins.json), Rust crates (cargo metadata),
+npm packages (ui/node_modules) and bundled fonts, then writes LICENSES.md.
+Fails on unknown licences or copyleft licences linked into the app. GPL tools
+listed in pins.json are external-process tools only and are not linked.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+ALLOWED_TOKENS = {
+    "MIT", "MIT-0", "Apache-2.0", "Apache-2.0 OR MIT", "BSD-2-Clause", "BSD-3-Clause",
+    "ISC", "0BSD", "Unlicense", "CC0-1.0", "Zlib", "BSL-1.0", "Unicode-3.0",
+    "Unicode-DFS-2016", "OFL-1.1", "Python-2.0", "BlueOak-1.0.0", "CC-BY-4.0",
+    "MPL-2.0", "CDLA-Permissive-2.0", "WTFPL", "Artistic-2.0", "NCSA",
+}
+DENIED_MARKERS = ("GPL", "AGPL", "LGPL", "SSPL", "BUSL", "Commons-Clause", "NonCommercial", "UNKNOWN", "NOASSERTION")
+
+
+def normalize(expr: str) -> str:
+    return expr.strip().replace("(", "").replace(")", "")
+
+
+def _branch_ok(branch: str) -> bool:
+    tokens = [t.strip() for t in branch.replace("(", "").replace(")", "").split() if t.strip()]
+    if not tokens:
+        return False
+    for token in tokens:
+        if token in ("OR", "AND", "WITH"):
+            continue
+        for marker in DENIED_MARKERS:
+            if marker.lower() in token.lower():
+                return False
+        if token not in ALLOWED_TOKENS:
+            return False
+    return True
+
+
+def licence_ok(expr: str | None) -> tuple[bool, str]:
+    if not expr:
+        return False, "missing licence"
+    norm = normalize(expr)
+    # Split on OR: one acceptable branch satisfies an OR expression.
+    or_branches = re.split(r"\s+OR\s+", norm)
+    if len(or_branches) > 1:
+        if any(_branch_ok(b) for b in or_branches):
+            return True, norm
+        return False, f"no allowed OR branch in licence: {expr}"
+    # AND (or a single token, or legacy '/') requires every part allowed.
+    and_parts = re.split(r"\s+AND\s+|\s*/\s*", norm)
+    if all(_branch_ok(p) for p in and_parts):
+        return True, norm
+    return False, f"licence not on allowlist: {expr}"
+
+
+def cargo_packages() -> list[dict]:
+    lock = ROOT / "Cargo.lock"
+    if not lock.exists():
+        subprocess.run(["cargo", "generate-lockfile"], cwd=ROOT, check=True)
+    out = subprocess.check_output(
+        ["cargo", "metadata", "--format-version", "1", "--locked"], cwd=ROOT, text=True
+    )
+    meta = json.loads(out)
+    packages = []
+    for pkg in meta["packages"]:
+        packages.append({
+            "name": pkg["name"],
+            "version": pkg["version"],
+            "license": pkg.get("license") or "",
+            "source": pkg.get("source") or "workspace",
+        })
+    packages.sort(key=lambda p: (p["name"].lower(), p["version"]))
+    return packages
+
+
+def npm_packages() -> list[dict]:
+    node_modules = ROOT / "ui" / "node_modules"
+    found: dict[tuple[str, str], dict] = {}
+    if node_modules.exists():
+        for dirpath, dirnames, filenames in os.walk(node_modules):
+            # do not descend into nested node_modules of unrelated hidden dirs
+            if "package.json" in filenames:
+                pj = Path(dirpath) / "package.json"
+                try:
+                    data = json.loads(pj.read_text(encoding="utf-8"))
+                except Exception:
+                    continue
+                name = data.get("name")
+                version = data.get("version")
+                if not name:
+                    continue
+                lic = data.get("license")
+                if isinstance(lic, dict):
+                    lic = lic.get("type", "")
+                if not lic and isinstance(data.get("licenses"), list):
+                    lic = " OR ".join(x.get("type", "") for x in data["licenses"] if isinstance(x, dict))
+                found[(name, str(version))] = {
+                    "name": name,
+                    "version": str(version),
+                    "license": lic or "",
+                }
+    return [found[k] for k in sorted(found, key=lambda x: (x[0].lower(), x[1]))]
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--check", action="store_true", help="fail if LICENSES.md is stale or policy fails")
+    args = ap.parse_args()
+
+    pins = json.loads((ROOT / "docs" / "pins.json").read_text(encoding="utf-8"))
+    crates = cargo_packages()
+    npms = npm_packages()
+
+    errors: list[str] = []
+    for p in crates + npms:
+        ok, reason = licence_ok(p["license"])
+        if not ok:
+            errors.append(f"{p['name']}@{p['version']}: {reason} ({p['license']!r})")
+
+    lines: list[str] = []
+    lines.append("# LICENSES.md — Triadia licence inventory")
+    lines.append("")
+    lines.append("Generated by `scripts/licence-scan.py` from `docs/pins.json`, `cargo metadata --locked` and `ui/node_modules`.")
+    lines.append(f"Verified/pinned on {pins.get('verifiedAt', 'unknown')}. Do not edit by hand; re-run the script.")
+    lines.append("")
+    lines.append("Policy: permissive licences only for linked code. GPL tools (Blender, optional FFmpeg builds) are external processes and are never linked or shipped inside Triadia.")
+    lines.append("")
+    lines.append("## Engine and external tools (pinned)")
+    lines.append("")
+    lines.append("| Name | Version | Licence | Source | Role |")
+    lines.append("|---|---|---|---|---|")
+    for item in pins.get("engine", []) + pins.get("tools", []):
+        lines.append(f"| {item['name']} | {item['version']} | {item['license']} | {item['sourceUrl']} | {item.get('role', '')} |")
+    lines.append("")
+    lines.append("Android toolchain pins: " + "; ".join(
+        f"{x['name']} {x['version']}" for x in pins.get("android", [])
+    ))
+    lines.append("")
+    lines.append("## Bundled fonts")
+    lines.append("")
+    for item in pins.get("tools", []):
+        if item["name"] == "Vazirmatn":
+            for a in item.get("artifacts", []):
+                lines.append(f"- {a['name']} — {item['license']} — sha256 `{a['sha256']}` — {item['sourceUrl']}")
+            lines.append(f"- Licence text: `ui/public/fonts/OFL.txt`")
+    lines.append("")
+    lines.append("## Rust crates (linked)")
+    lines.append("")
+    lines.append("| Crate | Version | Licence | Source |")
+    lines.append("|---|---|---|---|")
+    for p in crates:
+        src = "workspace" if p["source"] == "workspace" else "crates.io"
+        lines.append(f"| {p['name']} | {p['version']} | {p['license'] or 'MISSING'} | {src} |")
+    lines.append("")
+    lines.append("## npm packages (UI build/preview, bundled)")
+    lines.append("")
+    lines.append("| Package | Version | Licence |")
+    lines.append("|---|---|---|")
+    for p in npms:
+        lines.append(f"| {p['name']} | {p['version']} | {p['license'] or 'MISSING'} |")
+    lines.append("")
+    content = "\n".join(lines) + "\n"
+    target = ROOT / "LICENSES.md"
+
+    if args.check:
+        if errors:
+            print("LICENCE POLICY FAILURES:", file=sys.stderr)
+            for e in errors:
+                print("  -", e, file=sys.stderr)
+            return 1
+        if not target.exists() or target.read_text(encoding="utf-8") != content:
+            print("LICENSES.md is out of date. Run: python3 scripts/licence-scan.py", file=sys.stderr)
+            return 1
+        print(f"licence policy ok: {len(crates)} crates, {len(npms)} npm packages")
+        return 0
+
+    target.write_text(content, encoding="utf-8")
+    if errors:
+        print("LICENCE POLICY FAILURES:", file=sys.stderr)
+        for e in errors:
+            print("  -", e, file=sys.stderr)
+        return 1
+    print(f"wrote LICENSES.md: {len(crates)} crates, {len(npms)} npm packages")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
