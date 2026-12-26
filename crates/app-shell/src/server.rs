@@ -1047,6 +1047,32 @@ fn handle(mut request: Request, state: &AppState) {
             return;
         }
 
+        if method == Method::Post && action == "codegen" {
+            let project = {
+                let mut buses = state.buses.lock().unwrap();
+                match ensure_bus(state, &mut buses, &id) {
+                    Ok(bus) => bus.project().clone(),
+                    Err((status, err)) => {
+                        respond_json(request, status, &err);
+                        return;
+                    }
+                }
+            };
+            let project_dir = state.store.project_dir(&id);
+            match codegen::generate_for_project_dir(&project, &project_dir) {
+                Ok(report) => {
+                    log_event(
+                        "info",
+                        "project.codegen",
+                        &[("id", &id), ("hash", &report.generated_hash)],
+                    );
+                    respond_json(request, 200, &json!({ "report": report }));
+                }
+                Err(err) => respond_json(request, 422, &json!({ "error": err })),
+            }
+            return;
+        }
+
         if method == Method::Post && action == "save" {
             respond_json(
                 request,

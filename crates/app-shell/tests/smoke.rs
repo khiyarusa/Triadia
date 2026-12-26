@@ -323,6 +323,46 @@ fn app_boots_creates_saves_reopens_and_exits_zero() {
     assert!(details_after_json["records"].as_array().unwrap().is_empty());
     assert!(!asset_id.is_empty());
 
+    // Stage 06: deterministic Godot codegen route + incremental cache.
+    let (status, gen1) = request(port, "POST", &format!("/api/projects/{id}/codegen"), None);
+    assert_eq!(status, 200, "codegen failed: {gen1}");
+    let gen1_json: serde_json::Value = serde_json::from_str(&gen1).unwrap();
+    assert_eq!(
+        gen1_json["report"]["regeneratedScenes"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert!(gen1_json["report"]["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|f| f == "project.godot"));
+    let gen_dir = data
+        .join("projects")
+        .join(format!("{id}.triadia"))
+        .join("generated")
+        .join("godot");
+    assert!(gen_dir.join("project.godot").exists());
+    assert!(gen_dir.join("mapping.json").exists());
+    assert!(gen_dir.join("fonts/Vazirmatn-Regular.ttf").exists());
+    let first_hash = gen1_json["report"]["generatedHash"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let (status, gen2) = request(port, "POST", &format!("/api/projects/{id}/codegen"), None);
+    assert_eq!(status, 200, "second codegen failed: {gen2}");
+    let gen2_json: serde_json::Value = serde_json::from_str(&gen2).unwrap();
+    assert_eq!(
+        gen2_json["report"]["skippedScenes"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(gen2_json["report"]["generatedHash"], first_hash);
+
     // Log file was written without leaking anything secret-shaped.
     let log = std::fs::read_to_string(data.join("logs/app.log")).unwrap_or_default();
     assert!(log.contains("project.create"));

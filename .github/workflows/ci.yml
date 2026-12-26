@@ -71,6 +71,28 @@ jobs:
       - run: python3 scripts/licence-scan.py --check
       - run: python3 scripts/verify-pins.py
 
+  godot-headless:
+    name: Godot 4.8 headless codegen validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.92.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: rust-${{ hashFiles('Cargo.lock') }}
+      - name: Cache pinned Godot binary
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/triadia/tools/godot-4.8-stable
+          key: godot-4.8-stable-linux-x86_64
+      - run: bash scripts/fetch-godot.sh --binary-only
+      - name: Codegen golden, determinism and headless import
+        env:
+          TRIADIA_REQUIRE_GODOT: "1"
+        run: cargo test -p codegen --test codegen_tests -- --nocapture
+
   windows-artifact:
     name: Windows app-shell artifact
     runs-on: windows-latest
