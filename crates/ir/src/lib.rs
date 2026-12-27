@@ -12,6 +12,7 @@ pub mod licence;
 pub mod lighting;
 pub mod materials;
 pub mod migrate;
+pub mod sentences;
 pub mod templates;
 pub mod terrain;
 pub mod types;
@@ -31,6 +32,7 @@ pub use migrate::{
     migrate_and_parse_value, migrate_value, parse_and_validate, parse_project_bytes,
     save_canonical, IrError, Migration,
 };
+pub use sentences::*;
 pub use templates::{
     blank_project, default_game_strings, graphics_menu_strings, slice_project, stable_id,
 };

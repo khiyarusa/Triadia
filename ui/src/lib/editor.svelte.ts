@@ -18,7 +18,7 @@ import type {
   ValidationIssue
 } from './types';
 
-export type RightTab = 'inspector' | 'assets' | 'behaviors' | 'terrain' | 'level' | 'materials' | 'lighting' | 'graphics' | 'play' | 'export';
+export type RightTab = 'inspector' | 'assets' | 'behaviors' | 'terrain' | 'level' | 'materials' | 'lighting' | 'graphics' | 'play' | 'export' | 'sentences';
 
 export interface TerrainBrushState {
   tool: 'select' | 'sculpt' | 'paint' | 'hole' | 'flatten';

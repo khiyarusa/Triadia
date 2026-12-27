@@ -195,6 +195,8 @@ impl Transaction {
                         | Command::SetCardEnabled { .. }
                         | Command::SetCardBreakpoint { .. }
                         | Command::SetBehaviorRuntime { .. }
+                        | Command::InsertSentence { .. }
+                        | Command::SetSentence { .. }
                 ) || matches!(
                     c,
                     Command::AddBehaviorCard { behavior } | Command::SetBehaviorCard { behavior }
@@ -1340,7 +1342,8 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
                     )
                 })?;
             project.behaviors[idx].cards.remove(pos);
-            Ok(vec![Command::SetBehaviorCard { behavior: old }])
+            ir::sentences::sync_behavior_sentences(project);
+            Ok(vec![Command::RestoreBehaviorExact { behavior: old }])
         }
         Command::InsertCardRecipe {
             recipe_id,
@@ -1393,10 +1396,10 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
             card,
             index,
         } => {
-            let behavior = project
+            let b_idx = project
                 .behaviors
-                .iter_mut()
-                .find(|b| &b.id == behavior_id)
+                .iter()
+                .position(|b| &b.id == behavior_id)
                 .ok_or_else(|| {
                     BusError::new(
                         "BEHAVIOR_NOT_FOUND",
@@ -1406,7 +1409,12 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
                         "Refresh the behavior list.",
                     )
                 })?;
-            if behavior.cards.iter().any(|c| c.id == card.id) {
+            let old = project.behaviors[b_idx].clone();
+            if project.behaviors[b_idx]
+                .cards
+                .iter()
+                .any(|c| c.id == card.id)
+            {
                 return Err(BusError::new(
                     "CARD_ID_DUPLICATE",
                     "این کارت با همین شناسه در دفتر هست.",
@@ -1416,22 +1424,20 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
                 ));
             }
             let at = index
-                .unwrap_or(behavior.cards.len())
-                .min(behavior.cards.len());
-            behavior.cards.insert(at, card.clone());
-            Ok(vec![Command::RemoveCard {
-                behavior_id: behavior_id.clone(),
-                card_id: card.id.clone(),
-            }])
+                .unwrap_or(project.behaviors[b_idx].cards.len())
+                .min(project.behaviors[b_idx].cards.len());
+            project.behaviors[b_idx].cards.insert(at, card.clone());
+            ir::sentences::sync_behavior_sentences(project);
+            Ok(vec![Command::RestoreBehaviorExact { behavior: old }])
         }
         Command::RemoveCard {
             behavior_id,
             card_id,
         } => {
-            let behavior = project
+            let b_idx = project
                 .behaviors
-                .iter_mut()
-                .find(|b| &b.id == behavior_id)
+                .iter()
+                .position(|b| &b.id == behavior_id)
                 .ok_or_else(|| {
                     BusError::new(
                         "BEHAVIOR_NOT_FOUND",
@@ -1441,7 +1447,8 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
                         "Refresh the behavior list.",
                     )
                 })?;
-            let idx = behavior
+            let old = project.behaviors[b_idx].clone();
+            let idx = project.behaviors[b_idx]
                 .cards
                 .iter()
                 .position(|c| &c.id == card_id)
@@ -1454,18 +1461,15 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
                         "Refresh the card stack.",
                     )
                 })?;
-            let removed = behavior.cards.remove(idx);
-            Ok(vec![Command::AddCard {
-                behavior_id: behavior_id.clone(),
-                card: removed,
-                index: Some(idx),
-            }])
+            project.behaviors[b_idx].cards.remove(idx);
+            ir::sentences::sync_behavior_sentences(project);
+            Ok(vec![Command::RestoreBehaviorExact { behavior: old }])
         }
         Command::UpdateCard { behavior_id, card } => {
-            let behavior = project
+            let b_idx = project
                 .behaviors
-                .iter_mut()
-                .find(|b| &b.id == behavior_id)
+                .iter()
+                .position(|b| &b.id == behavior_id)
                 .ok_or_else(|| {
                     BusError::new(
                         "BEHAVIOR_NOT_FOUND",
@@ -1475,7 +1479,8 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
                         "Refresh the behavior list.",
                     )
                 })?;
-            let slot = behavior
+            let old = project.behaviors[b_idx].clone();
+            let slot = project.behaviors[b_idx]
                 .cards
                 .iter_mut()
                 .find(|c| c.id == card.id)
@@ -1488,20 +1493,18 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
                         "Refresh the card stack.",
                     )
                 })?;
-            let old = std::mem::replace(slot, card.clone());
-            Ok(vec![Command::UpdateCard {
-                behavior_id: behavior_id.clone(),
-                card: old,
-            }])
+            *slot = card.clone();
+            ir::sentences::sync_behavior_sentences(project);
+            Ok(vec![Command::RestoreBehaviorExact { behavior: old }])
         }
         Command::ReorderCards {
             behavior_id,
             card_ids,
         } => {
-            let behavior = project
+            let b_idx = project
                 .behaviors
-                .iter_mut()
-                .find(|b| &b.id == behavior_id)
+                .iter()
+                .position(|b| &b.id == behavior_id)
                 .ok_or_else(|| {
                     BusError::new(
                         "BEHAVIOR_NOT_FOUND",
@@ -1511,7 +1514,12 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
                         "Refresh the behavior list.",
                     )
                 })?;
-            let old_ids: Vec<String> = behavior.cards.iter().map(|c| c.id.clone()).collect();
+            let old = project.behaviors[b_idx].clone();
+            let old_ids: Vec<String> = project.behaviors[b_idx]
+                .cards
+                .iter()
+                .map(|c| c.id.clone())
+                .collect();
             let old_set: BTreeSet<&str> = old_ids.iter().map(|s| s.as_str()).collect();
             let new_set: BTreeSet<&str> = card_ids.iter().map(|s| s.as_str()).collect();
             if old_set != new_set || card_ids.len() != old_ids.len() {
@@ -1523,7 +1531,7 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
                     "Refresh the stack and reorder again.",
                 ));
             }
-            let mut old_cards = behavior.cards.clone();
+            let mut old_cards = project.behaviors[b_idx].cards.clone();
             let mut new_cards = Vec::with_capacity(card_ids.len());
             for id in card_ids {
                 let pos = old_cards.iter().position(|c| &c.id == id).ok_or_else(|| {
@@ -1537,21 +1545,19 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
                 })?;
                 new_cards.push(old_cards.remove(pos));
             }
-            behavior.cards = new_cards;
-            Ok(vec![Command::ReorderCards {
-                behavior_id: behavior_id.clone(),
-                card_ids: old_ids,
-            }])
+            project.behaviors[b_idx].cards = new_cards;
+            ir::sentences::sync_behavior_sentences(project);
+            Ok(vec![Command::RestoreBehaviorExact { behavior: old }])
         }
         Command::SetCardEnabled {
             behavior_id,
             card_id,
             enabled,
         } => {
-            let behavior = project
+            let b_idx = project
                 .behaviors
-                .iter_mut()
-                .find(|b| &b.id == behavior_id)
+                .iter()
+                .position(|b| &b.id == behavior_id)
                 .ok_or_else(|| {
                     BusError::new(
                         "BEHAVIOR_NOT_FOUND",
@@ -1561,7 +1567,8 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
                         "Refresh the behavior list.",
                     )
                 })?;
-            let card = behavior
+            let old_behavior = project.behaviors[b_idx].clone();
+            let card = project.behaviors[b_idx]
                 .cards
                 .iter_mut()
                 .find(|c| &c.id == card_id)
@@ -1574,11 +1581,10 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
                         "Refresh the card stack.",
                     )
                 })?;
-            let old = std::mem::replace(&mut card.enabled, *enabled);
-            Ok(vec![Command::SetCardEnabled {
-                behavior_id: behavior_id.clone(),
-                card_id: card_id.clone(),
-                enabled: old,
+            card.enabled = *enabled;
+            ir::sentences::sync_behavior_sentences(project);
+            Ok(vec![Command::RestoreBehaviorExact {
+                behavior: old_behavior,
             }])
         }
         Command::SetCardBreakpoint {
@@ -1586,10 +1592,10 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
             card_id,
             breakpoint,
         } => {
-            let behavior = project
+            let b_idx = project
                 .behaviors
-                .iter_mut()
-                .find(|b| &b.id == behavior_id)
+                .iter()
+                .position(|b| &b.id == behavior_id)
                 .ok_or_else(|| {
                     BusError::new(
                         "BEHAVIOR_NOT_FOUND",
@@ -1599,7 +1605,8 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
                         "Refresh the behavior list.",
                     )
                 })?;
-            let card = behavior
+            let old_behavior = project.behaviors[b_idx].clone();
+            let card = project.behaviors[b_idx]
                 .cards
                 .iter_mut()
                 .find(|c| &c.id == card_id)
@@ -1612,11 +1619,9 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
                         "Refresh the card stack.",
                     )
                 })?;
-            let old = std::mem::replace(&mut card.breakpoint, *breakpoint);
-            Ok(vec![Command::SetCardBreakpoint {
-                behavior_id: behavior_id.clone(),
-                card_id: card_id.clone(),
-                breakpoint: old,
+            card.breakpoint = *breakpoint;
+            Ok(vec![Command::RestoreBehaviorExact {
+                behavior: old_behavior,
             }])
         }
         Command::SetBehaviorRuntime {
@@ -1626,10 +1631,10 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
             cooldown_secs,
             priority,
         } => {
-            let behavior = project
+            let b_idx = project
                 .behaviors
-                .iter_mut()
-                .find(|b| &b.id == behavior_id)
+                .iter()
+                .position(|b| &b.id == behavior_id)
                 .ok_or_else(|| {
                     BusError::new(
                         "BEHAVIOR_NOT_FOUND",
@@ -1639,20 +1644,104 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
                         "Refresh the behavior list.",
                     )
                 })?;
-            let old = behavior.clone();
+            let old = project.behaviors[b_idx].clone();
             if let Some(v) = enabled {
-                behavior.enabled = *v;
+                project.behaviors[b_idx].enabled = *v;
             }
             if let Some(v) = once {
-                behavior.once = *v;
+                project.behaviors[b_idx].once = *v;
             }
             if let Some(v) = cooldown_secs {
-                behavior.cooldown_secs = *v;
+                project.behaviors[b_idx].cooldown_secs = *v;
             }
             if let Some(v) = priority {
-                behavior.priority = *v;
+                project.behaviors[b_idx].priority = *v;
             }
-            Ok(vec![Command::SetBehaviorCard { behavior: old }])
+            Ok(vec![Command::RestoreBehaviorExact { behavior: old }])
+        }
+        Command::InsertSentence {
+            template_id,
+            slots,
+            seed,
+        } => {
+            let behavior =
+                ir::sentences::build_sentence_behavior(project, template_id, slots, seed).map_err(
+                    |e| {
+                        BusError::new(
+                            &e.code,
+                            e.message_fa,
+                            e.message_en,
+                            "جای خالی‌های جمله رو درست کن و دوباره امتحان کن.",
+                            "Fix the sentence slots and try again.",
+                        )
+                    },
+                )?;
+            if project.behaviors.iter().any(|b| b.id == behavior.id) {
+                return Err(BusError::new(
+                    "DUPLICATE_BEHAVIOR_ID",
+                    "این جمله از قبل به بازی اضافه شده.",
+                    "This sentence already exists in the game.",
+                    "دوباره با دانهٔ تازه امتحان کن.",
+                    "Try again with a fresh seed.",
+                ));
+            }
+            project.behaviors.push(behavior.clone());
+            Ok(vec![Command::RemoveBehaviorCard {
+                behavior_id: behavior.id,
+            }])
+        }
+        Command::SetSentence {
+            behavior_id,
+            template_id,
+            slots,
+        } => {
+            let b_idx = project
+                .behaviors
+                .iter()
+                .position(|b| &b.id == behavior_id)
+                .ok_or_else(|| {
+                    BusError::new(
+                        "BEHAVIOR_NOT_FOUND",
+                        "دفتر کارت پیدا نشد.",
+                        "That behavior card stack was not found.",
+                        "فهرست رفتارها رو تازه کن.",
+                        "Refresh the behavior list.",
+                    )
+                })?;
+            let old = project.behaviors[b_idx].clone();
+            let mut built =
+                ir::sentences::build_sentence_behavior(project, template_id, slots, behavior_id)
+                    .map_err(|e| {
+                        BusError::new(
+                            &e.code,
+                            e.message_fa,
+                            e.message_en,
+                            "جای خالی‌های جمله رو درست کن و دوباره امتحان کن.",
+                            "Fix the sentence slots and try again.",
+                        )
+                    })?;
+            built.id = behavior_id.clone();
+            // Re-key card ids to the preserved behavior id to avoid stale ids.
+            for (i, c) in built.cards.iter_mut().enumerate() {
+                c.id = format!("c{}", i + 1);
+            }
+            project.behaviors[b_idx] = built;
+            Ok(vec![Command::RestoreBehaviorExact { behavior: old }])
+        }
+        Command::RestoreBehaviorExact { behavior } => {
+            let Some(idx) = project.behaviors.iter().position(|b| b.id == behavior.id) else {
+                return Err(BusError::new(
+                    "BEHAVIOR_NOT_FOUND",
+                    "دفتر کارت پیدا نشد.",
+                    "That behavior card stack was not found.",
+                    "فهرست رفتارها رو تازه کن.",
+                    "Refresh the behavior list.",
+                ));
+            };
+            project.behaviors[idx] = behavior.clone();
+            Ok(vec![Command::RestoreBehaviorExact {
+                behavior: project.behaviors[idx].clone(),
+            }])
         }
         Command::InstallAsset { asset } => {
             if project.assets.iter().any(|a| a.id == asset.id) {

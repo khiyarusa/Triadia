@@ -123,3 +123,12 @@ entities; card gameplay is executed in real Godot Play/export from compiled
 rebuilt purely with cards passing the real headless Godot playthrough (score 1,
 win at 776 frames) and real Play captures fa/en; runtime card errors map from
 the Play log back to the exact card and highlight it in the editor.
+
+
+## Stage 16 notes — sentence builder is the same IR
+
+Sentence templates are projections of the same `BehaviorDef.cards` stacks, so
+Three.js preview, Godot Play and export see identical logic whether authored
+by sentence slots or by cards. Stage 16 evidence shows live fa/en sentence
+previews next to the same-IR card stack and proves identical compiled GDScript
+hashes for sentence-side and card-side edits.

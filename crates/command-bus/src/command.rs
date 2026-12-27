@@ -151,6 +151,25 @@ pub enum Command {
         behavior_id: String,
         card_id: String,
     },
+    // ---- Stage 16 sentence builder commands ----
+    InsertSentence {
+        template_id: String,
+        #[serde(default)]
+        slots: BTreeMap<String, Value>,
+        #[serde(default)]
+        seed: String,
+    },
+    SetSentence {
+        behavior_id: String,
+        template_id: String,
+        #[serde(default)]
+        slots: BTreeMap<String, Value>,
+    },
+    /// Internal exact restore used by granular forum/card inverses so sentence
+    /// fields restored on Undo match the pre-state byte-for-byte.
+    RestoreBehaviorExact {
+        behavior: BehaviorDef,
+    },
     InstallAsset {
         asset: AssetRef,
     },
@@ -566,6 +585,9 @@ impl Command {
             Command::SetCardBreakpoint { .. } => "setCardBreakpoint",
             Command::SetBehaviorRuntime { .. } => "setBehaviorRuntime",
             Command::RemoveCardFromStack { .. } => "removeCardFromStack",
+            Command::InsertSentence { .. } => "insertSentence",
+            Command::SetSentence { .. } => "setSentence",
+            Command::RestoreBehaviorExact { .. } => "restoreBehaviorExact",
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",
@@ -649,6 +671,7 @@ impl Command {
                 | Command::RestoreNodeComponents { .. }
                 | Command::RemoveMaterialDef { .. }
                 | Command::RestoreMaterialDef { .. }
+                | Command::RestoreBehaviorExact { .. }
         )
     }
 
@@ -870,6 +893,14 @@ impl Command {
             Command::SetBehaviorRuntime { behavior_id, .. } => Some((
                 format!("قراره تنظیمات اجرای دفتر {behavior_id} عوض بشه. مطمئنی؟"),
                 format!("This changes runtime settings of stack {behavior_id}. Are you sure?"),
+            )),
+            Command::InsertSentence { template_id, seed, .. } => Some((
+                format!("قراره یک جملهٔ تازه از قالب «{template_id}» (دانهٔ {seed}) به بازی اضافه بشه. مطمئنی؟"),
+                format!("This adds a new sentence from template \"{template_id}\" (seed {seed}) to the game. Are you sure?"),
+            )),
+            Command::SetSentence { behavior_id, template_id, .. } => Some((
+                format!("قراره جمله و کارت‌های رفتار {behavior_id} با قالب «{template_id}» عوض بشن. مطمئنی؟"),
+                format!("This rewrites behavior {behavior_id} from sentence template \"{template_id}\". Are you sure?"),
             )),
 _ => None,
         }

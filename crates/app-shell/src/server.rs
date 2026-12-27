@@ -227,6 +227,25 @@ fn handle(mut request: Request, state: &AppState) {
         return;
     }
 
+    if method == Method::Get && path == "/api/sentences/catalogue" {
+        respond_json(
+            request,
+            200,
+            &json!({
+                "templates": ir::sentences::sentence_templates(),
+            }),
+        );
+        return;
+    }
+
+    if method == Method::Get && path == "/api/sentences/search" {
+        let q = parse_query(&url);
+        let query = q.get("q").cloned().unwrap_or_default();
+        let results = ir::sentences::search_sentence_templates(&query);
+        respond_json(request, 200, &json!({ "query": query, "results": results }));
+        return;
+    }
+
     if method == Method::Get && path == "/api/materials/presets" {
         let mut items = Vec::new();
         for name in ir::materials::MATERIAL_PRESETS {
@@ -634,6 +653,76 @@ fn handle(mut request: Request, state: &AppState) {
                 }
                 Err((status, err)) => respond_json(request, status, &err),
             }
+            return;
+        }
+
+        if method == Method::Get && action == "sentences" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let sentences = ir::sentences::analyze_project_sentences(&project);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "sentences": sentences,
+                            "templates": ir::sentences::sentence_templates().len(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "sentences/preview" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let template_id = body
+                .get("templateId")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let Some(template) = ir::sentences::sentence_template(template_id) else {
+                respond_json(
+                    request,
+                    404,
+                    &json!({"error": {"code": "SENTENCE_TEMPLATE_UNKNOWN", "messageFa": "قالب جمله پیدا نشد.", "messageEn": "Sentence template was not found."}}),
+                );
+                return;
+            };
+            let slots: BTreeMap<String, Value> = body
+                .get("slots")
+                .cloned()
+                .and_then(|v| serde_json::from_value(v).ok())
+                .unwrap_or_default();
+            let fa_digits = body
+                .get("faDigits")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true);
+            let mut buses = state.buses.lock().unwrap();
+            let project = match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => bus.project().clone(),
+                Err((status, err)) => {
+                    respond_json(request, status, &err);
+                    return;
+                }
+            };
+            respond_json(
+                request,
+                200,
+                &json!({
+                    "templateId": template_id,
+                    "sentenceFa": ir::sentences::render_sentence(&template, &slots, "fa", Some(&project), fa_digits),
+                    "sentenceEn": ir::sentences::render_sentence(&template, &slots, "en", Some(&project), false),
+                }),
+            );
             return;
         }
 

@@ -199,3 +199,13 @@ breakpoint/targetNodeId/nodePath/file/sourceLine. Nodes using card stacks for
 script adds the matching groups. Breakpoints print `TRIADIA_CARD_BREAK`, runtime
 errors print `TRIADIA_CARD_ERROR:<behavior>:<card>:<reason>`. Headless Godot
 playthrough succeeds with slice collectibles + goal rebuilt purely from cards.
+
+
+## Stage 16 additions — sentence builder compilation
+
+Sentence templates (`ir::sentences`) compile into the same `BehaviorDef.cards`
+IR as stage 15; codegen does not need a separate path. Generated
+`scripts/card_stacks.gd` and `mapping.json.cards` therefore include
+sentence-built stacks identically. Stage 16 codegen tests prove that
+sentence-side slot edits and card-side parameter edits produce the same IR and
+identical deterministic GDScript tree/hash for every template.

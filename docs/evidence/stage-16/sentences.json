@@ -1,0 +1,1022 @@
+{
+  "templates": [
+    {
+      "cardKind": "collectible",
+      "cards": [
+        {
+          "cardType": "on_area_enter",
+          "id": "",
+          "params": {
+            "filter": "player",
+            "radius": 1
+          }
+        },
+        {
+          "cardType": "collect_self",
+          "id": "",
+          "params": {
+            "value": "{amount}"
+          }
+        }
+      ],
+      "descriptionEn": "When the player reaches the object, add score and pick it up.",
+      "descriptionFa": "وقتی بازیکن به جسم رسید، امتیاز اضافه می‌شود و جسم برداشته می‌شود.",
+      "id": "collect_coin",
+      "keywordsEn": [
+        "coin",
+        "collect",
+        "score",
+        "pickup",
+        "star"
+      ],
+      "keywordsFa": [
+        "سکه",
+        "جمعکردن",
+        "امتیاز",
+        "برداشتن",
+        "ستاره"
+      ],
+      "nameEn": "Collect a coin",
+      "nameFa": "جمع کردن سکه",
+      "patternEn": "When the player reaches {who}, add {amount} to the score and remove it.",
+      "patternFa": "وقتی بازیکن به {who} رسید، امتیازش {amount} تا زیاد شود و {who} برداشته شود.",
+      "recipeId": "collect_coin",
+      "slots": [
+        {
+          "default": "",
+          "id": "who",
+          "kind": "entity_ref",
+          "labelEn": "Who / where",
+          "labelFa": "کیه / کجا",
+          "placeholderEn": "Pick an entity from the scene",
+          "placeholderFa": "یک جسم از صحنه انتخاب کن",
+          "required": true
+        },
+        {
+          "default": 1,
+          "id": "amount",
+          "kind": "number",
+          "labelEn": "Score",
+          "labelFa": "امتیاز",
+          "max": 1000,
+          "min": -1000,
+          "placeholderEn": "A number between -1000 and 1000",
+          "placeholderFa": "عددی بین -1000 تا 1000",
+          "required": true,
+          "unitEn": "points",
+          "unitFa": "امتیاز"
+        }
+      ],
+      "targetSlot": "who"
+    },
+    {
+      "cardKind": "goal_win",
+      "cards": [
+        {
+          "cardType": "on_area_enter",
+          "id": "",
+          "params": {
+            "filter": "player",
+            "radius": 1
+          }
+        },
+        {
+          "cardType": "win_game",
+          "id": "",
+          "params": {}
+        }
+      ],
+      "descriptionEn": "When the player reaches the flag, the level is won.",
+      "descriptionFa": "وقتی بازیکن به پرچم رسید، مرحله تمام می‌شود.",
+      "id": "goal_win",
+      "keywordsEn": [
+        "goal",
+        "flag",
+        "win",
+        "level"
+      ],
+      "keywordsFa": [
+        "پرچم",
+        "برد",
+        "بردن",
+        "مرحله",
+        "تمام"
+      ],
+      "nameEn": "Win at the goal",
+      "nameFa": "برد با رسیدن به پرچم",
+      "patternEn": "When the player reaches {who}, win the level.",
+      "patternFa": "وقتی بازیکن به {who} رسید، مرحله تمام شود و بازی را ببرد.",
+      "recipeId": "goal_win",
+      "slots": [
+        {
+          "default": "",
+          "id": "who",
+          "kind": "entity_ref",
+          "labelEn": "Who / where",
+          "labelFa": "کیه / کجا",
+          "placeholderEn": "Pick an entity from the scene",
+          "placeholderFa": "یک جسم از صحنه انتخاب کن",
+          "required": true
+        }
+      ],
+      "targetSlot": "who"
+    },
+    {
+      "cardKind": "card_stack",
+      "cards": [
+        {
+          "cardType": "on_area_enter",
+          "id": "",
+          "params": {
+            "filter": "player",
+            "radius": 1.2
+          }
+        },
+        {
+          "cardType": "launch_player",
+          "id": "",
+          "params": {
+            "impulse_x": 0,
+            "impulse_y": "{power}",
+            "impulse_z": 0
+          }
+        }
+      ],
+      "descriptionEn": "When the player enters the area, they are launched upward.",
+      "descriptionFa": "وقتی بازیکن وارد محدوده شد، به بالا پرت می‌شود.",
+      "id": "jump_pad",
+      "keywordsEn": [
+        "jump",
+        "pad",
+        "launch",
+        "boost"
+      ],
+      "keywordsFa": [
+        "پرش",
+        "پد",
+        "پرتاب",
+        "بالا",
+        "جهش"
+      ],
+      "nameEn": "Jump pad",
+      "nameFa": "پد پرش",
+      "patternEn": "When the player reaches {who}, launch them upward with power {power}.",
+      "patternFa": "وقتی بازیکن به {who} رسید، با قدرت {power} به بالا پرتاب شود.",
+      "recipeId": "jump_pad",
+      "slots": [
+        {
+          "default": "",
+          "id": "who",
+          "kind": "entity_ref",
+          "labelEn": "Who / where",
+          "labelFa": "کیه / کجا",
+          "placeholderEn": "Pick an entity from the scene",
+          "placeholderFa": "یک جسم از صحنه انتخاب کن",
+          "required": true
+        },
+        {
+          "default": 8,
+          "id": "power",
+          "kind": "number",
+          "labelEn": "Launch power",
+          "labelFa": "قدرت پرتاب",
+          "max": 30,
+          "min": 1,
+          "placeholderEn": "A number between 1 and 30",
+          "placeholderFa": "عددی بین 1 تا 30",
+          "required": true,
+          "unitEn": "m/s",
+          "unitFa": "متر بر ثانیه"
+        }
+      ],
+      "targetSlot": "who"
+    },
+    {
+      "cardKind": "card_stack",
+      "cards": [
+        {
+          "cardType": "on_area_enter",
+          "id": "",
+          "params": {
+            "filter": "player",
+            "radius": 1
+          }
+        },
+        {
+          "cardType": "damage_player",
+          "id": "",
+          "params": {
+            "amount": "{amount}"
+          }
+        },
+        {
+          "cardType": "respawn_player",
+          "id": "",
+          "params": {}
+        }
+      ],
+      "descriptionEn": "Touching this object hurts the player and respawns them.",
+      "descriptionFa": "برخورد با این جسم به بازیکن آسیب می‌زند و او را برمی‌گرداند.",
+      "id": "damage_hazard",
+      "keywordsEn": [
+        "hazard",
+        "damage",
+        "hurt",
+        "respawn",
+        "trap"
+      ],
+      "keywordsFa": [
+        "خطر",
+        "آسیب",
+        "جان",
+        "تله",
+        "برگشت",
+        "ضرر"
+      ],
+      "nameEn": "Hazard damage and respawn",
+      "nameFa": "خطر آسیب و برگشت",
+      "patternEn": "When the player reaches {who}, deal {amount} damage and respawn them.",
+      "patternFa": "وقتی بازیکن به {who} رسید، {amount} تا از جانش کم شود و از نو شروع کند.",
+      "recipeId": "damage_hazard",
+      "slots": [
+        {
+          "default": "",
+          "id": "who",
+          "kind": "entity_ref",
+          "labelEn": "Who / where",
+          "labelFa": "کیه / کجا",
+          "placeholderEn": "Pick an entity from the scene",
+          "placeholderFa": "یک جسم از صحنه انتخاب کن",
+          "required": true
+        },
+        {
+          "default": 20,
+          "id": "amount",
+          "kind": "number",
+          "labelEn": "Damage",
+          "labelFa": "میزان آسیب",
+          "max": 1000,
+          "min": 1,
+          "placeholderEn": "A number between 1 and 1000",
+          "placeholderFa": "عددی بین 1 تا 1000",
+          "required": true,
+          "unitEn": "health",
+          "unitFa": "جان"
+        }
+      ],
+      "targetSlot": "who"
+    },
+    {
+      "cardKind": "card_stack",
+      "cards": [
+        {
+          "cardType": "on_timer",
+          "id": "",
+          "params": {
+            "seconds": "{seconds}"
+          }
+        },
+        {
+          "cardType": "health_below",
+          "id": "",
+          "params": {
+            "value": "{below}"
+          }
+        },
+        {
+          "cardType": "heal_player",
+          "id": "",
+          "params": {
+            "amount": "{amount}"
+          }
+        }
+      ],
+      "descriptionEn": "Every few seconds, heals the player a little when health is low.",
+      "descriptionFa": "هر چند ثانیه اگر جان بازیکن کم باشد، کمی درمان می‌شود.",
+      "id": "heal_zone",
+      "keywordsEn": [
+        "heal",
+        "health",
+        "zone",
+        "recover"
+      ],
+      "keywordsFa": [
+        "درمان",
+        "جان",
+        "سلامت",
+        "ناحیه",
+        "بهبود"
+      ],
+      "nameEn": "Healing zone",
+      "nameFa": "ناحیهٔ درمان",
+      "patternEn": "At {who}, every {seconds} seconds, if player health is below {below}, heal {amount}.",
+      "patternFa": "در {who}، هر {seconds} ثانیه اگر جان بازیکن کمتر از {below} بود، {amount} تا به جانش اضافه شود.",
+      "recipeId": "heal_zone",
+      "slots": [
+        {
+          "default": "",
+          "id": "who",
+          "kind": "entity_ref",
+          "labelEn": "Who / where",
+          "labelFa": "کیه / کجا",
+          "placeholderEn": "Pick an entity from the scene",
+          "placeholderFa": "یک جسم از صحنه انتخاب کن",
+          "required": true
+        },
+        {
+          "default": 3,
+          "id": "seconds",
+          "kind": "number",
+          "labelEn": "Interval",
+          "labelFa": "فاصلهٔ زمانی",
+          "max": 3600,
+          "min": 0.05,
+          "placeholderEn": "A number between 0.05 and 3600",
+          "placeholderFa": "عددی بین 0.05 تا 3600",
+          "required": true,
+          "unitEn": "seconds",
+          "unitFa": "ثانیه"
+        },
+        {
+          "default": 100,
+          "id": "below",
+          "kind": "number",
+          "labelEn": "Health below",
+          "labelFa": "حد جان",
+          "max": 1000,
+          "min": 0,
+          "placeholderEn": "A number between 0 and 1000",
+          "placeholderFa": "عددی بین 0 تا 1000",
+          "required": true,
+          "unitEn": "health",
+          "unitFa": "جان"
+        },
+        {
+          "default": 10,
+          "id": "amount",
+          "kind": "number",
+          "labelEn": "Heal amount",
+          "labelFa": "مقدار درمان",
+          "max": 1000,
+          "min": 1,
+          "placeholderEn": "A number between 1 and 1000",
+          "placeholderFa": "عددی بین 1 تا 1000",
+          "required": true,
+          "unitEn": "health",
+          "unitFa": "جان"
+        }
+      ],
+      "targetSlot": "who"
+    },
+    {
+      "cardKind": "card_stack",
+      "cards": [
+        {
+          "cardType": "on_start",
+          "id": "",
+          "params": {}
+        },
+        {
+          "cardType": "patrol_entity",
+          "id": "",
+          "params": {
+            "entity": "",
+            "pause": 1,
+            "speed": "{speed}",
+            "x": "{travel_x}",
+            "y": 0,
+            "z": 0
+          }
+        }
+      ],
+      "descriptionEn": "The enemy moves back and forth from the start.",
+      "descriptionFa": "دشمن از اول بازی بین دو نقطه جلو و عقب می‌رود.",
+      "id": "patrol_enemy",
+      "keywordsEn": [
+        "enemy",
+        "patrol",
+        "guard",
+        "move",
+        "walk"
+      ],
+      "keywordsFa": [
+        "دشمن",
+        "گشت",
+        "گشتن",
+        "حرکت",
+        "جلو",
+        "عقب",
+        "گشتی"
+      ],
+      "nameEn": "Enemy patrol",
+      "nameFa": "گشت دشمن",
+      "patternEn": "{who} patrols back and forth {travel_x} m from the start at speed {speed}.",
+      "patternFa": "{who} از همان اول بازی، {travel_x} متر با سرعت {speed} جلو و عقب می‌رود.",
+      "recipeId": "patrol_enemy",
+      "slots": [
+        {
+          "default": "",
+          "id": "who",
+          "kind": "entity_ref",
+          "labelEn": "Who / where",
+          "labelFa": "کیه / کجا",
+          "placeholderEn": "Pick an entity from the scene",
+          "placeholderFa": "یک جسم از صحنه انتخاب کن",
+          "required": true
+        },
+        {
+          "default": 3,
+          "id": "travel_x",
+          "kind": "number",
+          "labelEn": "Patrol distance",
+          "labelFa": "مسافت گشت",
+          "max": 100,
+          "min": 0,
+          "placeholderEn": "A number between 0 and 100",
+          "placeholderFa": "عددی بین 0 تا 100",
+          "required": true,
+          "unitEn": "metres",
+          "unitFa": "متر"
+        },
+        {
+          "default": 1.5,
+          "id": "speed",
+          "kind": "number",
+          "labelEn": "Speed",
+          "labelFa": "سرعت",
+          "max": 50,
+          "min": 0.05,
+          "placeholderEn": "A number between 0.05 and 50",
+          "placeholderFa": "عددی بین 0.05 تا 50",
+          "required": true,
+          "unitEn": "m/s",
+          "unitFa": "متر بر ثانیه"
+        }
+      ],
+      "targetSlot": "who"
+    },
+    {
+      "cardKind": "card_stack",
+      "cards": [
+        {
+          "cardType": "on_timer",
+          "id": "",
+          "params": {
+            "seconds": "{seconds}"
+          }
+        },
+        {
+          "cardType": "open_door",
+          "id": "",
+          "params": {
+            "entity": ""
+          }
+        }
+      ],
+      "descriptionEn": "The door opens after a few seconds.",
+      "descriptionFa": "بعد از چند ثانیه در باز می‌شود.",
+      "id": "timer_door",
+      "keywordsEn": [
+        "door",
+        "open",
+        "timer",
+        "delay"
+      ],
+      "keywordsFa": [
+        "در",
+        "بازکردن",
+        "تایمر",
+        "زمان",
+        "بازشدن"
+      ],
+      "nameEn": "Timed door",
+      "nameFa": "در با تایمر",
+      "patternEn": "After {seconds} seconds, open {who}.",
+      "patternFa": "بعد از {seconds} ثانیه، {who} باز شود.",
+      "recipeId": "timer_door",
+      "slots": [
+        {
+          "default": "",
+          "id": "who",
+          "kind": "entity_ref",
+          "labelEn": "Who / where",
+          "labelFa": "کیه / کجا",
+          "placeholderEn": "Pick an entity from the scene",
+          "placeholderFa": "یک جسم از صحنه انتخاب کن",
+          "required": true
+        },
+        {
+          "default": 1.5,
+          "id": "seconds",
+          "kind": "number",
+          "labelEn": "Delay",
+          "labelFa": "زمان انتظار",
+          "max": 3600,
+          "min": 0.05,
+          "placeholderEn": "A number between 0.05 and 3600",
+          "placeholderFa": "عددی بین 0.05 تا 3600",
+          "required": true,
+          "unitEn": "seconds",
+          "unitFa": "ثانیه"
+        }
+      ],
+      "targetSlot": "who"
+    },
+    {
+      "cardKind": "card_stack",
+      "cards": [
+        {
+          "cardType": "on_area_enter",
+          "id": "",
+          "params": {
+            "filter": "player",
+            "radius": 1
+          }
+        },
+        {
+          "cardType": "toggle_switch",
+          "id": "",
+          "params": {
+            "entity": ""
+          }
+        },
+        {
+          "cardType": "show_dialogue",
+          "id": "",
+          "params": {
+            "seconds": "{seconds}",
+            "text_en": "{message_en}",
+            "text_fa": "{message_fa}"
+          }
+        }
+      ],
+      "descriptionEn": "Each time the player reaches the switch it flips and shows a short message.",
+      "descriptionFa": "هر بار بازیکن به کلید رسید، وضعیتش عوض می‌شود و پیام کوتاهی نشان داده می‌شود.",
+      "id": "switch_toggle",
+      "keywordsEn": [
+        "switch",
+        "toggle",
+        "on",
+        "off",
+        "message"
+      ],
+      "keywordsFa": [
+        "کلید",
+        "روشن",
+        "خاموش",
+        "سوئیچ",
+        "پیام",
+        "تعویض"
+      ],
+      "nameEn": "Toggle switch",
+      "nameFa": "کلید روشن و خاموش",
+      "patternEn": "When the player reaches {who}, toggle it and show the message \"{message_en}\" for {seconds} seconds.",
+      "patternFa": "وقتی بازیکن به {who} رسید، {who} روشن یا خاموش شود و پیام «{message_fa}» به مدت {seconds} ثانیه نشان داده شود.",
+      "recipeId": "switch_toggle",
+      "slots": [
+        {
+          "default": "",
+          "id": "who",
+          "kind": "entity_ref",
+          "labelEn": "Who / where",
+          "labelFa": "کیه / کجا",
+          "placeholderEn": "Pick an entity from the scene",
+          "placeholderFa": "یک جسم از صحنه انتخاب کن",
+          "required": true
+        },
+        {
+          "default": "کلید عوض شد",
+          "id": "message_fa",
+          "kind": "text",
+          "labelEn": "Persian message",
+          "labelFa": "پیام فارسی",
+          "placeholderEn": "Write a short text",
+          "placeholderFa": "یک متن کوتاه بنویس",
+          "required": true
+        },
+        {
+          "default": "Switch toggled",
+          "id": "message_en",
+          "kind": "text",
+          "labelEn": "English message",
+          "labelFa": "English message",
+          "placeholderEn": "Write a short text",
+          "placeholderFa": "یک متن کوتاه بنویس",
+          "required": true
+        },
+        {
+          "default": 1,
+          "id": "seconds",
+          "kind": "number",
+          "labelEn": "Message time",
+          "labelFa": "مدت پیام",
+          "max": 20,
+          "min": 0.5,
+          "placeholderEn": "A number between 0.5 and 20",
+          "placeholderFa": "عددی بین 0.5 تا 20",
+          "required": true,
+          "unitEn": "seconds",
+          "unitFa": "ثانیه"
+        }
+      ],
+      "targetSlot": "who"
+    },
+    {
+      "cardKind": "card_stack",
+      "cards": [
+        {
+          "cardType": "on_start",
+          "id": "",
+          "params": {}
+        },
+        {
+          "cardType": "show_dialogue",
+          "id": "",
+          "params": {
+            "seconds": "{seconds}",
+            "text_en": "{message_en}",
+            "text_fa": "{message_fa}"
+          }
+        }
+      ],
+      "descriptionEn": "A short bilingual message is shown when the game starts.",
+      "descriptionFa": "در شروع بازی یک پیام کوتاه دوزبانه نشان داده می‌شود.",
+      "id": "dialogue_intro",
+      "keywordsEn": [
+        "dialogue",
+        "message",
+        "start",
+        "intro",
+        "welcome"
+      ],
+      "keywordsFa": [
+        "دیالوگ",
+        "پیام",
+        "شروع",
+        "گفتگو",
+        "خوشامد"
+      ],
+      "nameEn": "Intro dialogue",
+      "nameFa": "دیالوگ شروع بازی",
+      "patternEn": "At game start, {who} shows the message \"{message_en}\" for {seconds} seconds.",
+      "patternFa": "در شروع بازی، {who} پیام «{message_fa}» را به مدت {seconds} ثانیه نشان دهد.",
+      "recipeId": "dialogue_intro",
+      "slots": [
+        {
+          "default": "",
+          "id": "who",
+          "kind": "entity_ref",
+          "labelEn": "Who / where",
+          "labelFa": "کیه / کجا",
+          "placeholderEn": "Pick an entity from the scene",
+          "placeholderFa": "یک جسم از صحنه انتخاب کن",
+          "required": true
+        },
+        {
+          "default": "به بازی خوش آمدی!",
+          "id": "message_fa",
+          "kind": "text",
+          "labelEn": "Persian message",
+          "labelFa": "پیام فارسی",
+          "placeholderEn": "Write a short text",
+          "placeholderFa": "یک متن کوتاه بنویس",
+          "required": true
+        },
+        {
+          "default": "Welcome to the game!",
+          "id": "message_en",
+          "kind": "text",
+          "labelEn": "English message",
+          "labelFa": "English message",
+          "placeholderEn": "Write a short text",
+          "placeholderFa": "یک متن کوتاه بنویس",
+          "required": true
+        },
+        {
+          "default": 2,
+          "id": "seconds",
+          "kind": "number",
+          "labelEn": "Message time",
+          "labelFa": "مدت پیام",
+          "max": 20,
+          "min": 0.5,
+          "placeholderEn": "A number between 0.5 and 20",
+          "placeholderFa": "عددی بین 0.5 تا 20",
+          "required": true,
+          "unitEn": "seconds",
+          "unitFa": "ثانیه"
+        }
+      ],
+      "targetSlot": "who"
+    },
+    {
+      "cardKind": "card_stack",
+      "cards": [
+        {
+          "cardType": "on_area_enter",
+          "id": "",
+          "params": {
+            "filter": "player",
+            "radius": 1
+          }
+        },
+        {
+          "cardType": "lose_game",
+          "id": "",
+          "params": {}
+        }
+      ],
+      "descriptionEn": "When the player enters the trap, the game shows a loss.",
+      "descriptionFa": "وقتی بازیکن وارد تله شد، پیام باخت نشان داده می‌شود.",
+      "id": "lose_trap",
+      "keywordsEn": [
+        "lose",
+        "loss",
+        "trap",
+        "defeat"
+      ],
+      "keywordsFa": [
+        "باخت",
+        "باختن",
+        "تله",
+        "ضرر",
+        "شکست"
+      ],
+      "nameEn": "Lose trap",
+      "nameFa": "تلهٔ باخت",
+      "patternEn": "When the player reaches {who}, lose the game.",
+      "patternFa": "وقتی بازیکن به {who} رسید، بازی را ببازد.",
+      "recipeId": "lose_trap",
+      "slots": [
+        {
+          "default": "",
+          "id": "who",
+          "kind": "entity_ref",
+          "labelEn": "Who / where",
+          "labelFa": "کیه / کجا",
+          "placeholderEn": "Pick an entity from the scene",
+          "placeholderFa": "یک جسم از صحنه انتخاب کن",
+          "required": true
+        }
+      ],
+      "targetSlot": "who"
+    },
+    {
+      "cardKind": "card_stack",
+      "cards": [
+        {
+          "cardType": "on_area_enter",
+          "id": "",
+          "params": {
+            "filter": "player",
+            "radius": 1
+          }
+        },
+        {
+          "cardType": "play_sound",
+          "id": "",
+          "params": {
+            "asset_id": "{sound}"
+          }
+        },
+        {
+          "cardType": "collect_self",
+          "id": "",
+          "params": {
+            "value": "{amount}"
+          }
+        }
+      ],
+      "descriptionEn": "On touch, plays a sound, adds score and removes the object.",
+      "descriptionFa": "با برخورد بازیکن، صدا پخش می‌شود، امتیاز اضافه می‌شود و جسم برداشته می‌شود.",
+      "id": "collect_with_sound",
+      "keywordsEn": [
+        "sound",
+        "audio",
+        "coin",
+        "collect",
+        "effect"
+      ],
+      "keywordsFa": [
+        "صدا",
+        "موسیقی",
+        "سکه",
+        "جمع",
+        "افکت"
+      ],
+      "nameEn": "Collect with a sound",
+      "nameFa": "جمع کردن با صدا",
+      "patternEn": "When the player reaches {who}, play the sound {sound}, add {amount} to the score and remove it.",
+      "patternFa": "وقتی بازیکن به {who} رسید، صدای {sound} پخش شود، امتیازش {amount} تا زیاد شود و {who} برداشته شود.",
+      "slots": [
+        {
+          "default": "",
+          "id": "who",
+          "kind": "entity_ref",
+          "labelEn": "Who / where",
+          "labelFa": "کیه / کجا",
+          "placeholderEn": "Pick an entity from the scene",
+          "placeholderFa": "یک جسم از صحنه انتخاب کن",
+          "required": true
+        },
+        {
+          "default": "",
+          "id": "sound",
+          "kind": "sound",
+          "labelEn": "sound",
+          "labelFa": "دارایی صدا",
+          "placeholderEn": "Pick the sound",
+          "placeholderFa": "دارایی صدا را انتخاب کن",
+          "required": true
+        },
+        {
+          "default": 1,
+          "id": "amount",
+          "kind": "number",
+          "labelEn": "Score",
+          "labelFa": "امتیاز",
+          "max": 1000,
+          "min": -1000,
+          "placeholderEn": "A number between -1000 and 1000",
+          "placeholderFa": "عددی بین -1000 تا 1000",
+          "required": true,
+          "unitEn": "points",
+          "unitFa": "امتیاز"
+        }
+      ],
+      "targetSlot": "who"
+    },
+    {
+      "cardKind": "card_stack",
+      "cards": [
+        {
+          "cardType": "on_start",
+          "id": "",
+          "params": {}
+        },
+        {
+          "cardType": "play_animation",
+          "id": "",
+          "params": {
+            "entity": "{who}",
+            "name": "{animation}"
+          }
+        }
+      ],
+      "descriptionEn": "At game start, plays the chosen animation on the entity.",
+      "descriptionFa": "در شروع بازی، انیمیشن انتخاب‌شده روی جسم پخش می‌شود.",
+      "id": "play_animation_on_start",
+      "keywordsEn": [
+        "animation",
+        "play",
+        "start",
+        "motion"
+      ],
+      "keywordsFa": [
+        "انیمیشن",
+        "حرکت",
+        "پخش",
+        "شروع",
+        "نمایش"
+      ],
+      "nameEn": "Play animation at start",
+      "nameFa": "پخش انیمیشن در شروع",
+      "patternEn": "At game start, play the {animation} animation on {who}.",
+      "patternFa": "در شروع بازی، انیمیشن {animation} روی {who} پخش شود.",
+      "slots": [
+        {
+          "default": "",
+          "id": "who",
+          "kind": "entity_ref",
+          "labelEn": "Who / where",
+          "labelFa": "کیه / کجا",
+          "placeholderEn": "Pick an entity from the scene",
+          "placeholderFa": "یک جسم از صحنه انتخاب کن",
+          "required": true
+        },
+        {
+          "default": "idle",
+          "id": "animation",
+          "kind": "animation",
+          "labelEn": "animation",
+          "labelFa": "نام انیمیشن",
+          "placeholderEn": "Pick the animation",
+          "placeholderFa": "نام انیمیشن را انتخاب کن",
+          "required": true
+        }
+      ],
+      "targetSlot": "who"
+    },
+    {
+      "cardKind": "card_stack",
+      "cards": [
+        {
+          "cardType": "on_timer",
+          "id": "",
+          "params": {
+            "seconds": "{seconds}"
+          }
+        },
+        {
+          "cardType": "var_cmp",
+          "id": "",
+          "params": {
+            "op": "gte",
+            "value": "{threshold}",
+            "variable": "{variable}"
+          }
+        },
+        {
+          "cardType": "add_var",
+          "id": "",
+          "params": {
+            "delta": "{delta}",
+            "variable": "{variable}"
+          }
+        }
+      ],
+      "descriptionEn": "Every few seconds, if a variable is at least a threshold, adds a delta to it.",
+      "descriptionFa": "هر چند ثانیه اگر متغیر به حد مشخص رسیده باشد، مقداری به آن اضافه می‌شود.",
+      "id": "variable_timer",
+      "keywordsEn": [
+        "variable",
+        "var",
+        "timer",
+        "value",
+        "score"
+      ],
+      "keywordsFa": [
+        "متغیر",
+        "امتیاز",
+        "زمان",
+        "تایمر",
+        "افزایش"
+      ],
+      "nameEn": "Timed variable change",
+      "nameFa": "تغییر متغیر با زمان",
+      "patternEn": "At {who}, every {seconds} seconds, if variable {variable} is at least {threshold}, add {delta} to it.",
+      "patternFa": "در {who}، هر {seconds} ثانیه اگر متغیر {variable} حداقل {threshold} بود، {delta} تا به آن اضافه شود.",
+      "slots": [
+        {
+          "default": "",
+          "id": "who",
+          "kind": "entity_ref",
+          "labelEn": "Who / where",
+          "labelFa": "کیه / کجا",
+          "placeholderEn": "Pick an entity from the scene",
+          "placeholderFa": "یک جسم از صحنه انتخاب کن",
+          "required": true
+        },
+        {
+          "default": 1,
+          "id": "seconds",
+          "kind": "number",
+          "labelEn": "Interval",
+          "labelFa": "فاصلهٔ زمانی",
+          "max": 3600,
+          "min": 0.05,
+          "placeholderEn": "A number between 0.05 and 3600",
+          "placeholderFa": "عددی بین 0.05 تا 3600",
+          "required": true,
+          "unitEn": "seconds",
+          "unitFa": "ثانیه"
+        },
+        {
+          "default": "state",
+          "id": "variable",
+          "kind": "variable",
+          "labelEn": "variable",
+          "labelFa": "نام متغیر",
+          "placeholderEn": "Pick the variable",
+          "placeholderFa": "نام متغیر را انتخاب کن",
+          "required": true
+        },
+        {
+          "default": 0,
+          "id": "threshold",
+          "kind": "number",
+          "labelEn": "Minimum value",
+          "labelFa": "حداقل مقدار",
+          "max": 100000,
+          "min": -100000,
+          "placeholderEn": "A number between -100000 and 100000",
+          "placeholderFa": "عددی بین -100000 تا 100000",
+          "required": true
+        },
+        {
+          "default": 1,
+          "id": "delta",
+          "kind": "number",
+          "labelEn": "Delta",
+          "labelFa": "مقدار تغییر",
+          "max": 100000,
+          "min": -100000,
+          "placeholderEn": "A number between -100000 and 100000",
+          "placeholderFa": "عددی بین -100000 تا 100000",
+          "required": true
+        }
+      ],
+      "targetSlot": "who"
+    }
+  ]
+}

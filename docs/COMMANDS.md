@@ -182,3 +182,20 @@ All have exact pre-state inverses; card errors are fa/en validation issues
 (`CARD_*`). Card deletion commands are confirmation-worthy for users; for agent
 actors, composing/editing/removing stacks and inserting recipes require
 `CONFIRMATION_REQUIRED` confirmation. Preview Diff reports card stack changes.
+
+
+## Stage 16 commands — sentence builder
+
+- `insertSentence { templateId, slots, seed? }` — compiles a typed sentence
+  template into real cards + `sentenceFa/sentenceEn`; inverse removes the
+  behavior. Slot errors (`SLOT_*` / `SENTENCE_TEMPLATE_UNKNOWN`) are bilingual
+  and atomic.
+- `setSentence { behaviorId, templateId, slots }` — rewrites an existing stack
+  from a sentence template preserving behavior id; inverse exact restore.
+- `restoreBehaviorExact { behavior }` — internal-only (rejected from users and
+  agents) used as the inverse of granular card edits so sentence text and card
+  state restore byte-exactly.
+
+Granular card edits sync matching sentence templates automatically. Agent
+actors need confirmation for `insertSentence` / `setSentence`
+(`sentences_compose`); preview Diff includes the readable sentence.
