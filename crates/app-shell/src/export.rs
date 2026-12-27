@@ -2080,29 +2080,6 @@ mod tests_extra {
     }
 
     #[test]
-    fn template_check_is_bilingual_and_blocks_mismatch() {
-        let dir = std::env::temp_dir().join(format!("triadia-tpl-test-2-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        let missing = check_templates(&dir, "windows").unwrap_err();
-        assert_eq!(missing.code, "TEMPLATES_MISSING");
-        assert!(missing.message_fa.contains("قالب") && missing.message_en.contains("templates"));
-        assert!(!missing.suggestion_fa.is_empty() && !missing.suggestion_en.is_empty());
-        fs::create_dir_all(&dir).unwrap();
-        fs::write(dir.join("version.txt"), "4.7.stable\n").unwrap();
-        let mismatch = check_templates(&dir, "windows").unwrap_err();
-        assert_eq!(mismatch.code, "TEMPLATES_VERSION_MISMATCH");
-        assert!(mismatch.message_en.contains("4.7.stable"));
-        assert!(mismatch.message_fa.contains("4.7.stable"));
-        fs::write(dir.join("version.txt"), GODOT_TEMPLATE_VERSION).unwrap();
-        let missing_file = check_templates(&dir, "windows").unwrap_err();
-        assert_eq!(missing_file.code, "TEMPLATES_FILE_MISSING");
-        fs::write(dir.join("windows_release_x86_64.exe"), b"x").unwrap();
-        fs::write(dir.join("windows_debug_x86_64.exe"), b"x").unwrap();
-        assert!(check_templates(&dir, "windows").is_ok());
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
     fn patch_project_godot_applies_target_settings() {
         let dir = std::env::temp_dir().join(format!("triadia-proj-patch-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);

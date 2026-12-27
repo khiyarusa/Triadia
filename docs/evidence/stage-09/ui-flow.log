@@ -1,0 +1,18 @@
+created slice project proj-37d59f48; weak preset committed
+captured pack-editor-fa.png
+captured pack-editor-en.png
+captured export-settings-fa.png
+captured export-settings-en.png
+export settings saved through Command Bus preview/Diff/apply: hash changed=true
+captured export-windows-fa.png
+captured export-windows-en.png
+Windows export status=done artifact=/tmp/opencode/triadia-s09c/projects/proj-37d59f48.triadia/exports/windows/slice/slice.exe total=104564936 files=8
+Android export status=done artifact=/tmp/opencode/triadia-s09c/projects/proj-37d59f48.triadia/exports/android/slice/slice-test.apk total=77880683 start=200
+captured export-android-fa.png
+captured export-android-en.png
+editor console errors: none
+apk verify apksigner=0 aapt2=0
+Godot import for Play pack exit=0
+Play pack fa: exit=0 bytes=141568
+Play pack en: exit=0 bytes=142831
+agent path undo exact hash: true

@@ -1,0 +1,27 @@
+APK: /tmp/opencode/triadia-s09c/projects/proj-37d59f48.triadia/exports/android/slice/slice-test.apk (27605389 bytes)
+--- apksigner verify exit=0 ---
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=Android Debug, O=Android, C=US
+Signer #1 certificate SHA-256 digest: d628d62bd462b88f0fbf5232dc5aa18bc440c9af200cfbcb82f52246fd51ad8d
+Signer #1 certificate SHA-1 digest: 08036e7da0b5561aa32f8ac62bc1286a5cbd1a88
+Signer #1 certificate MD5 digest: fe48ca7af01e445898b1b93ba9b71d43
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 2048
+Signer #1 public key SHA-256 digest: 063c4dcf3ef307e067cbdfa7d7d4e50e3136078a5a73f334f17a8a3ac2d7c486
+Signer #1 public key SHA-1 digest: 1577ec13ba895c7fd8c879f4c8f44f83dbe919cf
+Signer #1 public key MD5 digest: f98ca7228fae3244db4c07dcf0c1eea5
+
+
+--- aapt2 dump badging exit=0 ---
+package: name='com.triadia.slice' versionCode='1000' versionName='0.1.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+targetSdkVersion:'36'
+application-label:'Final slice'
+warn: resource com.godot.game:mipmap/themed_icon for config 'anydpi-v26' is a file reference to 'res/mipmap-anydpi-v26/themed_icon.xml' but no such path exists.
+

@@ -1,0 +1,6 @@
+preview status 200: fa="تنظیمات خروجی عوض می‌شه" en="Export settings change"
+commit status 200 actor=agent tool=export_build cost=15 commands=["setExportSettings"]
+agent export without confirmation HTTP 409 code=CONFIRMATION_REQUIRED
+agent export confirmed start HTTP 200 target=windows job=f4e22070
+agent export result status=done artifact=slice-agent/slice-agent.exe hashUnchangedByExport=true
+undo restored exact pre-agent hash: true

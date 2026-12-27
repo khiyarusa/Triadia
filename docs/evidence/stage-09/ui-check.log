@@ -1,0 +1,786 @@
+$ svelte-check --tsconfig ./tsconfig.json
+Loading svelte-check in workspace: /home/doppel/Triadia/ui
+Getting Svelte diagnostics...
+
+/home/doppel/Triadia/ui/src/components/HierarchyPanel.svelte:141:3
+Warn: Elements with the 'tree' interactive role must have a tabindex value
+https://svelte.dev/e/a11y_interactive_supports_focus (svelte)
+
+  <div
+    class="tree"
+    role="tree"
+    aria-label={t('editor.hierarchy')}
+    ondragover={(e) => e.preventDefault()}
+    ondrop={(e) => onDrop(e, null)}
+  >
+    {#if rows.length === 0}
+      <p class="muted small empty-tree">{t('editor.sceneEmptyHierarchy')}</p>
+    {/if}
+    {#each rows as row (row.node.id)}
+      {@const n = row.node}
+      <div
+        class="tree-row"
+        class:selected={editor.selectedIds.includes(n.id)}
+        class:drag-over={dragTarget === n.id}
+        class:hidden-node={!n.visible}
+        style={`--depth: ${row.depth}`}
+        role="treeitem"
+        aria-selected={editor.selectedIds.includes(n.id)}
+        tabindex="0"
+        draggable="true"
+        ondragstart={(e) => onDragStart(e, n.id)}
+        ondragover={(e) => {
+          e.preventDefault();
+          dragTarget = n.id;
+        }}
+        ondragleave={() => {
+          if (dragTarget === n.id) dragTarget = null;
+        }}
+        ondrop={(e) => onDrop(e, n.id)}
+        onclick={(e) => select(n.id, e.ctrlKey || e.metaKey)}
+        onkeydown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            select(n.id, e.ctrlKey || e.metaKey);
+          }
+          if (e.key === 'F2') startRename(n);
+        }}
+      >
+        <span class="kind-dot" data-kind={n.kind} aria-hidden="true"></span>
+        {#if editingId === n.id}
+          <input
+            class="rename-input"
+            bind:value={nameDraft}
+            onblur={() => commitRename(n)}
+            onkeydown={(e) => {
+              if (e.key === 'Enter') commitRename(n);
+              if (e.key === 'Escape') editingId = null;
+            }}
+            use:focusInput
+            aria-label={t('editor.rename')}
+          />
+        {:else}
+          <span class="name" ondblclick={() => startRename(n)} title={n.name}>{n.name}</span>
+        {/if}
+        <span class="row-actions">
+          <button
+            class="icon-btn"
+            aria-label={n.visible ? t('editor.hide') : t('editor.show')}
+            title={n.visible ? t('editor.hide') : t('editor.show')}
+            onclick={(e) => {
+              e.stopPropagation();
+              setVisible(n.id, !n.visible);
+            }}
+          >
+            {n.visible ? '◉' : '○'}
+          </button>
+          <button
+            class="icon-btn"
+            aria-label={n.locked ? t('editor.unlock') : t('editor.lock')}
+            title={n.locked ? t('editor.unlock') : t('editor.lock')}
+            onclick={(e) => {
+              e.stopPropagation();
+              setLocked(n.id, !n.locked);
+            }}
+          >
+            {n.locked ? '▣' : '▢'}
+          </button>
+        </span>
+      </div>
+    {/each}
+  </div>
+  <p class="hint muted small">{t('editor.reparentHint')}</p>
+
+/home/doppel/Triadia/ui/src/components/HierarchyPanel.svelte:152:7
+Warn: `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated (svelte)
+    {#each rows as row (row.node.id)}
+      {@const n = row.node}
+      <div
+
+/home/doppel/Triadia/ui/src/components/HierarchyPanel.svelte:155:9
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+        class="tree-row"
+        class:selected={editor.selectedIds.includes(n.id)}
+        class:drag-over={dragTarget === n.id}
+
+/home/doppel/Triadia/ui/src/components/HierarchyPanel.svelte:191:13
+Warn: Actions (`use:`) are deprecated. Use attachments (`{@attach ...}`) instead
+https://svelte.dev/e/action_deprecated (svelte)
+            }}
+            use:focusInput
+            aria-label={t('editor.rename')}
+
+/home/doppel/Triadia/ui/src/components/HierarchyPanel.svelte:195:11
+Warn: `<span>` with a dblclick handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions (svelte)
+        {:else}
+          <span class="name" ondblclick={() => startRename(n)} title={n.name}>{n.name}</span>
+        {/if}
+
+/home/doppel/Triadia/ui/src/components/InspectorPanel.svelte:179:9
+Warn: `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated (svelte)
+      {#each node.components as comp, ci (comp.type + '-' + ci)}
+        {@const schema = componentSchemas[comp.type]}
+        <div class="component-card">
+
+/home/doppel/Triadia/ui/src/components/InspectorPanel.svelte:279:19
+Warn: `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated (svelte)
+                {:else if field.kind === 'meshShape'}
+                  {@const shape = (comp.shape as MeshShapeLike) ?? meshShapeDefault('box')}
+                  <div class="shape-controls">
+
+/home/doppel/Triadia/ui/src/components/InspectorPanel.svelte:325:19
+Warn: `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated (svelte)
+                {:else if field.kind === 'mover'}
+                  {@const moving = comp.moving as Record<string, unknown> | null}
+                  <div class="shape-controls">
+
+/home/doppel/Triadia/ui/src/components/AssetsPanel.svelte:222:13
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+  <div class="asset-tabs" role="tablist">
+    <button class:active={tab === 'installed'} onclick={() => (tab = 'installed')}>
+      {t('assets.tabInstalled')}
+
+/home/doppel/Triadia/ui/src/components/AssetsPanel.svelte:226:13
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+    </button>
+    <button class:active={tab === 'registry'} onclick={() => { tab = 'registry'; if (!regItems.length) void runSearch(); }}>
+      {t('assets.tabRegistry')}
+
+/home/doppel/Triadia/ui/src/components/AssetsPanel.svelte:229:13
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+    </button>
+    <button class:active={tab === 'import'} onclick={() => (tab = 'import')}>
+      {t('assets.tabImport')}
+
+/home/doppel/Triadia/ui/src/components/AssetsPanel.svelte:245:31
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+    {#if details}
+      <div class="budget-box" class:over={details.issues.length > 0}>
+        <strong>{t('assets.budgetTitle', { preset: t(('editor.preset.' + details.preset) as TextKey) })}</strong>
+
+/home/doppel/Triadia/ui/src/components/AssetsPanel.svelte:267:9
+Warn: `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated (svelte)
+      {#each assets as asset (asset.id)}
+        {@const rec = recordMap.get(asset.id)}
+        <article class="asset-card" data-asset-id={asset.id}>
+
+/home/doppel/Triadia/ui/src/components/AssetsPanel.svelte:281:36
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+                <span class="pill">{rec?.kind || asset.kind}</span>
+                <span class="pill" class:ok={isCc0(asset.licence)} class:warn={!isCc0(asset.licence)}>
+                  {isCc0(asset.licence) ? t('assets.cc0') : asset.licence}
+
+/home/doppel/Triadia/ui/src/components/SceneCanvas.svelte:357:13
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+          <button
+            class:active={editor.viewMode === mode}
+            data-view={mode}
+
+/home/doppel/Triadia/ui/src/components/SceneCanvas.svelte:369:13
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+          <button
+            class:active={editor.viewportTool === tool}
+            data-tool={tool}
+
+/home/doppel/Triadia/ui/src/components/SceneCanvas.svelte:378:33
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+      </div>
+      <div class="seg snap-seg" class:active={editor.snapEnabled}>
+        <button
+
+/home/doppel/Triadia/ui/src/components/SceneCanvas.svelte:380:11
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+        <button
+          class:active={editor.snapEnabled}
+          data-snap-toggle
+
+/home/doppel/Triadia/ui/src/components/SceneCanvas.svelte:407:11
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+        <button
+          class:active={editor.snapVertexEdge}
+          data-snap-vertex
+
+/home/doppel/Triadia/ui/src/components/SceneCanvas.svelte:416:17
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+      <div class="seg" role="group" aria-label={t('editor.gizmoSpace')}>
+        <button class:active={editor.gizmoSpace === 'world'} onclick={() => (editor.gizmoSpace = 'world')}>
+          {t('editor.spaceWorld')}
+
+/home/doppel/Triadia/ui/src/components/SceneCanvas.svelte:419:17
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+        </button>
+        <button class:active={editor.gizmoSpace === 'local'} onclick={() => (editor.gizmoSpace = 'local')}>
+          {t('editor.spaceLocal')}
+
+/home/doppel/Triadia/ui/src/components/SceneCanvas.svelte:424:17
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+      <div class="seg" role="group" aria-label={t('editor.axisLock')}>
+        <button class:active={editor.axisLock === 'all'} onclick={() => (editor.axisLock = 'all')}>XYZ</button>
+        <button class:active={editor.axisLock === 'x'} onclick={() => toggleAxis('x')}>X</button>
+
+/home/doppel/Triadia/ui/src/components/SceneCanvas.svelte:425:17
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+        <button class:active={editor.axisLock === 'all'} onclick={() => (editor.axisLock = 'all')}>XYZ</button>
+        <button class:active={editor.axisLock === 'x'} onclick={() => toggleAxis('x')}>X</button>
+        <button class:active={editor.axisLock === 'y'} onclick={() => toggleAxis('y')}>Y</button>
+
+/home/doppel/Triadia/ui/src/components/SceneCanvas.svelte:426:17
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+        <button class:active={editor.axisLock === 'x'} onclick={() => toggleAxis('x')}>X</button>
+        <button class:active={editor.axisLock === 'y'} onclick={() => toggleAxis('y')}>Y</button>
+        <button class:active={editor.axisLock === 'z'} onclick={() => toggleAxis('z')}>Z</button>
+
+/home/doppel/Triadia/ui/src/components/SceneCanvas.svelte:427:17
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+        <button class:active={editor.axisLock === 'y'} onclick={() => toggleAxis('y')}>Y</button>
+        <button class:active={editor.axisLock === 'z'} onclick={() => toggleAxis('z')}>Z</button>
+      </div>
+
+/home/doppel/Triadia/ui/src/components/SceneCanvas.svelte:431:11
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+        <button
+          class:active={editor.isolateSelected}
+          data-isolate
+
+/home/doppel/Triadia/ui/src/components/SceneCanvas.svelte:527:32
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+      <div class="meter-block" data-budget-meter>
+        <div class="meter-row" class:over={sceneStats.triangles > budget.maxTriangles}>
+          <span>△</span>
+
+/home/doppel/Triadia/ui/src/components/SceneCanvas.svelte:534:32
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+        </div>
+        <div class="meter-row" class:over={sceneStats.lights > budget.maxLights}>
+          <span>☀</span>
+
+/home/doppel/Triadia/ui/src/components/SceneCanvas.svelte:539:32
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+        </div>
+        <div class="meter-row" class:over={drawCalls > budget.maxDrawCalls}>
+          <span>▭</span>
+
+/home/doppel/Triadia/ui/src/components/SceneCanvas.svelte:553:28
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+    {#if readoutValues}
+      <div class="readout" class:live={readoutValues.live} style={endInset()} data-readout>
+        <div class="readout-head">
+
+/home/doppel/Triadia/ui/src/components/PlayPanel.svelte:176:28
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+<div class="panel-body play-panel">
+  <div class="play-status" class:running={editor.playRunning} class:crashed={editor.playCrashed}>
+    <div class="status-row">
+
+/home/doppel/Triadia/ui/src/components/PlayPanel.svelte:250:33
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+        {#each status.lines as line, i (i)}
+          <div class="log-line" class:error={line.severity === 'error'} class:warning={line.severity === 'warning'}>
+            <span class="log-sev">{line.severity}</span>
+
+/home/doppel/Triadia/ui/src/components/PlayPanel.svelte:306:35
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+    {#if parity}
+      <div class="parity-summary" class:needs-review={parity.report.verdict !== 'within_documented_parity'}>
+        <strong>
+
+/home/doppel/Triadia/ui/src/components/ExportPanel.svelte:281:64
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+    {#if job}
+      <div class="job-status export-status" data-export-status class:done={job.status === 'done'} class:failed={job.status === 'error' || job.status === 'cancelled'}>
+        <strong>
+
+/home/doppel/Triadia/ui/src/components/ExportPanel.svelte:310:35
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+          {#each job.lines as line}
+            <div class="log-line" class:error={line.level === 'error'}>
+              {#if line.raw}
+
+/home/doppel/Triadia/ui/src/components/ExportPanel.svelte:326:5
+Warn: `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated (svelte)
+  {#if job?.result}
+    {@const r = job.result}
+    <section class="play-section" data-export-result>
+
+/home/doppel/Triadia/ui/src/components/ExportPanel.svelte:427:3
+Warn: Unused CSS selector ".preset-grid .field-row input"
+https://svelte.dev/e/css_unused_selector (svelte)
+
+  .preset-grid .field-row input,
+  .preset-grid .field-row select {
+
+/home/doppel/Triadia/ui/src/components/Editor.svelte:234:9
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+        class="ghost sm play-toggle"
+        class:active={editor.playRunning}
+        data-play-toggle
+
+/home/doppel/Triadia/ui/src/components/Editor.svelte:251:17
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+      <div class="lang" role="group" aria-label={t('common.language')}>
+        <button class:active={i18n.locale === 'fa'} onclick={() => setLocale('fa')}>{t('common.fa')}</button>
+        <button class:active={i18n.locale === 'en'} onclick={() => setLocale('en')}>English</button>
+
+/home/doppel/Triadia/ui/src/components/Editor.svelte:252:17
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+        <button class:active={i18n.locale === 'fa'} onclick={() => setLocale('fa')}>{t('common.fa')}</button>
+        <button class:active={i18n.locale === 'en'} onclick={() => setLocale('en')}>English</button>
+      </div>
+
+/home/doppel/Triadia/ui/src/components/Editor.svelte:261:9
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+        class="rail-btn"
+        class:active={editor.layout.leftOpen}
+        onclick={toggleLeft}
+
+/home/doppel/Triadia/ui/src/components/Editor.svelte:292:19
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+                  aria-selected={editor.layout.rightTab === tab.id}
+                  class:active={editor.layout.rightTab === tab.id}
+                  onclick={() => setRightTab(tab.id)}
+
+/home/doppel/Triadia/ui/src/components/Editor.svelte:363:11
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+          class="rail-btn"
+          class:active={editor.layout.rightOpen && editor.layout.rightTab === tab.id}
+          onclick={() => {
+
+/home/doppel/Triadia/ui/src/components/Editor.svelte:387:11
+Warn: `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated (svelte)
+        {#if editor.confirmState.preview}
+          {@const d = editor.confirmState.preview.diff}
+          <p class="diff-summary">{i18n.locale === 'fa' ? d.summaryFa : d.summaryEn}</p>
+
+/home/doppel/Triadia/ui/src/components/Editor.svelte:429:5
+Warn: Elements with the 'dialog' interactive role must have a tabindex value
+https://svelte.dev/e/a11y_interactive_supports_focus (svelte)
+  {#if editor.shortcutsOpen}
+    <div class="overlay" role="dialog" aria-modal="true" aria-label={t('editor.shortcutsTitle')} onclick={() => (editor.shortcutsOpen = false)}>
+      <div class="modal wide" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+        <h2>{t('editor.shortcutsTitle')}</h2>
+        <dl class="shortcut-list">
+          <dt class="num">Ctrl / ⌘ + Z</dt><dd>{t('editor.scUndo')}</dd>
+          <dt class="num">Ctrl / ⌘ + Shift + Z</dt><dd>{t('editor.scRedo')}</dd>
+          <dt class="num">Ctrl / ⌘ + D</dt><dd>{t('editor.scDuplicate')}</dd>
+          <dt class="num">Q / W / E / R</dt><dd>{t('editor.scTools')}</dd>
+          <dt class="num">F · Home</dt><dd>{t('editor.scFocus')} · {t('editor.scFrameAll')}</dd>
+          <dt class="num">X / Y / Z</dt><dd>{t('editor.scAxis')}</dd>
+          <dt class="num">Alt</dt><dd>{t('editor.scSnap')}</dd>
+          <dt class="num">Delete</dt><dd>{t('editor.scDelete')}</dd>
+          <dt class="num">Esc</dt><dd>{t('editor.scEscape')}</dd>
+          <dt class="num">?</dt><dd>{t('editor.scHelp')}</dd>
+          <dt>—</dt><dd>{t('editor.scSave')}</dd>
+        </dl>
+        <div class="modal-actions">
+          <button class="primary" onclick={() => (editor.shortcutsOpen = false)}>{t('common.close')}</button>
+        </div>
+      </div>
+    </div>
+  {/if}
+
+/home/doppel/Triadia/ui/src/components/Editor.svelte:429:5
+Warn: Visible, non-interactive element `<div>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+  {#if editor.shortcutsOpen}
+    <div class="overlay" role="dialog" aria-modal="true" aria-label={t('editor.shortcutsTitle')} onclick={() => (editor.shortcutsOpen = false)}>
+      <div class="modal wide" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+        <h2>{t('editor.shortcutsTitle')}</h2>
+        <dl class="shortcut-list">
+          <dt class="num">Ctrl / ⌘ + Z</dt><dd>{t('editor.scUndo')}</dd>
+          <dt class="num">Ctrl / ⌘ + Shift + Z</dt><dd>{t('editor.scRedo')}</dd>
+          <dt class="num">Ctrl / ⌘ + D</dt><dd>{t('editor.scDuplicate')}</dd>
+          <dt class="num">Q / W / E / R</dt><dd>{t('editor.scTools')}</dd>
+          <dt class="num">F · Home</dt><dd>{t('editor.scFocus')} · {t('editor.scFrameAll')}</dd>
+          <dt class="num">X / Y / Z</dt><dd>{t('editor.scAxis')}</dd>
+          <dt class="num">Alt</dt><dd>{t('editor.scSnap')}</dd>
+          <dt class="num">Delete</dt><dd>{t('editor.scDelete')}</dd>
+          <dt class="num">Esc</dt><dd>{t('editor.scEscape')}</dd>
+          <dt class="num">?</dt><dd>{t('editor.scHelp')}</dd>
+          <dt>—</dt><dd>{t('editor.scSave')}</dd>
+        </dl>
+        <div class="modal-actions">
+          <button class="primary" onclick={() => (editor.shortcutsOpen = false)}>{t('common.close')}</button>
+        </div>
+      </div>
+    </div>
+  {/if}
+
+/home/doppel/Triadia/ui/src/components/Editor.svelte:430:7
+Warn: Visible, non-interactive element `<div>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+    <div class="overlay" role="dialog" aria-modal="true" aria-label={t('editor.shortcutsTitle')} onclick={() => (editor.shortcutsOpen = false)}>
+      <div class="modal wide" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+        <h2>{t('editor.shortcutsTitle')}</h2>
+        <dl class="shortcut-list">
+          <dt class="num">Ctrl / ⌘ + Z</dt><dd>{t('editor.scUndo')}</dd>
+          <dt class="num">Ctrl / ⌘ + Shift + Z</dt><dd>{t('editor.scRedo')}</dd>
+          <dt class="num">Ctrl / ⌘ + D</dt><dd>{t('editor.scDuplicate')}</dd>
+          <dt class="num">Q / W / E / R</dt><dd>{t('editor.scTools')}</dd>
+          <dt class="num">F · Home</dt><dd>{t('editor.scFocus')} · {t('editor.scFrameAll')}</dd>
+          <dt class="num">X / Y / Z</dt><dd>{t('editor.scAxis')}</dd>
+          <dt class="num">Alt</dt><dd>{t('editor.scSnap')}</dd>
+          <dt class="num">Delete</dt><dd>{t('editor.scDelete')}</dd>
+          <dt class="num">Esc</dt><dd>{t('editor.scEscape')}</dd>
+          <dt class="num">?</dt><dd>{t('editor.scHelp')}</dd>
+          <dt>—</dt><dd>{t('editor.scSave')}</dd>
+        </dl>
+        <div class="modal-actions">
+          <button class="primary" onclick={() => (editor.shortcutsOpen = false)}>{t('common.close')}</button>
+        </div>
+      </div>
+    </div>
+
+/home/doppel/Triadia/ui/src/components/Editor.svelte:430:7
+Warn: Non-interactive element `<div>` should not be assigned mouse or keyboard event listeners
+https://svelte.dev/e/a11y_no_noninteractive_element_interactions (svelte)
+    <div class="overlay" role="dialog" aria-modal="true" aria-label={t('editor.shortcutsTitle')} onclick={() => (editor.shortcutsOpen = false)}>
+      <div class="modal wide" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+        <h2>{t('editor.shortcutsTitle')}</h2>
+        <dl class="shortcut-list">
+          <dt class="num">Ctrl / ⌘ + Z</dt><dd>{t('editor.scUndo')}</dd>
+          <dt class="num">Ctrl / ⌘ + Shift + Z</dt><dd>{t('editor.scRedo')}</dd>
+          <dt class="num">Ctrl / ⌘ + D</dt><dd>{t('editor.scDuplicate')}</dd>
+          <dt class="num">Q / W / E / R</dt><dd>{t('editor.scTools')}</dd>
+          <dt class="num">F · Home</dt><dd>{t('editor.scFocus')} · {t('editor.scFrameAll')}</dd>
+          <dt class="num">X / Y / Z</dt><dd>{t('editor.scAxis')}</dd>
+          <dt class="num">Alt</dt><dd>{t('editor.scSnap')}</dd>
+          <dt class="num">Delete</dt><dd>{t('editor.scDelete')}</dd>
+          <dt class="num">Esc</dt><dd>{t('editor.scEscape')}</dd>
+          <dt class="num">?</dt><dd>{t('editor.scHelp')}</dd>
+          <dt>—</dt><dd>{t('editor.scSave')}</dd>
+        </dl>
+        <div class="modal-actions">
+          <button class="primary" onclick={() => (editor.shortcutsOpen = false)}>{t('common.close')}</button>
+        </div>
+      </div>
+    </div>
+
+/home/doppel/Triadia/ui/src/components/Editor.svelte:453:5
+Warn: Elements with the 'dialog' interactive role must have a tabindex value
+https://svelte.dev/e/a11y_interactive_supports_focus (svelte)
+  {#if editor.auditOpen}
+    <div class="overlay" role="dialog" aria-modal="true" aria-label={t('editor.audit')} onclick={() => (editor.auditOpen = false)}>
+      <div class="modal wide" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+        <h2>{t('editor.audit')}</h2>
+        {#if editor.audit.length === 0}
+          <p class="muted">{t('editor.auditEmpty')}</p>
+        {:else}
+          <ul class="audit-list">
+            {#each editor.audit.slice(0, 20) as entry}
+              <li>
+                <div class="audit-top">
+                  <span class="pill">{t(('editor.actor.' + entry.actorKind) as TextKey)}</span>
+                  <strong>{i18n.locale === 'fa' ? entry.labelFa : entry.labelEn}</strong>
+                </div>
+                <div class="audit-meta muted num">
+                  {entry.commandKinds.join(', ')} · {entry.beforeHash.slice(0, 6)} → {entry.afterHash.slice(0, 6)}
+                  {#if entry.tool} · {entry.tool}{/if}
+                </div>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        <div class="modal-actions">
+          <button class="primary" onclick={() => (editor.auditOpen = false)}>{t('common.close')}</button>
+        </div>
+      </div>
+    </div>
+  {/if}
+
+/home/doppel/Triadia/ui/src/components/Editor.svelte:453:5
+Warn: Visible, non-interactive element `<div>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+  {#if editor.auditOpen}
+    <div class="overlay" role="dialog" aria-modal="true" aria-label={t('editor.audit')} onclick={() => (editor.auditOpen = false)}>
+      <div class="modal wide" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+        <h2>{t('editor.audit')}</h2>
+        {#if editor.audit.length === 0}
+          <p class="muted">{t('editor.auditEmpty')}</p>
+        {:else}
+          <ul class="audit-list">
+            {#each editor.audit.slice(0, 20) as entry}
+              <li>
+                <div class="audit-top">
+                  <span class="pill">{t(('editor.actor.' + entry.actorKind) as TextKey)}</span>
+                  <strong>{i18n.locale === 'fa' ? entry.labelFa : entry.labelEn}</strong>
+                </div>
+                <div class="audit-meta muted num">
+                  {entry.commandKinds.join(', ')} · {entry.beforeHash.slice(0, 6)} → {entry.afterHash.slice(0, 6)}
+                  {#if entry.tool} · {entry.tool}{/if}
+                </div>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        <div class="modal-actions">
+          <button class="primary" onclick={() => (editor.auditOpen = false)}>{t('common.close')}</button>
+        </div>
+      </div>
+    </div>
+  {/if}
+
+/home/doppel/Triadia/ui/src/components/Editor.svelte:454:7
+Warn: Visible, non-interactive element `<div>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+    <div class="overlay" role="dialog" aria-modal="true" aria-label={t('editor.audit')} onclick={() => (editor.auditOpen = false)}>
+      <div class="modal wide" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+        <h2>{t('editor.audit')}</h2>
+        {#if editor.audit.length === 0}
+          <p class="muted">{t('editor.auditEmpty')}</p>
+        {:else}
+          <ul class="audit-list">
+            {#each editor.audit.slice(0, 20) as entry}
+              <li>
+                <div class="audit-top">
+                  <span class="pill">{t(('editor.actor.' + entry.actorKind) as TextKey)}</span>
+                  <strong>{i18n.locale === 'fa' ? entry.labelFa : entry.labelEn}</strong>
+                </div>
+                <div class="audit-meta muted num">
+                  {entry.commandKinds.join(', ')} · {entry.beforeHash.slice(0, 6)} → {entry.afterHash.slice(0, 6)}
+                  {#if entry.tool} · {entry.tool}{/if}
+                </div>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        <div class="modal-actions">
+          <button class="primary" onclick={() => (editor.auditOpen = false)}>{t('common.close')}</button>
+        </div>
+      </div>
+    </div>
+
+/home/doppel/Triadia/ui/src/components/Editor.svelte:454:7
+Warn: Non-interactive element `<div>` should not be assigned mouse or keyboard event listeners
+https://svelte.dev/e/a11y_no_noninteractive_element_interactions (svelte)
+    <div class="overlay" role="dialog" aria-modal="true" aria-label={t('editor.audit')} onclick={() => (editor.auditOpen = false)}>
+      <div class="modal wide" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+        <h2>{t('editor.audit')}</h2>
+        {#if editor.audit.length === 0}
+          <p class="muted">{t('editor.auditEmpty')}</p>
+        {:else}
+          <ul class="audit-list">
+            {#each editor.audit.slice(0, 20) as entry}
+              <li>
+                <div class="audit-top">
+                  <span class="pill">{t(('editor.actor.' + entry.actorKind) as TextKey)}</span>
+                  <strong>{i18n.locale === 'fa' ? entry.labelFa : entry.labelEn}</strong>
+                </div>
+                <div class="audit-meta muted num">
+                  {entry.commandKinds.join(', ')} · {entry.beforeHash.slice(0, 6)} → {entry.afterHash.slice(0, 6)}
+                  {#if entry.tool} · {entry.tool}{/if}
+                </div>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        <div class="modal-actions">
+          <button class="primary" onclick={() => (editor.auditOpen = false)}>{t('common.close')}</button>
+        </div>
+      </div>
+    </div>
+
+/home/doppel/Triadia/ui/src/components/Editor.svelte:482:5
+Warn: Elements with the 'dialog' interactive role must have a tabindex value
+https://svelte.dev/e/a11y_interactive_supports_focus (svelte)
+  {#if editor.creatorOpen}
+    <div class="overlay" role="dialog" aria-modal="true" aria-label={t('creator.title')} onclick={() => (editor.creatorOpen = false)}>
+      <div class="modal" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+        <h2>{t('creator.title')}</h2>
+        <p>{t('creator.body')}</p>
+        <p class="muted">{t('creator.nameNote')}</p>
+        <div class="modal-actions">
+          <button class="primary" onclick={() => (editor.creatorOpen = false)}>{t('common.close')}</button>
+        </div>
+      </div>
+    </div>
+  {/if}
+
+/home/doppel/Triadia/ui/src/components/Editor.svelte:482:5
+Warn: Visible, non-interactive element `<div>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+  {#if editor.creatorOpen}
+    <div class="overlay" role="dialog" aria-modal="true" aria-label={t('creator.title')} onclick={() => (editor.creatorOpen = false)}>
+      <div class="modal" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+        <h2>{t('creator.title')}</h2>
+        <p>{t('creator.body')}</p>
+        <p class="muted">{t('creator.nameNote')}</p>
+        <div class="modal-actions">
+          <button class="primary" onclick={() => (editor.creatorOpen = false)}>{t('common.close')}</button>
+        </div>
+      </div>
+    </div>
+  {/if}
+
+/home/doppel/Triadia/ui/src/components/Editor.svelte:483:7
+Warn: Visible, non-interactive element `<div>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+    <div class="overlay" role="dialog" aria-modal="true" aria-label={t('creator.title')} onclick={() => (editor.creatorOpen = false)}>
+      <div class="modal" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+        <h2>{t('creator.title')}</h2>
+        <p>{t('creator.body')}</p>
+        <p class="muted">{t('creator.nameNote')}</p>
+        <div class="modal-actions">
+          <button class="primary" onclick={() => (editor.creatorOpen = false)}>{t('common.close')}</button>
+        </div>
+      </div>
+    </div>
+
+/home/doppel/Triadia/ui/src/components/Editor.svelte:483:7
+Warn: Non-interactive element `<div>` should not be assigned mouse or keyboard event listeners
+https://svelte.dev/e/a11y_no_noninteractive_element_interactions (svelte)
+    <div class="overlay" role="dialog" aria-modal="true" aria-label={t('creator.title')} onclick={() => (editor.creatorOpen = false)}>
+      <div class="modal" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+        <h2>{t('creator.title')}</h2>
+        <p>{t('creator.body')}</p>
+        <p class="muted">{t('creator.nameNote')}</p>
+        <div class="modal-actions">
+          <button class="primary" onclick={() => (editor.creatorOpen = false)}>{t('common.close')}</button>
+        </div>
+      </div>
+    </div>
+
+/home/doppel/Triadia/ui/src/components/Editor.svelte:496:26
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+    {#each editor.toasts as item (item.id)}
+      <div class="toast" class:error={item.kind === 'error'} class:ok={item.kind === 'ok'}>{item.text}</div>
+    {/each}
+
+/home/doppel/Triadia/ui/src/App.svelte:129:19
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+        <div class="lang" role="group" aria-label={t('common.language')}>
+          <button class:active={i18n.locale === 'fa'} onclick={() => setLocale('fa')}>{t('common.fa')}</button>
+          <button class:active={i18n.locale === 'en'} onclick={() => setLocale('en')}>English</button>
+
+/home/doppel/Triadia/ui/src/App.svelte:130:19
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+          <button class:active={i18n.locale === 'fa'} onclick={() => setLocale('fa')}>{t('common.fa')}</button>
+          <button class:active={i18n.locale === 'en'} onclick={() => setLocale('en')}>English</button>
+        </div>
+
+/home/doppel/Triadia/ui/src/App.svelte:187:15
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+              data-template="slice"
+              class:active={template === 'slice'}
+              role="radio"
+
+/home/doppel/Triadia/ui/src/App.svelte:198:15
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+              data-template="blank"
+              class:active={template === 'blank'}
+              role="radio"
+
+/home/doppel/Triadia/ui/src/App.svelte:224:3
+Warn: Elements with the 'dialog' interactive role must have a tabindex value
+https://svelte.dev/e/a11y_interactive_supports_focus (svelte)
+{#if !routeId && editor.creatorOpen}
+  <div class="overlay" role="dialog" aria-modal="true" aria-label={t('creator.title')} onclick={() => (editor.creatorOpen = false)}>
+    <div class="modal" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+      <h2>{t('creator.title')}</h2>
+      <p>{t('creator.body')}</p>
+      <p class="muted">{t('creator.nameNote')}</p>
+      <div class="modal-actions">
+        <button class="primary" onclick={() => (editor.creatorOpen = false)}>{t('common.close')}</button>
+      </div>
+    </div>
+  </div>
+{/if}
+
+/home/doppel/Triadia/ui/src/App.svelte:224:3
+Warn: Visible, non-interactive element `<div>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+{#if !routeId && editor.creatorOpen}
+  <div class="overlay" role="dialog" aria-modal="true" aria-label={t('creator.title')} onclick={() => (editor.creatorOpen = false)}>
+    <div class="modal" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+      <h2>{t('creator.title')}</h2>
+      <p>{t('creator.body')}</p>
+      <p class="muted">{t('creator.nameNote')}</p>
+      <div class="modal-actions">
+        <button class="primary" onclick={() => (editor.creatorOpen = false)}>{t('common.close')}</button>
+      </div>
+    </div>
+  </div>
+{/if}
+
+/home/doppel/Triadia/ui/src/App.svelte:225:5
+Warn: Visible, non-interactive element `<div>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+  <div class="overlay" role="dialog" aria-modal="true" aria-label={t('creator.title')} onclick={() => (editor.creatorOpen = false)}>
+    <div class="modal" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+      <h2>{t('creator.title')}</h2>
+      <p>{t('creator.body')}</p>
+      <p class="muted">{t('creator.nameNote')}</p>
+      <div class="modal-actions">
+        <button class="primary" onclick={() => (editor.creatorOpen = false)}>{t('common.close')}</button>
+      </div>
+    </div>
+  </div>
+
+/home/doppel/Triadia/ui/src/App.svelte:225:5
+Warn: Non-interactive element `<div>` should not be assigned mouse or keyboard event listeners
+https://svelte.dev/e/a11y_no_noninteractive_element_interactions (svelte)
+  <div class="overlay" role="dialog" aria-modal="true" aria-label={t('creator.title')} onclick={() => (editor.creatorOpen = false)}>
+    <div class="modal" role="document" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+      <h2>{t('creator.title')}</h2>
+      <p>{t('creator.body')}</p>
+      <p class="muted">{t('creator.nameNote')}</p>
+      <div class="modal-actions">
+        <button class="primary" onclick={() => (editor.creatorOpen = false)}>{t('common.close')}</button>
+      </div>
+    </div>
+  </div>
+
+/home/doppel/Triadia/ui/src/App.svelte:239:26
+Warn: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+    {#each editor.toasts as item (item.id)}
+      <div class="toast" class:error={item.kind === 'error'} class:ok={item.kind === 'ok'}>{item.text}</div>
+    {/each}
+
+====================================
+svelte-check found 0 errors and 66 warnings in 8 files
