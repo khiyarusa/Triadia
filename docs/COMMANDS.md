@@ -129,3 +129,12 @@ batch apply+commit+undo (asserted under 20 s); see
 `GET /api/projects/:id/terrain?sceneId=...` returns decoded base64 grids,
 layers, preset budget, budget warnings and scatter preview counts for the
 running Three.js preview and panel.
+
+## Stage 11 level commands
+
+`createPrefabFromNodes`, `insertPrefabInstance`, `deletePrefab` (broad),
+`updatePrefab` (broad), `setPrefabOverride`, `clearPrefabOverride`,
+`scatterPlace` (broad at count ≥12; same `groupTag` replaces), `arrayDuplicate`,
+`duplicateAlongPath`, `mirrorDuplicate` (broad over 20 new entities),
+`alignNodes`, `distributeNodes`; internal `removePrefabDef`/`restorePrefabDef`
+are rejected from outside. `POST /api/snap` exposes the shared Rust snap engine.

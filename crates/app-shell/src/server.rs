@@ -145,6 +145,30 @@ fn handle(mut request: Request, state: &AppState) {
         return;
     }
 
+    if method == Method::Post && path == "/api/snap" {
+        let raw = match read_body(&mut request) {
+            Ok(b) => b,
+            Err(e) => {
+                respond_json(request, 400, &json!({"error": e}));
+                return;
+            }
+        };
+        let req: ir::SnapRequest = match serde_json::from_slice(&raw) {
+            Ok(r) => r,
+            Err(e) => {
+                respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "SNAP_INVALID", "messageFa": "ورودی اسنپ معتبر نیست.", "messageEn": format!("Snap input is invalid: {e}")}}),
+                );
+                return;
+            }
+        };
+        let result = ir::snap_point(&req);
+        respond_json(request, 200, &json!({ "result": result }));
+        return;
+    }
+
     if method == Method::Get && path == "/api/logs" {
         let lines = read_tail(&state.paths.log_file(), 200);
         respond_json(request, 200, &json!({ "lines": lines }));

@@ -23,6 +23,19 @@ export interface Component {
   [key: string]: unknown;
 }
 
+export interface PrefabOverride {
+  nodeId: string;
+  field: string;
+  value: unknown;
+}
+
+export interface PrefabDef {
+  id: string;
+  nameFa: string;
+  nameEn: string;
+  nodes: Node[];
+}
+
 export interface MeshShapeLike {
   kind: string;
   size?: [number, number, number];
@@ -146,6 +159,7 @@ export interface Project {
   scenes: Scene[];
   assets: AssetRef[];
   behaviors: BehaviorDef[];
+  prefabs?: PrefabDef[];
   strings: Record<string, Record<string, string>>;
   meta: Record<string, unknown>;
 }

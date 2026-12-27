@@ -3,10 +3,12 @@ use crate::command::{component_type_name, Command, TerrainGridTile};
 use crate::diff::{compute_diff, Diff};
 use crate::error::{BusError, BusResult};
 use base64::Engine;
+use ir::level;
 use ir::terrain::*;
 use ir::types::*;
 use ir::validate::{has_errors, validate_project, IssueSeverity, ValidationIssue};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -1822,7 +1824,969 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
             restore_grid_tiles(terrain, grid, *tile_size, *channels, tiles)?;
             Ok(Vec::new())
         }
+        Command::CreatePrefabFromNodes {
+            scene_id,
+            node_ids,
+            name_fa,
+            name_en,
+            prefab_id,
+        } => {
+            let si = scene_index(project, scene_id.as_deref())?;
+            if node_ids.is_empty() {
+                return Err(level_cmd_error(
+                    "PREFAB_EMPTY",
+                    "برای ساخت پیش‌ساز اول چند تا جسم انتخاب کن.",
+                    "Select some entities before creating a prefab.",
+                ));
+            }
+            if name_fa.trim().is_empty() || name_en.trim().is_empty() {
+                return Err(level_cmd_error(
+                    "PREFAB_NAME",
+                    "نام فارسی و انگلیسی پیش‌ساز لازمه.",
+                    "A prefab needs both a Persian and an English name.",
+                ));
+            }
+            let scene = &project.scenes[si];
+            for id in node_ids {
+                if !scene.nodes.iter().any(|n| n.id == *id) {
+                    return Err(node_not_found(id));
+                }
+            }
+            let mut selected: BTreeSet<String> = node_ids.iter().cloned().collect();
+            loop {
+                let mut added = false;
+                for n in &scene.nodes {
+                    if let Some(pid) = &n.parent_id {
+                        if selected.contains(pid) && !selected.contains(&n.id) {
+                            selected.insert(n.id.clone());
+                            added = true;
+                        }
+                    }
+                }
+                if !added {
+                    break;
+                }
+            }
+            let nodes: Vec<Node> = scene
+                .nodes
+                .iter()
+                .filter(|n| selected.contains(&n.id))
+                .map(|n| {
+                    let mut c = n.clone();
+                    if let Some(pid) = &c.parent_id {
+                        if !selected.contains(pid) {
+                            c.parent_id = None;
+                        }
+                    }
+                    c.components
+                        .retain(|comp| !matches!(comp, Component::Behavior { .. }));
+                    c
+                })
+                .collect();
+            let pid = match prefab_id {
+                Some(id) if !id.trim().is_empty() => id.trim().to_string(),
+                _ => ir::stable_id(
+                    "prefab",
+                    &format!("{}|{}", name_en.trim(), node_ids.join(",")),
+                ),
+            };
+            if project.prefabs.iter().any(|p| p.id == pid) {
+                return Err(level_cmd_error(
+                    "PREFAB_EXISTS",
+                    &format!("پیش‌سازی با شناسهٔ «{pid}» از قبل هست."),
+                    &format!("A prefab with id \"{pid}\" already exists."),
+                ));
+            }
+            project.prefabs.push(PrefabDef {
+                id: pid.clone(),
+                name_fa: name_fa.trim().to_string(),
+                name_en: name_en.trim().to_string(),
+                nodes,
+            });
+            Ok(vec![Command::RemovePrefabDef { prefab_id: pid }])
+        }
+        Command::InsertPrefabInstance {
+            scene_id,
+            prefab_id,
+            position,
+            rotation_deg,
+            scale,
+            name,
+            node_id,
+        } => {
+            let si = scene_index(project, scene_id.as_deref())?;
+            let Some(prefab) = project.prefabs.iter().find(|p| &p.id == prefab_id).cloned() else {
+                return Err(level_cmd_error(
+                    "PREFAB_NOT_FOUND",
+                    &format!("پیش‌ساز «{prefab_id}» پیدا نشد."),
+                    &format!("Prefab \"{prefab_id}\" was not found."),
+                ));
+            };
+            validate_vec3(*position, "position")?;
+            let rot = rotation_deg.unwrap_or([0.0, 0.0, 0.0]);
+            validate_vec3(rot, "rotation")?;
+            let sc = scale.unwrap_or([1.0, 1.0, 1.0]);
+            validate_vec3(sc, "scale")?;
+            if sc.iter().any(|v| *v <= 0.0) {
+                return Err(level_cmd_error(
+                    "PREFAB_SCALE",
+                    "مقیاس نمونه باید بیشتر از صفر باشه.",
+                    "Instance scale must be greater than zero.",
+                ));
+            }
+            let scene = &mut project.scenes[si];
+            let base_id = match node_id {
+                Some(id) if !id.trim().is_empty() => id.trim().to_string(),
+                _ => ir::stable_id(
+                    "prefab-instance",
+                    &format!(
+                        "{prefab_id}:{:.3}:{:.3}:{:.3}:{}",
+                        position[0],
+                        position[1],
+                        position[2],
+                        scene.nodes.len()
+                    ),
+                ),
+            };
+            let mut id = base_id.clone();
+            let mut suffix = 2;
+            while scene.nodes.iter().any(|n| n.id == id) {
+                id = format!("{base_id}-{suffix}");
+                suffix += 1;
+            }
+            let display_name = name
+                .clone()
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| {
+                    if prefab.name_en.trim().is_empty() {
+                        prefab.name_fa.clone()
+                    } else {
+                        prefab.name_en.clone()
+                    }
+                });
+            let node = Node {
+                id: id.clone(),
+                parent_id: None,
+                name: display_name,
+                transform: Transform {
+                    position: *position,
+                    rotation_euler_deg: rot,
+                    scale: sc,
+                },
+                kind: NodeKind::Group,
+                components: vec![Component::PrefabInstance {
+                    prefab_id: prefab_id.clone(),
+                    overrides: Vec::new(),
+                }],
+                visible: true,
+                locked: false,
+                tags: Vec::new(),
+            };
+            scene.nodes.push(node);
+            scene.root_node_ids.push(id.clone());
+            Ok(vec![Command::DeleteNodes {
+                scene_id: Some(scene.id.clone()),
+                node_ids: vec![id],
+            }])
+        }
+        Command::DeletePrefab { prefab_id } => {
+            let old_prefab = {
+                let idx = project
+                    .prefabs
+                    .iter()
+                    .position(|p| &p.id == prefab_id)
+                    .ok_or_else(|| {
+                        level_cmd_error(
+                            "PREFAB_NOT_FOUND",
+                            &format!("پیش‌ساز «{prefab_id}» پیدا نشد."),
+                            &format!("Prefab \"{prefab_id}\" was not found."),
+                        )
+                    })?;
+                let old = project.prefabs[idx].clone();
+                let mut uses = 0usize;
+                for scene in &project.scenes {
+                    uses += scene
+                        .nodes
+                        .iter()
+                        .filter(|n| {
+                            n.components.iter().any(|c| {
+                                matches!(c, Component::PrefabInstance { prefab_id: pid, .. } if pid == prefab_id)
+                            })
+                        })
+                        .count();
+                }
+                for p in &project.prefabs {
+                    if p.id == *prefab_id {
+                        continue;
+                    }
+                    uses += p
+                        .nodes
+                        .iter()
+                        .filter(|n| {
+                            n.components.iter().any(|c| {
+                                matches!(c, Component::PrefabInstance { prefab_id: pid, .. } if pid == prefab_id)
+                            })
+                        })
+                        .count();
+                }
+                if uses > 0 {
+                    return Err(level_cmd_error(
+                        "PREFAB_IN_USE",
+                        &format!("پیش‌ساز «{prefab_id}» هنوز {uses} نمونه/ارجاع داره؛ اول نمونه‌هاش رو پاک کن."),
+                        &format!("Prefab \"{prefab_id}\" still has {uses} instance(s)/reference(s); remove them first."),
+                    ));
+                }
+                project.prefabs.remove(idx);
+                old
+            };
+            Ok(vec![Command::RestorePrefabDef { prefab: old_prefab }])
+        }
+        Command::UpdatePrefab { prefab } => {
+            let Some(idx) = project.prefabs.iter().position(|p| p.id == prefab.id) else {
+                return Err(level_cmd_error(
+                    "PREFAB_NOT_FOUND",
+                    &format!("پیش‌ساز «{}» پیدا نشد.", prefab.id),
+                    &format!("Prefab \"{}\" was not found.", prefab.id),
+                ));
+            };
+            if prefab.name_fa.trim().is_empty() || prefab.name_en.trim().is_empty() {
+                return Err(level_cmd_error(
+                    "PREFAB_NAME",
+                    "نام فارسی و انگلیسی پیش‌ساز لازمه.",
+                    "A prefab needs both a Persian and an English name.",
+                ));
+            }
+            if prefab.nodes.is_empty() {
+                return Err(level_cmd_error(
+                    "PREFAB_EMPTY",
+                    "پیش‌ساز باید حداقل یک جسم داشته باشه.",
+                    "A prefab must contain at least one entity.",
+                ));
+            }
+            let mut ids = BTreeSet::new();
+            for n in &prefab.nodes {
+                if !ids.insert(n.id.as_str()) {
+                    return Err(level_cmd_error(
+                        "PREFAB_NODE_ID",
+                        &format!("شناسهٔ جسم «{}» در پیش‌ساز تکراریه.", n.id),
+                        &format!("Entity id \"{}\" is duplicated inside the prefab.", n.id),
+                    ));
+                }
+            }
+            let old = std::mem::replace(&mut project.prefabs[idx], prefab.clone());
+            Ok(vec![Command::RestorePrefabDef { prefab: old }])
+        }
+        Command::SetPrefabOverride {
+            node_id,
+            prefab_node_id,
+            field,
+            value,
+        } => {
+            let (si, ni) = find_node(project, node_id)?;
+            let node_name = project.scenes[si].nodes[ni].name.clone();
+            let scene_id_value = project.scenes[si].id.clone();
+            let prefab_id = project.scenes[si].nodes[ni]
+                .components
+                .iter()
+                .find_map(|c| match c {
+                    Component::PrefabInstance { prefab_id, .. } => Some(prefab_id.clone()),
+                    _ => None,
+                })
+                .ok_or_else(|| {
+                    level_cmd_error(
+                        "NO_PREFAB_INSTANCE",
+                        &format!("«{node_name}» نمونهٔ پیش‌ساز نیست."),
+                        &format!("\"{node_name}\" is not a prefab instance."),
+                    )
+                })?;
+            let prefab = project
+                .prefabs
+                .iter()
+                .find(|p| p.id == prefab_id)
+                .ok_or_else(|| {
+                    level_cmd_error(
+                        "PREFAB_NOT_FOUND",
+                        &format!("پیش‌ساز «{prefab_id}» پیدا نشد."),
+                        &format!("Prefab \"{prefab_id}\" was not found."),
+                    )
+                })?;
+            let Some(target) = prefab.nodes.iter().find(|n| &n.id == prefab_node_id) else {
+                return Err(level_cmd_error(
+                    "PREFAB_OVERRIDE",
+                    &format!("جسم «{prefab_node_id}» در پیش‌ساز نیست."),
+                    &format!("Node \"{prefab_node_id}\" is not in the prefab."),
+                ));
+            };
+            let mut probe = target.clone();
+            level::apply_override_to_node(&mut probe, field, value).map_err(|e| {
+                level_cmd_error(
+                    "PREFAB_OVERRIDE",
+                    &format!("بازنویسی «{field}» معتبر نیست: {e}"),
+                    &format!("Override \"{field}\" is invalid: {e}"),
+                )
+            })?;
+            let mut old_value: Option<Value> = None;
+            let mut updated = false;
+            for comp in &mut project.scenes[si].nodes[ni].components {
+                if let Component::PrefabInstance { overrides, .. } = comp {
+                    if let Some(existing) = overrides
+                        .iter_mut()
+                        .find(|o| &o.node_id == prefab_node_id && &o.field == field)
+                    {
+                        old_value = Some(existing.value.clone());
+                        existing.value = value.clone();
+                        updated = true;
+                    } else {
+                        old_value = None;
+                        overrides.push(PrefabOverride {
+                            node_id: prefab_node_id.clone(),
+                            field: field.clone(),
+                            value: value.clone(),
+                        });
+                        updated = true;
+                    }
+                }
+            }
+            if !updated {
+                return Err(level_cmd_error(
+                    "NO_PREFAB_INSTANCE",
+                    "نمونهٔ پیش‌ساز پیدا نشد.",
+                    "Prefab instance was not found.",
+                ));
+            }
+            let inverse = match old_value {
+                Some(old) => Command::SetPrefabOverride {
+                    node_id: node_id.clone(),
+                    prefab_node_id: prefab_node_id.clone(),
+                    field: field.clone(),
+                    value: old,
+                },
+                None => Command::ClearPrefabOverride {
+                    node_id: node_id.clone(),
+                    prefab_node_id: prefab_node_id.clone(),
+                    field: field.clone(),
+                },
+            };
+            let _ = scene_id_value;
+            Ok(vec![inverse])
+        }
+        Command::ClearPrefabOverride {
+            node_id,
+            prefab_node_id,
+            field,
+        } => {
+            let (si, ni) = find_node(project, node_id)?;
+            let mut old_value: Option<Value> = None;
+            for comp in &mut project.scenes[si].nodes[ni].components {
+                if let Component::PrefabInstance { overrides, .. } = comp {
+                    if let Some(pos) = overrides
+                        .iter()
+                        .position(|o| &o.node_id == prefab_node_id && &o.field == field)
+                    {
+                        old_value = Some(overrides.remove(pos).value);
+                    }
+                }
+            }
+            let Some(old) = old_value else {
+                return Err(level_cmd_error(
+                    "PREFAB_OVERRIDE_NOT_FOUND",
+                    "این بازنویسی روی نمونه وجود نداره.",
+                    "That override does not exist on this instance.",
+                ));
+            };
+            Ok(vec![Command::SetPrefabOverride {
+                node_id: node_id.clone(),
+                prefab_node_id: prefab_node_id.clone(),
+                field: field.clone(),
+                value: old,
+            }])
+        }
+        Command::ScatterPlace {
+            scene_id,
+            prefab_id,
+            count,
+            center,
+            radius,
+            seed,
+            min_spacing,
+            scale_min,
+            scale_max,
+            random_rotation,
+            group_tag,
+        } => {
+            let si = scene_index(project, scene_id.as_deref())?;
+            let Some(prefab) = project.prefabs.iter().find(|p| &p.id == prefab_id).cloned() else {
+                return Err(level_cmd_error(
+                    "PREFAB_NOT_FOUND",
+                    &format!("پیش‌ساز «{prefab_id}» پیدا نشد."),
+                    &format!("Prefab \"{prefab_id}\" was not found."),
+                ));
+            };
+            if *count == 0 || *count > 20_000 {
+                return Err(level_cmd_error(
+                    "SCATTER_COUNT",
+                    "تعداد پراکندگی باید بین ۱ تا ۲۰۰۰۰ باشه.",
+                    "Scatter count must be between 1 and 20000.",
+                ));
+            }
+            validate_vec3(*center, "center")?;
+            if !radius.is_finite() || *radius <= 0.0 || *radius > 1024.0 {
+                return Err(level_cmd_error(
+                    "SCATTER_RADIUS",
+                    "شعاع پراکندگی باید بین ۰ تا ۱۰۲۴ متر باشه.",
+                    "Scatter radius must be between 0 and 1024 metres.",
+                ));
+            }
+            if !min_spacing.is_finite() || *min_spacing < 0.0 || *min_spacing > 256.0 {
+                return Err(level_cmd_error(
+                    "SCATTER_SPACING",
+                    "فاصلهٔ کمینه باید بین ۰ تا ۲۵۶ متر باشه.",
+                    "Min spacing must be between 0 and 256 metres.",
+                ));
+            }
+            if !scale_min.is_finite()
+                || !scale_max.is_finite()
+                || *scale_min <= 0.0
+                || *scale_max <= 0.0
+                || scale_min > scale_max
+                || *scale_max > 100.0
+            {
+                return Err(level_cmd_error(
+                    "SCATTER_SCALE",
+                    "بازهٔ مقیاس پراکندگی معتبر نیست.",
+                    "Scatter scale range is invalid.",
+                ));
+            }
+            let group = group_tag
+                .clone()
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| {
+                    ir::stable_id(
+                        "scatter-group",
+                        &format!(
+                            "{prefab_id}:{}:{}:{}:{}",
+                            seed,
+                            count,
+                            radius,
+                            center[0] + center[2]
+                        ),
+                    )
+                });
+            let scene = &mut project.scenes[si];
+            let scene_id_value = scene.id.clone();
+            let old_nodes: Vec<Node> = scene
+                .nodes
+                .iter()
+                .filter(|n| n.tags.iter().any(|t| t == &group))
+                .cloned()
+                .collect();
+            let old_ids: BTreeSet<String> = old_nodes.iter().map(|n| n.id.clone()).collect();
+            scene.nodes.retain(|n| !old_ids.contains(&n.id));
+            scene.root_node_ids.retain(|id| !old_ids.contains(id));
+            let terrain_heights = scene.terrain.as_ref();
+            let positions = level::scatter_positions(*center, *radius, *count, *seed, *min_spacing);
+            let mut new_ids = Vec::new();
+            let mut used: BTreeSet<String> = scene.nodes.iter().map(|n| n.id.clone()).collect();
+            for (i, p) in positions.iter().enumerate() {
+                let y = if let Some(t) = terrain_heights {
+                    t.height_at(p[0], p[2]) + center[1]
+                } else {
+                    center[1]
+                };
+                let rot_y = if *random_rotation {
+                    level::scatter_jitter(*seed, i, 17) * 360.0
+                } else {
+                    0.0
+                };
+                let sc = scale_min + (scale_max - scale_min) * level::scatter_jitter(*seed, i, 31);
+                let base = ir::stable_id(&format!("{group}:{seed}"), &format!("{i}"));
+                let mut id = base.clone();
+                let mut suffix = 2;
+                while used.contains(&id) {
+                    id = format!("{base}-{suffix}");
+                    suffix += 1;
+                }
+                used.insert(id.clone());
+                scene.nodes.push(Node {
+                    id: id.clone(),
+                    parent_id: None,
+                    name: format!("{} {}", prefab.name_en, i + 1),
+                    transform: Transform {
+                        position: [p[0], y, p[2]],
+                        rotation_euler_deg: [0.0, rot_y, 0.0],
+                        scale: [sc, sc, sc],
+                    },
+                    kind: NodeKind::Group,
+                    components: vec![Component::PrefabInstance {
+                        prefab_id: prefab_id.clone(),
+                        overrides: Vec::new(),
+                    }],
+                    visible: true,
+                    locked: false,
+                    tags: vec![group.clone(), "scatter".into()],
+                });
+                scene.root_node_ids.push(id.clone());
+                new_ids.push(id);
+            }
+            Ok(vec![
+                Command::RestoreNodes {
+                    scene_id: Some(scene_id_value.clone()),
+                    nodes: old_nodes,
+                    behaviors: Vec::new(),
+                    spawn_points: Vec::new(),
+                    restore_components: Vec::new(),
+                },
+                Command::DeleteNodes {
+                    scene_id: Some(scene_id_value),
+                    node_ids: new_ids,
+                },
+            ])
+        }
+        Command::ArrayDuplicate {
+            scene_id,
+            node_ids,
+            copies,
+            offset,
+            id_namespace,
+        } => {
+            let si = scene_index(project, scene_id.as_deref())?;
+            if node_ids.is_empty() {
+                return Err(level_cmd_error(
+                    "NO_NODES",
+                    "هیچ جسمی انتخاب نشده.",
+                    "No entities were selected.",
+                ));
+            }
+            if *copies == 0 || *copies > 500 {
+                return Err(level_cmd_error(
+                    "ARRAY_COPIES",
+                    "تعداد کپی باید بین ۱ تا ۵۰۰ باشه.",
+                    "Array copies must be between 1 and 500.",
+                ));
+            }
+            validate_vec3(*offset, "offset")?;
+            let scene = &mut project.scenes[si];
+            let sources: Vec<Node> = {
+                let mut out = Vec::new();
+                for id in node_ids {
+                    let n = scene
+                        .nodes
+                        .iter()
+                        .find(|n| n.id == *id)
+                        .ok_or_else(|| node_not_found(id))?;
+                    out.push(n.clone());
+                }
+                out
+            };
+            let mut used: BTreeSet<String> = scene.nodes.iter().map(|n| n.id.clone()).collect();
+            let mut new_ids = Vec::new();
+            for copy in 1..=*copies {
+                for src in &sources {
+                    let base = ir::stable_id(id_namespace, &format!("{}:copy:{}", src.id, copy));
+                    let mut id = base.clone();
+                    let mut suffix = 2;
+                    while used.contains(&id) {
+                        id = format!("{base}-{suffix}");
+                        suffix += 1;
+                    }
+                    used.insert(id.clone());
+                    let mut c = src.clone();
+                    c.id = id.clone();
+                    let k = copy as f64;
+                    c.transform.position[0] += offset[0] * k;
+                    c.transform.position[1] += offset[1] * k;
+                    c.transform.position[2] += offset[2] * k;
+                    if c.parent_id.is_none() {
+                        scene.root_node_ids.push(id.clone());
+                    }
+                    scene.nodes.push(c);
+                    new_ids.push(id);
+                }
+            }
+            Ok(vec![Command::DeleteNodes {
+                scene_id: Some(scene.id.clone()),
+                node_ids: new_ids,
+            }])
+        }
+        Command::DuplicateAlongPath {
+            scene_id,
+            node_ids,
+            points,
+            id_namespace,
+        } => {
+            let si = scene_index(project, scene_id.as_deref())?;
+            if node_ids.is_empty() || points.is_empty() {
+                return Err(level_cmd_error(
+                    "NO_NODES",
+                    "اجسام و نقطه‌های مسیر لازمه.",
+                    "Entities and path points are required.",
+                ));
+            }
+            if points.len() > 500 {
+                return Err(level_cmd_error(
+                    "PATH_TOO_LONG",
+                    "مسیر حداکثر ۵۰۰ نقطه می‌تونه داشته باشه.",
+                    "A path may have at most 500 points.",
+                ));
+            }
+            for p in points {
+                validate_vec3(*p, "point")?;
+            }
+            let scene = &mut project.scenes[si];
+            let sources: Vec<Node> = {
+                let mut out = Vec::new();
+                for id in node_ids {
+                    let n = scene
+                        .nodes
+                        .iter()
+                        .find(|n| n.id == *id)
+                        .ok_or_else(|| node_not_found(id))?;
+                    out.push(n.clone());
+                }
+                out
+            };
+            let count = sources.len() as f64;
+            let centroid = [
+                sources.iter().map(|n| n.transform.position[0]).sum::<f64>() / count,
+                sources.iter().map(|n| n.transform.position[1]).sum::<f64>() / count,
+                sources.iter().map(|n| n.transform.position[2]).sum::<f64>() / count,
+            ];
+            let mut used: BTreeSet<String> = scene.nodes.iter().map(|n| n.id.clone()).collect();
+            let mut new_ids = Vec::new();
+            for (pi, point) in points.iter().enumerate() {
+                for src in &sources {
+                    let base = ir::stable_id(id_namespace, &format!("{}:path:{}", src.id, pi));
+                    let mut id = base.clone();
+                    let mut suffix = 2;
+                    while used.contains(&id) {
+                        id = format!("{base}-{suffix}");
+                        suffix += 1;
+                    }
+                    used.insert(id.clone());
+                    let mut c = src.clone();
+                    c.id = id.clone();
+                    c.parent_id = None;
+                    c.transform.position = [
+                        point[0] + (src.transform.position[0] - centroid[0]),
+                        point[1] + (src.transform.position[1] - centroid[1]),
+                        point[2] + (src.transform.position[2] - centroid[2]),
+                    ];
+                    scene.root_node_ids.push(id.clone());
+                    scene.nodes.push(c);
+                    new_ids.push(id);
+                }
+            }
+            Ok(vec![Command::DeleteNodes {
+                scene_id: Some(scene.id.clone()),
+                node_ids: new_ids,
+            }])
+        }
+        Command::MirrorDuplicate {
+            scene_id,
+            node_ids,
+            axis,
+            plane,
+            id_namespace,
+        } => {
+            let si = scene_index(project, scene_id.as_deref())?;
+            if node_ids.is_empty() {
+                return Err(level_cmd_error(
+                    "NO_NODES",
+                    "هیچ جسمی انتخاب نشده.",
+                    "No entities were selected.",
+                ));
+            }
+            if !plane.is_finite() {
+                return Err(level_cmd_error(
+                    "MIRROR_PLANE",
+                    "صفحهٔ قرینه باید عدد معتبر باشه.",
+                    "Mirror plane must be a finite number.",
+                ));
+            }
+            let ax = match axis.as_str() {
+                "x" => 0usize,
+                "y" => 1,
+                "z" => 2,
+                _ => {
+                    return Err(level_cmd_error(
+                        "MIRROR_AXIS",
+                        "محور قرینه باید x، y یا z باشه.",
+                        "Mirror axis must be x, y or z.",
+                    ))
+                }
+            };
+            let scene = &mut project.scenes[si];
+            let sources: Vec<Node> = {
+                let mut out = Vec::new();
+                for id in node_ids {
+                    let n = scene
+                        .nodes
+                        .iter()
+                        .find(|n| n.id == *id)
+                        .ok_or_else(|| node_not_found(id))?;
+                    out.push(n.clone());
+                }
+                out
+            };
+            let mut used: BTreeSet<String> = scene.nodes.iter().map(|n| n.id.clone()).collect();
+            let mut new_ids = Vec::new();
+            for src in &sources {
+                let base = ir::stable_id(id_namespace, &format!("{}:mirror", src.id));
+                let mut id = base.clone();
+                let mut suffix = 2;
+                while used.contains(&id) {
+                    id = format!("{base}-{suffix}");
+                    suffix += 1;
+                }
+                used.insert(id.clone());
+                let mut c = src.clone();
+                c.id = id.clone();
+                c.parent_id = None;
+                c.transform.position[ax] = 2.0 * plane - src.transform.position[ax];
+                let (a, b) = match ax {
+                    0 => (1, 2),
+                    1 => (0, 2),
+                    _ => (0, 1),
+                };
+                c.transform.rotation_euler_deg[a] = -c.transform.rotation_euler_deg[a];
+                c.transform.rotation_euler_deg[b] = -c.transform.rotation_euler_deg[b];
+                scene.root_node_ids.push(id.clone());
+                scene.nodes.push(c);
+                new_ids.push(id);
+            }
+            Ok(vec![Command::DeleteNodes {
+                scene_id: Some(scene.id.clone()),
+                node_ids: new_ids,
+            }])
+        }
+        Command::AlignNodes {
+            scene_id,
+            node_ids,
+            mode,
+        } => {
+            let si = scene_index(project, scene_id.as_deref())?;
+            if node_ids.is_empty() {
+                return Err(level_cmd_error(
+                    "NO_NODES",
+                    "هیچ جسمی انتخاب نشده.",
+                    "No entities were selected.",
+                ));
+            }
+            let (axis, kind) = parse_align_mode(mode)?;
+            let scene = &mut project.scenes[si];
+            for id in node_ids {
+                if !scene.nodes.iter().any(|n| &n.id == id) {
+                    return Err(node_not_found(id));
+                }
+            }
+            let Some(sel) = level::selection_bounds(&scene.nodes, node_ids) else {
+                return Err(level_cmd_error(
+                    "NO_BOUNDS",
+                    "محدودهٔ انتخاب محاسبه نشد.",
+                    "Selection bounds could not be computed.",
+                ));
+            };
+            let target = match kind {
+                "min" => sel.min[axis],
+                "max" => sel.max[axis],
+                _ => (sel.min[axis] + sel.max[axis]) * 0.5,
+            };
+            let mut inverses = Vec::new();
+            let snapshot = scene.nodes.clone();
+            for id in node_ids {
+                let Some(b) = level::node_world_bounds(&snapshot, id) else {
+                    continue;
+                };
+                let current = match kind {
+                    "min" => b.min[axis],
+                    "max" => b.max[axis],
+                    _ => (b.min[axis] + b.max[axis]) * 0.5,
+                };
+                let delta = target - current;
+                if delta.abs() < 1e-9 {
+                    continue;
+                }
+                if let Some(node) = scene.nodes.iter_mut().find(|n| n.id == *id) {
+                    let old = node.transform;
+                    node.transform.position[axis] += delta;
+                    inverses.push(Command::SetTransform {
+                        node_id: id.clone(),
+                        transform: old,
+                    });
+                }
+            }
+            Ok(inverses)
+        }
+        Command::DistributeNodes {
+            scene_id,
+            node_ids,
+            axis,
+            mode,
+            spacing,
+        } => {
+            let si = scene_index(project, scene_id.as_deref())?;
+            if node_ids.len() < 2 {
+                return Err(level_cmd_error(
+                    "TOO_FEW_NODES",
+                    "برای پخش منظم حداقل دو جسم لازمه.",
+                    "Even distribution needs at least two entities.",
+                ));
+            }
+            let ax = match axis.as_str() {
+                "x" => 0usize,
+                "y" => 1,
+                "z" => 2,
+                _ => {
+                    return Err(level_cmd_error(
+                        "DISTRIBUTE_AXIS",
+                        "محور باید x، y یا z باشه.",
+                        "Axis must be x, y or z.",
+                    ))
+                }
+            };
+            if !matches!(mode.as_str(), "even" | "spacing") {
+                return Err(level_cmd_error(
+                    "DISTRIBUTE_MODE",
+                    "حالت پخش باید even یا spacing باشه.",
+                    "Distribution mode must be even or spacing.",
+                ));
+            }
+            let scene = &mut project.scenes[si];
+            for id in node_ids {
+                if !scene.nodes.iter().any(|n| &n.id == id) {
+                    return Err(node_not_found(id));
+                }
+            }
+            let snapshot = scene.nodes.clone();
+            let mut entries: Vec<(String, f64)> = Vec::new();
+            for id in node_ids {
+                let Some(b) = level::node_world_bounds(&snapshot, id) else {
+                    continue;
+                };
+                entries.push((id.clone(), (b.min[ax] + b.max[ax]) * 0.5));
+            }
+            entries.sort_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
+            if entries.len() < 2 {
+                return Ok(Vec::new());
+            }
+            let count = entries.len() as f64;
+            let spacing_val = match mode.as_str() {
+                "spacing" => {
+                    let s = spacing.unwrap_or(1.0);
+                    if !s.is_finite() || s <= 0.0 {
+                        return Err(level_cmd_error(
+                            "DISTRIBUTE_SPACING",
+                            "فاصله باید عدد مثبت باشه.",
+                            "Spacing must be a positive number.",
+                        ));
+                    }
+                    s
+                }
+                _ => 0.0,
+            };
+            let first = entries[0].1;
+            let last = entries[entries.len() - 1].1;
+            let mut targets: Vec<(String, f64)> = Vec::new();
+            let mut prev = first;
+            for (i, (id, center)) in entries.iter().enumerate() {
+                let target = if i == 0 {
+                    *center
+                } else if mode == "even" {
+                    if i == entries.len() - 1 {
+                        *center
+                    } else {
+                        first + (last - first) * i as f64 / (count - 1.0)
+                    }
+                } else {
+                    prev + spacing_val
+                };
+                prev = target;
+                targets.push((id.clone(), target - center));
+            }
+            let mut inverses = Vec::new();
+            for (id, delta) in targets {
+                if delta.abs() < 1e-9 {
+                    continue;
+                }
+                if let Some(node) = scene.nodes.iter_mut().find(|n| n.id == *id) {
+                    let old = node.transform;
+                    node.transform.position[ax] += delta;
+                    inverses.push(Command::SetTransform {
+                        node_id: id,
+                        transform: old,
+                    });
+                }
+            }
+            Ok(inverses)
+        }
+        Command::RemovePrefabDef { prefab_id } => {
+            if let Some(pos) = project.prefabs.iter().position(|p| p.id == *prefab_id) {
+                project.prefabs.remove(pos);
+            }
+            Ok(Vec::new())
+        }
+        Command::RestorePrefabDef { prefab } => {
+            if let Some(pos) = project.prefabs.iter().position(|p| p.id == prefab.id) {
+                let previous = std::mem::replace(&mut project.prefabs[pos], prefab.clone());
+                Ok(vec![Command::RestorePrefabDef { prefab: previous }])
+            } else {
+                project.prefabs.push(prefab.clone());
+                Ok(vec![Command::RemovePrefabDef {
+                    prefab_id: prefab.id.clone(),
+                }])
+            }
+        }
     }
+}
+
+fn level_cmd_error(code: &str, fa: &str, en: &str) -> BusError {
+    BusError::new(
+        code,
+        fa,
+        en,
+        "انتخاب یا مقادیر ابزار چیدمان رو درست کن و دوباره امتحان کن.",
+        "Adjust the selection or level tool values and try again.",
+    )
+}
+
+fn validate_vec3(v: [f64; 3], label: &str) -> BusResult<()> {
+    if v.iter().any(|x| !x.is_finite()) {
+        return Err(level_cmd_error(
+            "INVALID_VEC3",
+            &format!("مقدار {label} باید عدد معتبر باشه."),
+            &format!("{label} must contain finite numbers."),
+        ));
+    }
+    Ok(())
+}
+
+fn parse_align_mode(mode: &str) -> BusResult<(usize, &'static str)> {
+    let axis = match mode.chars().last() {
+        Some('X') | Some('x') => 0usize,
+        Some('Y') | Some('y') => 1,
+        Some('Z') | Some('z') => 2,
+        _ => {
+            return Err(level_cmd_error(
+                "ALIGN_MODE",
+                "حالت تراز باید با X، Y یا Z تمام بشه.",
+                "Align mode must end with X, Y or Z.",
+            ))
+        }
+    };
+    let kind = if mode.starts_with("min") {
+        "min"
+    } else if mode.starts_with("max") {
+        "max"
+    } else if mode.starts_with("center") {
+        "center"
+    } else {
+        return Err(level_cmd_error(
+            "ALIGN_MODE",
+            "حالت تراز باید min، center یا max باشه.",
+            "Align mode must be min, center or max.",
+        ));
+    };
+    Ok((axis, kind))
 }
 
 fn no_terrain_error() -> BusError {

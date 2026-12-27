@@ -481,6 +481,52 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
                     &behavior_map,
                     &mut issues,
                 );
+                if let Component::PrefabInstance {
+                    prefab_id,
+                    overrides,
+                } = comp
+                {
+                    let prefab = project.prefabs.iter().find(|p| &p.id == prefab_id);
+                    if prefab.is_none() {
+                        issues.push(issue(
+                            IssueSeverity::Error,
+                            "PREFAB_NOT_FOUND",
+                            Some(node.id.clone()),
+                            format!("{scene_path}.nodes[{}]", node.id),
+                            format!(
+                                "پیش‌ساز «{prefab_id}» که «{}» بهش اشاره می‌کنه وجود نداره.",
+                                node.name
+                            ),
+                            format!(
+                                "Prefab \"{prefab_id}\" referenced by \"{}\" does not exist.",
+                                node.name
+                            ),
+                        ));
+                    } else if let Some(prefab) = prefab {
+                        for ov in overrides {
+                            let target = prefab.nodes.iter().find(|n| n.id == ov.node_id);
+                            let err = if target.is_none() {
+                                Some(format!("node \"{}\" is not in prefab", ov.node_id))
+                            } else {
+                                let mut probe = target.cloned().expect("checked");
+                                crate::level::apply_override_to_node(
+                                    &mut probe, &ov.field, &ov.value,
+                                )
+                                .err()
+                            };
+                            if let Some(err) = err {
+                                issues.push(issue(
+                                    IssueSeverity::Error,
+                                    "PREFAB_OVERRIDE",
+                                    Some(node.id.clone()),
+                                    format!("{scene_path}.nodes[{}].overrides", node.id),
+                                    format!("بازنویسی روی «{}» معتبر نیست: {err}", node.name),
+                                    format!("Override on \"{}\" is invalid: {err}", node.name),
+                                ));
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -565,8 +611,21 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
         }
 
         let budget = budget_for(project.settings.preset);
-        let light_count = scene
-            .nodes
+        let expanded_nodes = match crate::level::expand_scene_nodes(project, scene) {
+            Ok(nodes) => nodes,
+            Err(e) => {
+                issues.push(issue(
+                    IssueSeverity::Error,
+                    "PREFAB_CYCLE",
+                    None,
+                    format!("{scene_path}.nodes"),
+                    format!("بازکردن پیش‌سازهای صحنه ممکن نشد: {e}"),
+                    format!("Prefab expansion failed for this scene: {e}"),
+                ));
+                scene.nodes.clone()
+            }
+        };
+        let light_count = expanded_nodes
             .iter()
             .filter(|n| {
                 n.components.iter().any(
@@ -594,8 +653,7 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
                 ),
             ));
         }
-        let triangles: u32 = scene
-            .nodes
+        let triangles: u32 = expanded_nodes
             .iter()
             .flat_map(|n| n.components.iter())
             .filter_map(|c| match c {
@@ -623,8 +681,7 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
                 ),
             ));
         }
-        let particles: u32 = scene
-            .nodes
+        let particles: u32 = expanded_nodes
             .iter()
             .flat_map(|n| n.components.iter())
             .filter_map(|c| match c {
@@ -654,7 +711,16 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
                 ),
             ));
         }
+        validate_level_layout(
+            scene,
+            &scene_path,
+            &expanded_nodes,
+            project.settings.preset,
+            &mut issues,
+        );
     }
+
+    validate_prefab_defs(project, &mut issues);
 
     // Behaviors must target an existing node.
     for behavior in &project.behaviors {
@@ -915,6 +981,251 @@ fn validate_component(
             }
         }
         _ => {}
+    }
+}
+
+fn validate_prefab_defs(project: &Project, issues: &mut Vec<ValidationIssue>) {
+    let mut ids = BTreeSet::new();
+    for prefab in &project.prefabs {
+        if prefab.id.trim().is_empty() || !ids.insert(prefab.id.as_str()) {
+            issues.push(issue(
+                IssueSeverity::Error,
+                "PREFAB_ID",
+                None,
+                format!("prefabs[{}].id", prefab.id),
+                "شناسهٔ پیش‌ساز خالی یا تکراریه.".into(),
+                "Prefab id is empty or duplicated.".into(),
+            ));
+        }
+        if prefab.name_fa.trim().is_empty() || prefab.name_en.trim().is_empty() {
+            issues.push(issue(
+                IssueSeverity::Error,
+                "PREFAB_NAME",
+                None,
+                format!("prefabs[{}].name", prefab.id),
+                "نام فارسی و انگلیسی پیش‌ساز لازمه.".into(),
+                "A prefab needs both a Persian and an English name.".into(),
+            ));
+        }
+        if prefab.nodes.is_empty() {
+            issues.push(issue(
+                IssueSeverity::Error,
+                "PREFAB_EMPTY",
+                None,
+                format!("prefabs[{}].nodes", prefab.id),
+                "پیش‌ساز باید حداقل یک جسم داشته باشه.".into(),
+                "A prefab must contain at least one entity.".into(),
+            ));
+        }
+        let mut node_ids = BTreeSet::new();
+        for node in &prefab.nodes {
+            if !node_ids.insert(node.id.as_str()) {
+                issues.push(issue(
+                    IssueSeverity::Error,
+                    "PREFAB_NODE_ID",
+                    None,
+                    format!("prefabs[{}].nodes[{}]", prefab.id, node.id),
+                    format!("شناسهٔ جسم «{}» در پیش‌ساز تکراریه.", node.id),
+                    format!("Entity id \"{}\" is duplicated inside prefab.", node.id),
+                ));
+            }
+        }
+        for node in &prefab.nodes {
+            if let Some(pid) = &node.parent_id {
+                if !node_ids.contains(pid.as_str()) {
+                    issues.push(issue(
+                        IssueSeverity::Error,
+                        "PREFAB_PARENT",
+                        None,
+                        format!("prefabs[{}].nodes[{}].parentId", prefab.id, node.id),
+                        format!("والد «{}» در پیش‌ساز پیدا نشد.", node.name),
+                        format!("Parent of \"{}\" is missing inside the prefab.", node.name),
+                    ));
+                }
+            }
+            for comp in &node.components {
+                if let Component::PrefabInstance { prefab_id, .. } = comp {
+                    if !ids.contains(prefab_id.as_str()) {
+                        issues.push(issue(
+                            IssueSeverity::Error,
+                            "PREFAB_NOT_FOUND",
+                            None,
+                            format!("prefabs[{}].nodes[{}]", prefab.id, node.id),
+                            format!("پیش‌ساز تودرتوی «{prefab_id}» وجود نداره."),
+                            format!("Nested prefab \"{prefab_id}\" does not exist."),
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    // Nested prefab cycle detection.
+    let mut visiting = BTreeSet::new();
+    let mut done = BTreeSet::new();
+    fn visit(
+        id: &str,
+        project: &Project,
+        visiting: &mut BTreeSet<String>,
+        done: &mut BTreeSet<String>,
+        depth: u32,
+    ) -> bool {
+        if done.contains(id) {
+            return true;
+        }
+        if depth > crate::level::PREFAB_MAX_DEPTH || !visiting.insert(id.to_string()) {
+            return false;
+        }
+        let Some(prefab) = project.prefabs.iter().find(|p| p.id == id) else {
+            return true;
+        };
+        for node in &prefab.nodes {
+            for comp in &node.components {
+                if let Component::PrefabInstance { prefab_id, .. } = comp {
+                    if !visit(prefab_id, project, visiting, done, depth + 1) {
+                        return false;
+                    }
+                }
+            }
+        }
+        visiting.remove(id);
+        done.insert(id.to_string());
+        true
+    }
+    for prefab in &project.prefabs {
+        if !visit(&prefab.id, project, &mut visiting, &mut done, 0) {
+            issues.push(issue(
+                IssueSeverity::Error,
+                "PREFAB_CYCLE",
+                None,
+                format!("prefabs[{}]", prefab.id),
+                format!("پیش‌ساز «{}» داخل خودش یا حلقه تکرار شده.", prefab.name_fa),
+                format!(
+                    "Prefab \"{}\" references itself or forms a cycle.",
+                    prefab.name_en
+                ),
+            ));
+            break;
+        }
+    }
+}
+
+fn has_solid_collider(node: &Node) -> bool {
+    node.components
+        .iter()
+        .any(|c| matches!(c, Component::Collider { trigger: false, .. }))
+}
+
+fn validate_level_layout(
+    scene: &Scene,
+    scene_path: &str,
+    expanded: &[Node],
+    preset: crate::types::Preset,
+    issues: &mut Vec<ValidationIssue>,
+) {
+    let scale = match preset {
+        crate::types::Preset::Weak => 0.6,
+        crate::types::Preset::Balanced => 1.0,
+        crate::types::Preset::Ultra => 1.5,
+    };
+    let max_node_tris = match preset {
+        crate::types::Preset::Weak => 8000,
+        crate::types::Preset::Balanced => 20000,
+        crate::types::Preset::Ultra => 50000,
+    };
+    let instance_count = expanded
+        .iter()
+        .filter(|n| {
+            n.components
+                .iter()
+                .any(|c| matches!(c, Component::PrefabInstance { .. }))
+        })
+        .count();
+    if instance_count > 5000 && preset == crate::types::Preset::Weak {
+        issues.push(issue(
+            IssueSeverity::Warning,
+            "PREFAB_INSTANCE_BUDGET",
+            None,
+            format!("{scene_path}.prefabInstances"),
+            format!(
+                "{} نمونهٔ پیش‌ساز روی دستگاه ضعیف ممکنه کند بشه؛ تعدادش رو کم کن یا پیش‌ساز سبک‌تر بساز.",
+                instance_count
+            ),
+            format!(
+                "{} prefab instances may be slow on weak devices; reduce them or simplify the prefab.",
+                instance_count
+            ),
+        ));
+    }
+    let _ = (scale, max_node_tris);
+    let mut colliders: Vec<(String, String, crate::level::Aabb)> = Vec::new();
+    for node in expanded {
+        if !has_solid_collider(node) {
+            continue;
+        }
+        if let Some(b) = crate::level::node_world_bounds(expanded, &node.id) {
+            colliders.push((node.id.clone(), node.name.clone(), b));
+        }
+    }
+    colliders.sort_by(|a, b| a.2.min[0].total_cmp(&b.2.min[0]));
+    let mut overlap_count = 0usize;
+    for i in 0..colliders.len() {
+        for j in i + 1..colliders.len() {
+            let (id_a, name_a, a) = &colliders[i];
+            let (_, name_b, b) = &colliders[j];
+            if b.min[0] >= a.max[0] - 0.05 {
+                break;
+            }
+            if a.overlaps(b, 0.05) {
+                overlap_count += 1;
+                if overlap_count <= 8 {
+                    issues.push(issue(
+                        IssueSeverity::Warning,
+                        "OVERLAPPING_COLLIDERS",
+                        Some(id_a.clone()),
+                        format!("{scene_path}.colliders[{id_a}]"),
+                        format!("برخورد «{name_a}» و «{name_b}» روی هم افتاده؛ ممکنه بازیکن گیر کنه."),
+                        format!("Colliders on \"{name_a}\" and \"{name_b}\" overlap; characters may get stuck."),
+                    ));
+                }
+            }
+        }
+    }
+    if let Some(terrain) = &scene.terrain {
+        let mut floating = 0usize;
+        let mut out_of_bounds = 0usize;
+        let half = [terrain.size[0] * 0.5, terrain.size[1] * 0.5];
+        for (id, name, b) in &colliders {
+            let c = b.center();
+            let ground = terrain.height_at(c[0], c[2]);
+            if b.min[1] > ground + 4.0 && floating < 8 {
+                floating += 1;
+                issues.push(issue(
+                    IssueSeverity::Warning,
+                    "FLOATING_OBJECT",
+                    Some(id.clone()),
+                    format!("{scene_path}.floating[{id}]"),
+                    format!(
+                        "«{name}» حدود {:.1} متر بالای زمین معلقه.",
+                        b.min[1] - ground
+                    ),
+                    format!(
+                        "\"{name}\" floats about {:.1} m above the terrain.",
+                        b.min[1] - ground
+                    ),
+                ));
+            }
+            if (c[0].abs() > half[0] + 2.0 || c[2].abs() > half[1] + 2.0) && out_of_bounds < 8 {
+                out_of_bounds += 1;
+                issues.push(issue(
+                    IssueSeverity::Warning,
+                    "OUT_OF_BOUNDS",
+                    Some(id.clone()),
+                    format!("{scene_path}.outOfBounds[{id}]"),
+                    format!("«{name}» بیرون محدودهٔ زمین قرار گرفته."),
+                    format!("\"{name}\" sits outside the terrain bounds."),
+                ));
+            }
+        }
     }
 }
 

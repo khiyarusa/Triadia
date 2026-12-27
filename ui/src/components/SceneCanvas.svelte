@@ -11,7 +11,7 @@
     terrainLoadKey
   } from '../lib/editor.svelte';
   import { i18n, localizedNumber, type TextKey } from '../lib/i18n.svelte';
-  import { buildPreviewDescriptor } from '../lib/preview-scene';
+  import { buildPreviewDescriptor, expandSceneNodes } from '../lib/preview-scene';
   import {
     ViewportThree,
     supportsWebGL,
@@ -171,6 +171,18 @@
     return v.map((x) => fmt(x, digits)).join(' · ');
   }
 
+  function mapPickedId(id: string | null): string | null {
+    if (!id) return null;
+    const sc = activeScene();
+    if (sc?.nodes.some((n) => n.id === id)) return id;
+    const idx = id.indexOf(':');
+    if (idx > 0) {
+      const root = id.slice(0, idx);
+      if (sc?.nodes.some((n) => n.id === root)) return root;
+    }
+    return id;
+  }
+
   function viewportInsets(): string {
     const start = editor.layout.leftOpen ? '276px' : '10px';
     const end = editor.layout.rightOpen ? '312px' : '10px';
@@ -306,9 +318,9 @@
     }
     try {
       vp = new ViewportThree(hostEl, {
-        onPick: (id, additive) => select(id, additive),
+        onPick: (id, additive) => select(mapPickedId(id), additive),
         onBoxSelect: (ids) => {
-          editor.selectedIds = ids;
+          editor.selectedIds = [...new Set(ids.map((id) => mapPickedId(id)).filter(Boolean) as string[])];
         },
         onCommit: async (updates) => {
           await applyTransformBatch(updates);
@@ -372,7 +384,8 @@
     void editor.theme;
     void editor.weakUi;
     if (!sc) return;
-    const desc = buildPreviewDescriptor(sc);
+    const expanded = { ...sc, nodes: expandSceneNodes(sc, project) };
+    const desc = buildPreviewDescriptor(expanded);
     sceneStats = {
       triangles: desc.triangles + (editor.terrainDecoded?.budget.triangles ?? 0),
       lights: desc.lightCount,

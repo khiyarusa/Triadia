@@ -5,6 +5,7 @@
 
 pub mod canonical;
 pub mod gen;
+pub mod level;
 pub mod licence;
 pub mod migrate;
 pub mod templates;
@@ -16,6 +17,7 @@ pub use canonical::{
     canonical_json, canonical_json_value, canonical_scene_json, canonicalize_project,
     canonicalize_value, content_hash, scene_hash,
 };
+pub use level::*;
 pub use licence::{classify_licence, is_blocked_licence, LicenceVerdict};
 pub use migrate::{
     migrate_and_parse_value, migrate_value, parse_and_validate, parse_project_bytes,

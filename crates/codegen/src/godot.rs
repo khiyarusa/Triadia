@@ -1044,6 +1044,12 @@ pub fn build_scene(
     scene_file: &str,
     assets: &BTreeMap<String, GeneratedAsset>,
 ) -> SceneBuild {
+    let expanded_scene = Scene {
+        nodes: ir::level::expand_scene_nodes(project, scene)
+            .unwrap_or_else(|_| scene.nodes.clone()),
+        ..scene.clone()
+    };
+    let scene = &expanded_scene;
     let mut warnings: Vec<CodegenWarning> = Vec::new();
     let mut plans: BTreeMap<String, NodePlan> = BTreeMap::new();
     for node in &scene.nodes {

@@ -36,11 +36,20 @@
     }
     for (const list of children.values()) list.sort((a, b) => a.name.localeCompare(b.name));
     const q = search.trim().toLowerCase();
+    const matches = (n: Node) => {
+      if (!q) return true;
+      if (n.name.toLowerCase().includes(q) || n.kind.toLowerCase().includes(q)) return true;
+      if (n.tags.some((t) => t.toLowerCase().includes(q))) return true;
+      return n.components.some((c) => {
+        if (c.type.toLowerCase().includes(q)) return true;
+        const text = JSON.stringify(c).toLowerCase();
+        return text.includes(q);
+      });
+    };
     const out: Row[] = [];
     const walk = (parent: string | null, depth: number) => {
       for (const n of children.get(parent) ?? []) {
-        const matches = !q || n.name.toLowerCase().includes(q) || n.kind.toLowerCase().includes(q);
-        if (matches) out.push({ node: n, depth });
+        if (matches(n)) out.push({ node: n, depth });
         walk(n.id, depth + 1);
       }
     };
@@ -48,13 +57,18 @@
     if (q) {
       const seen = new Set(out.map((r) => r.node.id));
       for (const n of nodes) {
-        if (!seen.has(n.id) && (n.name.toLowerCase().includes(q) || n.kind.toLowerCase().includes(q))) {
+        if (!seen.has(n.id) && matches(n)) {
           out.push({ node: n, depth: 0 });
         }
       }
     }
     return out;
   });
+
+  function colorTag(node: Node): string {
+    const tag = node.tags.find((t) => t.startsWith('color:'));
+    return tag ? tag.slice(6) : '';
+  }
 
   function startRename(node: Node) {
     editingId = node.id;
@@ -192,6 +206,7 @@
             aria-label={t('editor.rename')}
           />
         {:else}
+          {#if colorTag(n)}<span class="color-dot" style={`background:${colorTag(n) === 'red' ? '#ff5d6c' : colorTag(n) === 'orange' ? '#ff8a3d' : colorTag(n) === 'green' ? '#5fd38d' : colorTag(n) === 'blue' ? '#5aa9ff' : '#c77dff'}`}></span>{/if}
           <span class="name" ondblclick={() => startRename(n)} title={n.name}>{n.name}</span>
         {/if}
         <span class="row-actions">

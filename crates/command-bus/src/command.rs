@@ -273,6 +273,122 @@ pub enum Command {
         channels: u32,
         tiles: Vec<TerrainGridTile>,
     },
+    // ---- Stage 11 level building commands ----
+    CreatePrefabFromNodes {
+        #[serde(default)]
+        scene_id: Option<String>,
+        node_ids: Vec<String>,
+        name_fa: String,
+        name_en: String,
+        #[serde(default)]
+        prefab_id: Option<String>,
+    },
+    InsertPrefabInstance {
+        #[serde(default)]
+        scene_id: Option<String>,
+        prefab_id: String,
+        position: [f64; 3],
+        #[serde(default)]
+        rotation_deg: Option<[f64; 3]>,
+        #[serde(default)]
+        scale: Option<[f64; 3]>,
+        #[serde(default)]
+        name: Option<String>,
+        #[serde(default)]
+        node_id: Option<String>,
+    },
+    /// Broad: removes a prefab definition (must have no live instances).
+    DeletePrefab {
+        prefab_id: String,
+    },
+    /// Broad: edits a prefab definition; all instances update (overrides kept).
+    UpdatePrefab {
+        prefab: PrefabDef,
+    },
+    SetPrefabOverride {
+        node_id: String,
+        prefab_node_id: String,
+        field: String,
+        value: Value,
+    },
+    ClearPrefabOverride {
+        node_id: String,
+        prefab_node_id: String,
+        field: String,
+    },
+    /// Seeded prefab scatter as one transaction; same group_tag replaces.
+    ScatterPlace {
+        #[serde(default)]
+        scene_id: Option<String>,
+        prefab_id: String,
+        count: u32,
+        center: [f64; 3],
+        radius: f64,
+        seed: u64,
+        #[serde(default)]
+        min_spacing: f64,
+        #[serde(default = "default_scale_one")]
+        scale_min: f64,
+        #[serde(default = "default_scale_one")]
+        scale_max: f64,
+        #[serde(default)]
+        random_rotation: bool,
+        #[serde(default)]
+        group_tag: Option<String>,
+    },
+    ArrayDuplicate {
+        #[serde(default)]
+        scene_id: Option<String>,
+        node_ids: Vec<String>,
+        copies: u32,
+        offset: [f64; 3],
+        id_namespace: String,
+    },
+    DuplicateAlongPath {
+        #[serde(default)]
+        scene_id: Option<String>,
+        node_ids: Vec<String>,
+        points: Vec<[f64; 3]>,
+        id_namespace: String,
+    },
+    MirrorDuplicate {
+        #[serde(default)]
+        scene_id: Option<String>,
+        node_ids: Vec<String>,
+        /// "x" | "y" | "z"
+        axis: String,
+        plane: f64,
+        id_namespace: String,
+    },
+    AlignNodes {
+        #[serde(default)]
+        scene_id: Option<String>,
+        node_ids: Vec<String>,
+        /// minX|centerX|maxX|minY|centerY|maxY|minZ|centerZ|maxZ
+        mode: String,
+    },
+    DistributeNodes {
+        #[serde(default)]
+        scene_id: Option<String>,
+        node_ids: Vec<String>,
+        /// "x" | "y" | "z"
+        axis: String,
+        /// "even" | "spacing"
+        mode: String,
+        #[serde(default)]
+        spacing: Option<f64>,
+    },
+    // Internal prefab inverse helpers.
+    RemovePrefabDef {
+        prefab_id: String,
+    },
+    RestorePrefabDef {
+        prefab: PrefabDef,
+    },
+}
+
+fn default_scale_one() -> f64 {
+    1.0
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -337,6 +453,20 @@ impl Command {
             Command::TerrainSetScatter { .. } => "terrainSetScatter",
             Command::RestoreTerrain { .. } => "restoreTerrain",
             Command::TerrainRestoreGrid { .. } => "terrainRestoreGrid",
+            Command::CreatePrefabFromNodes { .. } => "createPrefabFromNodes",
+            Command::InsertPrefabInstance { .. } => "insertPrefabInstance",
+            Command::DeletePrefab { .. } => "deletePrefab",
+            Command::UpdatePrefab { .. } => "updatePrefab",
+            Command::SetPrefabOverride { .. } => "setPrefabOverride",
+            Command::ClearPrefabOverride { .. } => "clearPrefabOverride",
+            Command::ScatterPlace { .. } => "scatterPlace",
+            Command::ArrayDuplicate { .. } => "arrayDuplicate",
+            Command::DuplicateAlongPath { .. } => "duplicateAlongPath",
+            Command::MirrorDuplicate { .. } => "mirrorDuplicate",
+            Command::AlignNodes { .. } => "alignNodes",
+            Command::DistributeNodes { .. } => "distributeNodes",
+            Command::RemovePrefabDef { .. } => "removePrefabDef",
+            Command::RestorePrefabDef { .. } => "restorePrefabDef",
         }
     }
 
@@ -352,6 +482,8 @@ impl Command {
                 | Command::RemoveLocale { .. }
                 | Command::RestoreTerrain { .. }
                 | Command::TerrainRestoreGrid { .. }
+                | Command::RemovePrefabDef { .. }
+                | Command::RestorePrefabDef { .. }
         )
     }
 
@@ -390,6 +522,15 @@ impl Command {
             | Command::TerrainGenerate { .. }
             | Command::TerrainAutoPaint { .. }
             | Command::TerrainSetResolution { .. } => true,
+            Command::DeletePrefab { .. } | Command::UpdatePrefab { .. } => true,
+            Command::ScatterPlace { count, .. } => *count >= 12,
+            Command::ArrayDuplicate {
+                node_ids, copies, ..
+            } => (*copies as usize) * node_ids.len() > 20,
+            Command::DuplicateAlongPath {
+                node_ids, points, ..
+            } => points.len() * node_ids.len() > 20,
+            Command::MirrorDuplicate { node_ids, .. } => node_ids.len() > 20,
             _ => false,
         }
     }
@@ -439,6 +580,24 @@ impl Command {
             Command::TerrainAutoPaint { .. } => Some((
                 "قراره رنگ‌آمیزی زمین از روی شیب و ارتفاع از نو انجام بشه و رنگ‌های دستی قبلی پاک بشن. مطمئنی؟".into(),
                 "This will repaint the terrain from slope and height rules and replace earlier manual paint. Are you sure?".into(),
+            )),
+            Command::DeletePrefab { prefab_id } => Some((
+                format!("قراره پیش‌ساز «{prefab_id}» حذف بشه. مطمئنی؟"),
+                format!("This will delete the prefab \"{prefab_id}\". Are you sure?"),
+            )),
+            Command::UpdatePrefab { prefab } => Some((
+                format!(
+                    "قراره پیش‌ساز «{}» عوض بشه و همهٔ نمونه‌هاش به‌روز بشن (بازنویسی‌ها می‌مونن). مطمئنی؟",
+                    prefab.name_fa
+                ),
+                format!(
+                    "This will edit the prefab \"{}\" and update every instance (overrides stay). Are you sure?",
+                    prefab.name_en
+                ),
+            )),
+            Command::ScatterPlace { count, .. } => Some((
+                format!("قراره {} نمونه با پراکندگی روی صحنه چیده بشه. مطمئنی؟", count),
+                format!("This will scatter {} prefab instances across the scene. Are you sure?", count),
             )),
             Command::TerrainSetResolution { resolution, .. } => Some((
                 format!(
@@ -509,6 +668,7 @@ pub fn component_type_name(component: &Component) -> &'static str {
         Component::Behavior { .. } => "behavior",
         Component::Audio { .. } => "audio",
         Component::Particle { .. } => "particle",
+        Component::PrefabInstance { .. } => "prefabInstance",
     }
 }
 
@@ -524,6 +684,7 @@ pub fn component_label_fa(component_type: &str) -> &'static str {
         "behavior" => "رفتار",
         "audio" => "صدا",
         "particle" => "ذره‌ها",
+        "prefabInstance" => "نمونهٔ پیش‌ساز",
         _ => "قطعه",
     }
 }
@@ -540,6 +701,7 @@ pub fn component_label_en(component_type: &str) -> &'static str {
         "behavior" => "Behavior",
         "audio" => "Audio",
         "particle" => "Particles",
+        "prefabInstance" => "Prefab instance",
         _ => "Component",
     }
 }

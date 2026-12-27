@@ -142,3 +142,10 @@ collision from the same faces, a `NavigationRegion3D` with triangles ≤45°
 (excluding holes) and the `scatter_points()` hook. `mapping.json` gains a
 `terrain` block per scene. Weak caps output to 32 samples, balanced to 64,
 ultra keeps up to 128.
+
+## Stage 11 prefab expansion
+
+`build_scene` expands prefab instances with `ir::level::expand_scene_nodes`
+before planning nodes, so a prefab instance generates exactly the same Godot
+scene as the equivalent expanded entities with overrides applied; nested
+prefabs are supported up to depth 8 and cycles fail validation.

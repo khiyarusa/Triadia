@@ -77,7 +77,9 @@ pub fn budget_counts(project: &Project) -> BudgetCounts {
         if let Some(terrain) = &scene.terrain {
             counts.terrain_triangles += terrain.triangle_count(project.settings.preset);
         }
-        for node in &scene.nodes {
+        let expanded =
+            ir::level::expand_scene_nodes(project, scene).unwrap_or_else(|_| scene.nodes.clone());
+        for node in &expanded {
             counts.nodes += 1;
             for component in &node.components {
                 match component {
@@ -371,6 +373,71 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
         for comp_type in types {
             let old_value = old_components.get(comp_type).copied();
             let new_value = new_components.get(comp_type).copied();
+            if comp_type == "prefabInstance" && old_value != new_value {
+                let parts = |c: Option<&Component>| -> (String, BTreeMap<(String, String), Value>) {
+                    let mut map = BTreeMap::new();
+                    let mut prefab_id = String::new();
+                    if let Some(Component::PrefabInstance {
+                        prefab_id: pid,
+                        overrides,
+                    }) = c
+                    {
+                        prefab_id = pid.clone();
+                        for o in overrides {
+                            map.insert((o.node_id.clone(), o.field.clone()), o.value.clone());
+                        }
+                    }
+                    (prefab_id, map)
+                };
+                let (old_pid, old_ovs) = parts(old_value);
+                let (new_pid, new_ovs) = parts(new_value);
+                if old_pid == new_pid {
+                    let mut keys: BTreeSet<(String, String)> = BTreeSet::new();
+                    keys.extend(old_ovs.keys().cloned());
+                    keys.extend(new_ovs.keys().cloned());
+                    for (prefab_node, field) in keys {
+                        let old_v = old_ovs
+                            .get(&(prefab_node.clone(), field.clone()))
+                            .cloned()
+                            .unwrap_or(Value::Null);
+                        let new_v = new_ovs
+                            .get(&(prefab_node.clone(), field.clone()))
+                            .cloned()
+                            .unwrap_or(Value::Null);
+                        if old_v != new_v {
+                            changed_fields.push(FieldChange {
+                                target_id: new_node.id.clone(),
+                                target_name: new_node.name.clone(),
+                                field: format!("prefabOverride:{prefab_node}:{field}"),
+                                old: old_v,
+                                new: new_v.clone(),
+                                label_fa: "بازنویسی پیش‌ساز".into(),
+                                label_en: "Prefab override".into(),
+                            });
+                            if new_v.is_null() {
+                                human_fa.push(format!(
+                                    "بازنویسی «{}» روی نمونهٔ «{}» برمی‌گرده به پیش‌ساز",
+                                    field, new_node.name
+                                ));
+                                human_en.push(format!(
+                                    "Override \"{}\" on instance \"{}\" resets to the prefab",
+                                    field, new_node.name
+                                ));
+                            } else {
+                                human_fa.push(format!(
+                                    "بازنویسی «{}» روی نمونهٔ «{}» عوض می‌شه",
+                                    field, new_node.name
+                                ));
+                                human_en.push(format!(
+                                    "Prefab override \"{}\" on instance \"{}\" changes",
+                                    field, new_node.name
+                                ));
+                            }
+                        }
+                    }
+                    continue;
+                }
+            }
             if old_value != new_value {
                 let label_fa = component_label_fa(comp_type);
                 let label_en = component_label_en(comp_type);
@@ -475,6 +542,75 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
                     human_en.push("Terrain settings change".into());
                 }
             }
+        }
+    }
+
+    // Prefab definitions (stage 11): instances update unless overridden.
+    let old_prefabs: BTreeMap<&str, &PrefabDef> =
+        old.prefabs.iter().map(|p| (p.id.as_str(), p)).collect();
+    let new_prefabs: BTreeMap<&str, &PrefabDef> =
+        new.prefabs.iter().map(|p| (p.id.as_str(), p)).collect();
+    let count_instances = |project: &Project, prefab_id: &str| -> usize {
+        project
+            .scenes
+            .iter()
+            .flat_map(|s| s.nodes.iter())
+            .filter(|n| {
+                n.components.iter().any(|c| {
+                    matches!(c, Component::PrefabInstance { prefab_id: pid, .. } if pid == prefab_id)
+                })
+            })
+            .count()
+    };
+    for (id, prefab) in &new_prefabs {
+        if !old_prefabs.contains_key(id) {
+            changed_fields.push(FieldChange {
+                target_id: prefab.id.clone(),
+                target_name: prefab.name_en.clone(),
+                field: "prefab".into(),
+                old: Value::Null,
+                new: json_val(*prefab),
+                label_fa: "پیش‌ساز".into(),
+                label_en: "Prefab".into(),
+            });
+            human_fa.push(format!("پیش‌ساز «{}» ساخته می‌شه", prefab.name_fa));
+            human_en.push(format!("Prefab \"{}\" is created", prefab.name_en));
+        } else if let Some(old_p) = old_prefabs.get(id) {
+            if old_p != prefab {
+                let n = count_instances(new, id);
+                changed_fields.push(FieldChange {
+                    target_id: prefab.id.clone(),
+                    target_name: prefab.name_en.clone(),
+                    field: "prefab".into(),
+                    old: json_val(*old_p),
+                    new: json_val(*prefab),
+                    label_fa: "پیش‌ساز".into(),
+                    label_en: "Prefab".into(),
+                });
+                human_fa.push(format!(
+                    "پیش‌ساز «{}» عوض می‌شه و {} نمونه‌اش به‌روز می‌شن (بازنویسی‌ها می‌مونن)",
+                    prefab.name_fa, n
+                ));
+                human_en.push(format!(
+                    "Prefab \"{}\" changes and updates {} instance(s) (overrides kept)",
+                    prefab.name_en, n
+                ));
+            }
+        }
+    }
+    for (id, prefab) in &old_prefabs {
+        if !new_prefabs.contains_key(id) {
+            changed_fields.push(FieldChange {
+                target_id: prefab.id.clone(),
+                target_name: prefab.name_en.clone(),
+                field: "prefab".into(),
+                old: json_val(*prefab),
+                new: Value::Null,
+                label_fa: "پیش‌ساز".into(),
+                label_en: "Prefab".into(),
+            });
+            human_fa.push(format!("پیش‌ساز «{}» حذف می‌شه", prefab.name_fa));
+            human_en.push(format!("Prefab \"{}\" is deleted", prefab.name_en));
         }
     }
 

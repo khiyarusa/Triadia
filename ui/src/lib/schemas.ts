@@ -174,6 +174,11 @@ export const componentSchemas: Record<string, ComponentSchema> = {
       { key: 'color', kind: 'vec3', label: 'field.color' },
       { key: 'emitting', kind: 'bool', label: 'field.emitting' }
     ]
+  },
+  prefabInstance: {
+    type: 'prefabInstance',
+    label: 'component.prefabInstance',
+    fields: [{ key: 'prefabId', kind: 'string', label: 'field.prefabId' }]
   }
 };
 
@@ -187,7 +192,8 @@ export const componentOrder = [
   'character',
   'behavior',
   'audio',
-  'particle'
+  'particle',
+  'prefabInstance'
 ];
 
 export function defaultComponent(type: string, behaviorId = ''): Component {
@@ -263,6 +269,8 @@ export function defaultComponent(type: string, behaviorId = ''): Component {
       return { type: 'behavior', behaviorId };
     case 'audio':
       return { type: 'audio', assetId: null, autoplay: false, looped: false, volumeDb: -6 };
+    case 'prefabInstance':
+      return { type: 'prefabInstance', prefabId: '', overrides: [] };
     case 'particle':
       return { type: 'particle', amount: 24, lifetime: 0.8, color: [1, 1, 1], emitting: true };
     default:

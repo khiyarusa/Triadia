@@ -1,4 +1,4 @@
-import type { Component, Environment, MeshShapeLike, Node, Scene, Transform, Vec3 } from './types';
+import type { Component, Environment, MeshShapeLike, Node, PrefabOverride, Project, Scene, Transform, Vec3 } from './types';
 import { cleanVec3 } from './viewport-math';
 
 export interface PreviewMaterial {
@@ -281,6 +281,82 @@ export function environmentToPreview(env: Environment | undefined): PreviewEnvir
  * plus camera/selection/editor state, so the same IR always produces the same
  * scene graph (asserted by the golden test).
  */
+function cloneNodeShallow(n: Node): Node {
+  return {
+    ...n,
+    transform: {
+      position: [...n.transform.position] as Vec3,
+      rotationEulerDeg: [...n.transform.rotationEulerDeg] as Vec3,
+      scale: [...n.transform.scale] as Vec3
+    },
+    components: n.components.map((c) => ({ ...c })),
+    tags: [...n.tags]
+  };
+}
+
+function applyPreviewOverride(node: Node, field: string, value: unknown): void {
+  if (field === 'name' && typeof value === 'string') node.name = value;
+  else if (field === 'visible' && typeof value === 'boolean') node.visible = value;
+  else if (field === 'locked' && typeof value === 'boolean') node.locked = value;
+  else if (field === 'tags' && Array.isArray(value)) node.tags = value.map(String);
+  else if (field === 'transform.position' && Array.isArray(value) && value.length === 3) {
+    node.transform.position = value.map(Number) as Vec3;
+  } else if (field === 'transform.rotationEulerDeg' && Array.isArray(value) && value.length === 3) {
+    node.transform.rotationEulerDeg = value.map(Number) as Vec3;
+  } else if (field === 'transform.scale' && Array.isArray(value) && value.length === 3) {
+    node.transform.scale = value.map(Number) as Vec3;
+  } else {
+    const [compType, key] = field.split('.');
+    const comp = node.components.find((c) => c.type === compType);
+    if (!comp || !key) return;
+    if (compType === 'mesh') {
+      const shape = (comp.shape ?? {}) as Record<string, unknown>;
+      if (key === 'size' && Array.isArray(value) && value.length === 3) {
+        comp.shape = { ...shape, size: value.map(Number) };
+      } else if ((key === 'radius' || key === 'height') && typeof value === 'number') {
+        comp.shape = { ...shape, [key]: value };
+      }
+    } else {
+      comp[key] = value;
+    }
+  }
+}
+
+/**
+ * Expand prefab instances into virtual child nodes with overrides applied.
+ * Instance group nodes stay in the list; children get ids `instance:local`
+ * and parentId pointing at their instance (nested: `outer:inner:local`).
+ */
+export function expandSceneNodes(scene: Scene, project?: Project | null): Node[] {
+  const prefabs = project?.prefabs ?? [];
+  if (!prefabs.length) return scene.nodes;
+  const byId = new Map(prefabs.map((p) => [p.id, p]));
+  const out: Node[] = [];
+  const expand = (nodes: Node[], parentPrefix: string | null, prefix: string, depth: number) => {
+    if (depth > 8) return;
+    const full = (id: string) => (prefix ? `${prefix}${id}` : id);
+    for (const node of nodes) {
+      const clone = cloneNodeShallow(node);
+      clone.id = full(node.id);
+      clone.parentId = node.parentId ? full(node.parentId) : parentPrefix;
+      out.push(clone);
+      const inst = node.components.find((c) => c.type === 'prefabInstance');
+      if (!inst) continue;
+      const prefab = byId.get(String(inst.prefabId ?? ''));
+      if (!prefab) continue;
+      const children = prefab.nodes.map(cloneNodeShallow);
+      const overrides = (inst.overrides ?? []) as PrefabOverride[];
+      for (const ov of overrides) {
+        const target = children.find((n) => n.id === ov.nodeId);
+        if (target) applyPreviewOverride(target, ov.field, ov.value);
+      }
+      expand(children, clone.id, `${clone.id}:`, depth + 1);
+    }
+  };
+  expand(scene.nodes, null, '', 0);
+  return out;
+}
+
 export function buildPreviewDescriptor(scene: Scene | null | undefined): PreviewDescriptor {
   if (!scene) {
     return {

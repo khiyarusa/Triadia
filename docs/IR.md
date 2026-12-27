@@ -177,3 +177,14 @@ Validation adds `TERRAIN_RESOLUTION`, `TERRAIN_SIZE`, `TERRAIN_HEIGHT_SCALE`,
 `TERRAIN_LAYERS`, `TERRAIN_LAYER_ID`, `TERRAIN_LAYER_VALUE`,
 `TERRAIN_LAYER_ASSET`, `TERRAIN_CORRUPT`, `TERRAIN_SCATTER` and
 `OVER_BUDGET_TERRAIN`. See `docs/TERRAIN.md`.
+
+## 12. Stage 11 level extension
+
+`Project.prefabs` (`PrefabDef` with fa/en names and nodes) is omitted when
+empty; `Component::PrefabInstance { prefabId, overrides[] }` marks instance
+group nodes. Expansion is virtual at preview/codegen/validation time
+(`ir::level::expand_scene_nodes`), preserving exact expanded equality except
+overrides. Validation adds `PREFAB_ID`, `PREFAB_NAME`, `PREFAB_EMPTY`,
+`PREFAB_NODE_ID`, `PREFAB_PARENT`, `PREFAB_NOT_FOUND`, `PREFAB_OVERRIDE`,
+`PREFAB_CYCLE`, `PREFAB_INSTANCE_BUDGET`, `OVERLAPPING_COLLIDERS`,
+`FLOATING_OBJECT`, `OUT_OF_BOUNDS`.

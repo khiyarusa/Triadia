@@ -243,6 +243,7 @@ pub fn project_strategy() -> impl Strategy<Value = Project> {
                 }],
                 assets,
                 behaviors,
+                prefabs: Vec::new(),
                 strings,
                 meta: Meta::default(),
             }

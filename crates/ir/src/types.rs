@@ -1,5 +1,6 @@
 use crate::terrain::Terrain;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::collections::BTreeMap;
 
 pub const DEFAULT_POSITION: [f64; 3] = [0.0, 0.0, 0.0];
@@ -24,6 +25,8 @@ pub struct Project {
     pub assets: Vec<AssetRef>,
     #[serde(default)]
     pub behaviors: Vec<BehaviorDef>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub prefabs: Vec<PrefabDef>,
     #[serde(default)]
     pub strings: BTreeMap<String, BTreeMap<String, String>>,
     #[serde(default)]
@@ -47,6 +50,7 @@ impl Default for Project {
             scenes: Vec::new(),
             assets: Vec::new(),
             behaviors: Vec::new(),
+            prefabs: Vec::new(),
             strings: BTreeMap::new(),
             meta: Meta::default(),
         }
@@ -270,6 +274,36 @@ pub enum Component {
         #[serde(default = "default_true")]
         emitting: bool,
     },
+    /// Stage 11 prefab instance: expands to the referenced prefab's nodes with
+    /// per-property overrides applied. Instance transform places the group.
+    PrefabInstance {
+        prefab_id: String,
+        #[serde(default)]
+        overrides: Vec<PrefabOverride>,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PrefabOverride {
+    /// Node id inside the referenced prefab definition.
+    pub node_id: String,
+    /// Supported paths: name, visible, locked, tags, transform.position,
+    /// transform.rotationEulerDeg, transform.scale, material.*, mesh.size,
+    /// mesh.radius, mesh.height, collider.size, collider.radius, collider.height,
+    /// light.intensity, light.color, light.energy.
+    pub field: String,
+    pub value: Value,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PrefabDef {
+    pub id: String,
+    pub name_fa: String,
+    pub name_en: String,
+    #[serde(default)]
+    pub nodes: Vec<Node>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

@@ -305,6 +305,11 @@ export const api = {
   createProject: (payload: { nameFa: string; nameEn: string; template?: string }) =>
     post<{ project: Project }>('/api/projects', payload),
   getProject: (id: string) => request<ProjectLoad>(`/api/projects/${id}`),
+  snap: (body: unknown) =>
+    post<{ result: { point: [number, number, number]; angleDeg: number; snappedTo: string; guides: string[] } }>(
+      '/api/snap',
+      body
+    ),
   previewCommands: (id: string, commands: unknown[]) =>
     post<{ preview: PreviewResponse }>(`/api/projects/${id}/commands/preview`, { commands }),
   getTerrain: (id: string, sceneId?: string) =>
