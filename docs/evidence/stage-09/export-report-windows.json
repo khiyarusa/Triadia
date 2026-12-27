@@ -1,63 +1,63 @@
 {
   "artefact": {
     "bytes": 104564936,
-    "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/windows/build/build.exe",
-    "sha256": "16a81d0ceef50ae6354d149c7cb6949c396037adb861bb1688965d34c7c9d700"
+    "path": "/tmp/opencode/triadia-s09c/projects/proj-37d59f48.triadia/exports/windows/slice/slice.exe",
+    "sha256": "39cccf4f8ce52f3c090023528cae50eebc24ede436021aa6c017a7be5d0a7ba3"
   },
-  "buildName": "build",
+  "buildName": "slice",
   "files": [
     {
       "bytes": 395,
       "name": "CREDITS.txt",
-      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/windows/build/CREDITS.txt",
-      "sha256": "0be8fdb7ffc491c17fdaac78c0a5241c555578434770d095cf7d5027b78c5890"
+      "path": "/tmp/opencode/triadia-s09c/projects/proj-37d59f48.triadia/exports/windows/slice/CREDITS.txt",
+      "sha256": "0f7b3c9fa1aab7c3c38c01fab1fc2e54c7e794c7b0d87f78c2d32c550edebeb7"
     },
     {
       "bytes": 514,
       "name": "LICENCE-REPORT.txt",
-      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/windows/build/LICENCE-REPORT.txt",
-      "sha256": "17268cc1bdc9b051a8bdca3fd33f52dcda7b0d93910762a94abd00f0a334e521"
+      "path": "/tmp/opencode/triadia-s09c/projects/proj-37d59f48.triadia/exports/windows/slice/LICENCE-REPORT.txt",
+      "sha256": "2a15d9531d61170750793c75051cec6f9e55f9374e4502115f57f417ae41d18f"
     },
     {
       "bytes": 838,
       "name": "README-en.txt",
-      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/windows/build/README-en.txt",
-      "sha256": "28fd7dbb72b6c628d9c6eac4a09550406528c5ee4757a247aec7b6703d548330"
+      "path": "/tmp/opencode/triadia-s09c/projects/proj-37d59f48.triadia/exports/windows/slice/README-en.txt",
+      "sha256": "2db19ab7b57e72016cd61ee21036fc012cd9de70a29bd3798bec2648cb91a8e1"
     },
     {
       "bytes": 1042,
       "name": "README-fa.txt",
-      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/windows/build/README-fa.txt",
-      "sha256": "358bf710f673049e32394843e167547a9e22d786835fa3c4443a9af0431fe325"
+      "path": "/tmp/opencode/triadia-s09c/projects/proj-37d59f48.triadia/exports/windows/slice/README-fa.txt",
+      "sha256": "4e4f85305f5cb786c84838d0c9dbaea7c4a6e67025592f042697abd008387a58"
     },
     {
       "bytes": 396,
       "name": "UNSIGNED.txt",
-      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/windows/build/UNSIGNED.txt",
+      "path": "/tmp/opencode/triadia-s09c/projects/proj-37d59f48.triadia/exports/windows/slice/UNSIGNED.txt",
       "sha256": "eecbaced06e3c0d96c287780b313ac996a5f83f3b0b445129a3f691e2466e745"
-    },
-    {
-      "bytes": 104564936,
-      "name": "build.exe",
-      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/windows/build/build.exe",
-      "sha256": "16a81d0ceef50ae6354d149c7cb6949c396037adb861bb1688965d34c7c9d700"
     },
     {
       "bytes": 5334,
       "name": "export.log",
-      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/windows/build/export.log",
-      "sha256": "4c5e39f29067887e3c130f2872d053b94e6219f8a270c767b972baae3a8b332d"
+      "path": "/tmp/opencode/triadia-s09c/projects/proj-37d59f48.triadia/exports/windows/slice/export.log",
+      "sha256": "c95aa7e36f8b6739142be574c80dab56458dd4145d5f630d1d10a1bf2a0572af"
     },
     {
       "bytes": 349,
       "name": "licence-report.json",
-      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/windows/build/licence-report.json",
+      "path": "/tmp/opencode/triadia-s09c/projects/proj-37d59f48.triadia/exports/windows/slice/licence-report.json",
       "sha256": "e958ed2a362ef8c02a7e76f9c87ac4fc2a8e3c66326276aecc4f4bc81c413ccf"
+    },
+    {
+      "bytes": 104564936,
+      "name": "slice.exe",
+      "path": "/tmp/opencode/triadia-s09c/projects/proj-37d59f48.triadia/exports/windows/slice/slice.exe",
+      "sha256": "39cccf4f8ce52f3c090023528cae50eebc24ede436021aa6c017a7be5d0a7ba3"
     }
   ],
   "godotVersion": "4.8.stable",
   "licenceReportIncluded": true,
-  "licenceReportPath": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/windows/build/LICENCE-REPORT.txt",
+  "licenceReportPath": "/tmp/opencode/triadia-s09c/projects/proj-37d59f48.triadia/exports/windows/slice/LICENCE-REPORT.txt",
   "packageId": "com.example.mygame",
   "sizeReport": {
     "entries": [

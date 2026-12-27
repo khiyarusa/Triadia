@@ -205,7 +205,7 @@ agentLog.push(`agent export without confirmation HTTP ${jobUnconfirmed.status} c
 const jobStart = await post(`/api/projects/${projectId}/export/start`, { target: 'windows', confirmed: true, actor: { kind: 'agent', tool: 'export_build', tokenCost: 40 } });
 agentLog.push(`agent export confirmed start HTTP ${jobStart.status} target=windows job=${jobStart.data?.job?.jobId?.slice(0, 8)}`);
 let asnap = null;
-for (let i = 0; i < 80; i++) {
+for (let i = 0; i < 300; i++) {
   await sleep(500);
   const r = await api(`/api/projects/${projectId}/export/status`);
   asnap = r.data.job;

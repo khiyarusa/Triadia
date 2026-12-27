@@ -1,10 +1,10 @@
-Build size report — build (android)
-Total: 77880691 bytes
+Build size report — slice (android)
+Total: 77880683 bytes
 - Native engine libraries (lib/): 71313536 bytes (91.6%) — Godot engine libraries for ARM64; dropping extra architectures reduces size.
 - Android bytecode (classes.dex): 6193276 bytes (8.0%) — Godot template Android Java bytecode.
 - Game data & assets pack (assets/): 148054 bytes (0.2%) — Game data inside the APK; resizing textures and compressing audio has the biggest effect.
 - Icons & Android resources (res/): 115602 bytes (0.1%) — Android icons and resources.
-- Other: 81417 bytes (0.1%) — Other package files.
+- Other: 81409 bytes (0.1%) — Other package files.
 - APK signature (META-INF/): 28806 bytes (0.0%) — Package signature.
 
 گزارش حجم APK بر اساس محتوای واقعی بسته؛ بسته با کلید تست امضا شده و برای انتشار فروشگاهی نیست.

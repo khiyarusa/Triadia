@@ -16,4 +16,4 @@ Godot Engine 4.8-stable (MIT) — https://godotengine.org
 Vazirmatn font (OFL-1.1) — https://github.com/rastikerdar/vazirmatn
 Product: Triadia 0.1.0
 Target: android
-Build: build 0.1.0
+Build: slice 0.1.0

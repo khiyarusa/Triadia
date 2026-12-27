@@ -1,5 +1,5 @@
 {
-  "totalBytes": 77880691,
+  "totalBytes": 77880683,
   "entries": [
     {
       "category": "Native engine libraries (lib/)",
@@ -31,7 +31,7 @@
     },
     {
       "category": "Other",
-      "bytes": 81417,
+      "bytes": 81409,
       "percent": 0.1,
       "hintFa": "سایر فایل‌های بسته.",
       "hintEn": "Other package files."

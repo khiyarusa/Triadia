@@ -55,8 +55,8 @@
     const p = editor.project;
     const exp = (p?.settings as { export?: { windows?: PresetForm; android?: PresetForm } } | undefined)?.export;
     if (!exp?.windows || !exp?.android) return;
-    win = { ...win, ...exp.windows };
-    android = { ...android, ...exp.android };
+    win = { ...exp.windows };
+    android = { ...exp.android };
     buildName = exp.windows.name || exp.android.name || 'Build';
     version = exp.windows.version || exp.android.version || '0.1.0';
     packageId = exp.android.packageId || 'com.example.mygame';

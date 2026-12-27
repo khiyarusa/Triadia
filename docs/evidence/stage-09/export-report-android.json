@@ -1,70 +1,70 @@
 {
   "artefact": {
     "bytes": 27605389,
-    "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/android/build/build-test.apk",
-    "sha256": "75d27b042eaa5551d77249963b3b5bd577ada348b4cf4c9494c5f20268b1887f"
+    "path": "/tmp/opencode/triadia-s09c/projects/proj-37d59f48.triadia/exports/android/slice/slice-test.apk",
+    "sha256": "8fd5d382d514cde662606b07bb2863b9d83f6ed2b5ddef1922bac5ec8d1e04c0"
   },
-  "buildName": "build",
+  "buildName": "slice",
   "files": [
     {
       "bytes": 395,
       "name": "CREDITS.txt",
-      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/android/build/CREDITS.txt",
-      "sha256": "0be8fdb7ffc491c17fdaac78c0a5241c555578434770d095cf7d5027b78c5890"
+      "path": "/tmp/opencode/triadia-s09c/projects/proj-37d59f48.triadia/exports/android/slice/CREDITS.txt",
+      "sha256": "0f7b3c9fa1aab7c3c38c01fab1fc2e54c7e794c7b0d87f78c2d32c550edebeb7"
     },
     {
       "bytes": 514,
       "name": "LICENCE-REPORT.txt",
-      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/android/build/LICENCE-REPORT.txt",
-      "sha256": "2ef19f7b9cfec357560bc800869d416279d849dd7375462fb1e330912e935f75"
+      "path": "/tmp/opencode/triadia-s09c/projects/proj-37d59f48.triadia/exports/android/slice/LICENCE-REPORT.txt",
+      "sha256": "e72e1ddbc8ab8312fbe6479774e239d0853233d59a40a699e2e91b7f304188f1"
     },
     {
       "bytes": 822,
       "name": "README-en.txt",
-      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/android/build/README-en.txt",
-      "sha256": "f4ceea95ccac6dbca8fe7b48c60bc6af695cd0afa7d81e15edb3e92f15859f42"
+      "path": "/tmp/opencode/triadia-s09c/projects/proj-37d59f48.triadia/exports/android/slice/README-en.txt",
+      "sha256": "dd859c643304710cd2e1ed791d3112f94a9733557aa7a687e9ea59f9960b97a0"
     },
     {
       "bytes": 1048,
       "name": "README-fa.txt",
-      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/android/build/README-fa.txt",
-      "sha256": "8e8f01524b55161c1421283ca882dea5788431ab1db099ea4c7c0ba55c969c1e"
+      "path": "/tmp/opencode/triadia-s09c/projects/proj-37d59f48.triadia/exports/android/slice/README-fa.txt",
+      "sha256": "50e8b2272e1abb21ad30192b6f9dc549fcdbc48b2f56bc61047cab5535d8a4cc"
     },
     {
       "bytes": 386,
       "name": "TEST-SIGNED.txt",
-      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/android/build/TEST-SIGNED.txt",
+      "path": "/tmp/opencode/triadia-s09c/projects/proj-37d59f48.triadia/exports/android/slice/TEST-SIGNED.txt",
       "sha256": "823ca29a46df11122290fcb1871df5af6570d884fa8870f7ca4a388ae53330aa"
     },
     {
-      "bytes": 27605389,
-      "name": "build-test.apk",
-      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/android/build/build-test.apk",
-      "sha256": "75d27b042eaa5551d77249963b3b5bd577ada348b4cf4c9494c5f20268b1887f"
-    },
-    {
-      "bytes": 222642,
-      "name": "build-test.apk.idsig",
-      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/android/build/build-test.apk.idsig",
-      "sha256": "6dfdc59818005c8cc83f16bb426a47f9072411ea82b13b858d8b19e2de640e04"
-    },
-    {
-      "bytes": 7818,
+      "bytes": 7875,
       "name": "export.log",
-      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/android/build/export.log",
-      "sha256": "8660916c4ba3069cc6c7bde75bc91ca74d3db897db4aa2f906d97ff8a95c7a4b"
+      "path": "/tmp/opencode/triadia-s09c/projects/proj-37d59f48.triadia/exports/android/slice/export.log",
+      "sha256": "f7a8a48fbc6ef1f771c3a5076c813fa8db61d9f2835c1b23f5c2c9c4e7b4fe06"
     },
     {
       "bytes": 349,
       "name": "licence-report.json",
-      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/android/build/licence-report.json",
+      "path": "/tmp/opencode/triadia-s09c/projects/proj-37d59f48.triadia/exports/android/slice/licence-report.json",
       "sha256": "e958ed2a362ef8c02a7e76f9c87ac4fc2a8e3c66326276aecc4f4bc81c413ccf"
+    },
+    {
+      "bytes": 27605389,
+      "name": "slice-test.apk",
+      "path": "/tmp/opencode/triadia-s09c/projects/proj-37d59f48.triadia/exports/android/slice/slice-test.apk",
+      "sha256": "8fd5d382d514cde662606b07bb2863b9d83f6ed2b5ddef1922bac5ec8d1e04c0"
+    },
+    {
+      "bytes": 222642,
+      "name": "slice-test.apk.idsig",
+      "path": "/tmp/opencode/triadia-s09c/projects/proj-37d59f48.triadia/exports/android/slice/slice-test.apk.idsig",
+      "sha256": "6ea81d5f8c91a1608c1c118719418629d2f99e98425a4c1b96276fd67599f623"
     }
   ],
   "godotVersion": "4.8.stable",
   "licenceReportIncluded": true,
-  "licenceReportPath": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/android/build/LICENCE-REPORT.txt",
-  "packageId": "com.example.mygame",
+  "licenceReportPath": "/tmp/opencode/triadia-s09c/projects/proj-37d59f48.triadia/exports/android/slice/LICENCE-REPORT.txt",
+  "packageId": "com.triadia.slice",
   "sizeReport": {
     "entries": [
       {
@@ -96,7 +96,7 @@
         "percent": 0.15
       },
       {
-        "bytes": 81417,
+        "bytes": 81409,
         "category": "Other",
         "hintEn": "Other package files.",
         "hintFa": "سایر فایل‌های بسته.",
@@ -112,7 +112,7 @@
     ],
     "notesEn": "APK size report from the real package contents; signed with a test key and not for store publishing.",
     "notesFa": "گزارش حجم APK بر اساس محتوای واقعی بسته؛ بسته با کلید تست امضا شده و برای انتشار فروشگاهی نیست.",
-    "totalBytes": 77880691
+    "totalBytes": 77880683
   },
   "target": "android",
   "testSigned": true,
