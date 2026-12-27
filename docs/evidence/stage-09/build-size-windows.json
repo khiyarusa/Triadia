@@ -1,9 +1,9 @@
 {
-  "totalBytes": 104564888,
+  "totalBytes": 104564936,
   "entries": [
     {
       "category": "Executable / engine template",
-      "bytes": 104564888,
+      "bytes": 104564936,
       "percent": 100.0,
       "hintFa": "موتور Godot داخل فایل اجراییه و معمولاً قابل کوچک‌شدن نیست.",
       "hintEn": "The Godot engine lives in the executable and is usually not reducible."

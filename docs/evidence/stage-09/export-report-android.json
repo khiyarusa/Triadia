@@ -1,0 +1,130 @@
+{
+  "artefact": {
+    "bytes": 27605389,
+    "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/android/build/build-test.apk",
+    "sha256": "75d27b042eaa5551d77249963b3b5bd577ada348b4cf4c9494c5f20268b1887f"
+  },
+  "buildName": "build",
+  "files": [
+    {
+      "bytes": 395,
+      "name": "CREDITS.txt",
+      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/android/build/CREDITS.txt",
+      "sha256": "0be8fdb7ffc491c17fdaac78c0a5241c555578434770d095cf7d5027b78c5890"
+    },
+    {
+      "bytes": 514,
+      "name": "LICENCE-REPORT.txt",
+      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/android/build/LICENCE-REPORT.txt",
+      "sha256": "2ef19f7b9cfec357560bc800869d416279d849dd7375462fb1e330912e935f75"
+    },
+    {
+      "bytes": 822,
+      "name": "README-en.txt",
+      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/android/build/README-en.txt",
+      "sha256": "f4ceea95ccac6dbca8fe7b48c60bc6af695cd0afa7d81e15edb3e92f15859f42"
+    },
+    {
+      "bytes": 1048,
+      "name": "README-fa.txt",
+      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/android/build/README-fa.txt",
+      "sha256": "8e8f01524b55161c1421283ca882dea5788431ab1db099ea4c7c0ba55c969c1e"
+    },
+    {
+      "bytes": 386,
+      "name": "TEST-SIGNED.txt",
+      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/android/build/TEST-SIGNED.txt",
+      "sha256": "823ca29a46df11122290fcb1871df5af6570d884fa8870f7ca4a388ae53330aa"
+    },
+    {
+      "bytes": 27605389,
+      "name": "build-test.apk",
+      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/android/build/build-test.apk",
+      "sha256": "75d27b042eaa5551d77249963b3b5bd577ada348b4cf4c9494c5f20268b1887f"
+    },
+    {
+      "bytes": 222642,
+      "name": "build-test.apk.idsig",
+      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/android/build/build-test.apk.idsig",
+      "sha256": "6dfdc59818005c8cc83f16bb426a47f9072411ea82b13b858d8b19e2de640e04"
+    },
+    {
+      "bytes": 7818,
+      "name": "export.log",
+      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/android/build/export.log",
+      "sha256": "8660916c4ba3069cc6c7bde75bc91ca74d3db897db4aa2f906d97ff8a95c7a4b"
+    },
+    {
+      "bytes": 349,
+      "name": "licence-report.json",
+      "path": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/android/build/licence-report.json",
+      "sha256": "e958ed2a362ef8c02a7e76f9c87ac4fc2a8e3c66326276aecc4f4bc81c413ccf"
+    }
+  ],
+  "godotVersion": "4.8.stable",
+  "licenceReportIncluded": true,
+  "licenceReportPath": "/tmp/opencode/triadia-s09b/projects/proj-df664fd4.triadia/exports/android/build/LICENCE-REPORT.txt",
+  "packageId": "com.example.mygame",
+  "sizeReport": {
+    "entries": [
+      {
+        "bytes": 71313536,
+        "category": "Native engine libraries (lib/)",
+        "hintEn": "Godot engine libraries for ARM64; dropping extra architectures reduces size.",
+        "hintFa": "کتابخانه‌های موتور Godot برای ARM64؛ با حذف معماری‌های اضافه می‌تونی حجم رو کم کنی.",
+        "percent": 91.57
+      },
+      {
+        "bytes": 6193276,
+        "category": "Android bytecode (classes.dex)",
+        "hintEn": "Godot template Android Java bytecode.",
+        "hintFa": "کد جاوا اندروید قالب گودو.",
+        "percent": 7.95
+      },
+      {
+        "bytes": 148054,
+        "category": "Game data & assets pack (assets/)",
+        "hintEn": "Game data inside the APK; resizing textures and compressing audio has the biggest effect.",
+        "hintFa": "داده‌های بازی داخل APK؛ کوچک‌کردن بافت‌ها و فشرده‌کردن صداها بیشترین اثر رو داره.",
+        "percent": 0.19
+      },
+      {
+        "bytes": 115602,
+        "category": "Icons & Android resources (res/)",
+        "hintEn": "Android icons and resources.",
+        "hintFa": "آیکون‌ها و منابع اندروید.",
+        "percent": 0.15
+      },
+      {
+        "bytes": 81417,
+        "category": "Other",
+        "hintEn": "Other package files.",
+        "hintFa": "سایر فایل‌های بسته.",
+        "percent": 0.1
+      },
+      {
+        "bytes": 28806,
+        "category": "APK signature (META-INF/)",
+        "hintEn": "Package signature.",
+        "hintFa": "امضای دیجیتال بسته.",
+        "percent": 0.04
+      }
+    ],
+    "notesEn": "APK size report from the real package contents; signed with a test key and not for store publishing.",
+    "notesFa": "گزارش حجم APK بر اساس محتوای واقعی بسته؛ بسته با کلید تست امضا شده و برای انتشار فروشگاهی نیست.",
+    "totalBytes": 77880691
+  },
+  "target": "android",
+  "testSigned": true,
+  "testSignedNoteEn": "This APK is signed with a debug/test key and is not ready for store publishing.",
+  "testSignedNoteFa": "این APK با کلید تست/دیباگ امضا شده و برای انتشار در فروشگاه آماده نیست.",
+  "testedNoteEn": "APK verified by apksigner (test signature CN=Android Debug); package/version verified in AndroidManifest; not device/emulator tested. Ready to install on an Android device/emulator; the test key is explained in TEST-SIGNED.txt.",
+  "testedNoteFa": "APK با apksigner تأیید شد (امضای تست CN=Android Debug)؛ بسته و نسخه در AndroidManifest تأیید شد؛ بدون تست روی دستگاه/شبیه‌ساز. برای نصب و اجرا روی دستگاه/شبیه‌ساز اندروید آماده‌ست؛ کلید تست در TEST-SIGNED.txt توضیح داده شده.",
+  "triadiaVersion": "0.1.0",
+  "unsigned": false,
+  "unsignedNoteEn": null,
+  "unsignedNoteFa": null,
+  "verificationEn": "APK verified by apksigner (test signature CN=Android Debug); package/version verified in AndroidManifest; not device/emulator tested.",
+  "verificationFa": "APK با apksigner تأیید شد (امضای تست CN=Android Debug)؛ بسته و نسخه در AndroidManifest تأیید شد؛ بدون تست روی دستگاه/شبیه‌ساز.",
+  "version": "0.1.0"
+}

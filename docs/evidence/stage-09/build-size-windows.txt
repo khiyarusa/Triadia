@@ -1,6 +1,6 @@
-Build size report — slice (windows)
-Total: 104564888 bytes
-- Executable / engine template: 104564888 bytes (100.0%)
+Build size report — build (windows)
+Total: 104564936 bytes
+- Executable / engine template: 104564936 bytes (100.0%) — The Godot engine lives in the executable and is usually not reducible.
 
 گزارش حجم خروجی ویندوز؛ پوشهٔ خروجی شامل اجرایی، بستهٔ داده و گزارش مجوزهاست.
 Windows build size report; the output folder contains the executable, data pack and licence report.
