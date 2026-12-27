@@ -812,6 +812,7 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
     issues.extend(crate::cards::validate_behavior_cards(project));
     issues.extend(crate::state_ui::validate_state_ui(project));
     issues.extend(crate::ai::validate_ai(project));
+    issues.extend(crate::combat::validate_combat(project));
 
     // Behaviors must target an existing node (or a prefab template node for
     // cards that propagate to prefab instances).

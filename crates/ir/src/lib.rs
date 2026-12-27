@@ -6,6 +6,7 @@
 pub mod ai;
 pub mod canonical;
 pub mod cards;
+pub mod combat;
 pub mod gen;
 pub mod graphics;
 pub mod level;
@@ -26,6 +27,7 @@ pub use canonical::{
     canonicalize_value, content_hash, scene_hash,
 };
 pub use cards::*;
+pub use combat::*;
 pub use graphics::*;
 pub use level::*;
 pub use licence::{classify_licence, is_blocked_licence, LicenceVerdict};

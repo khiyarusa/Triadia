@@ -133,6 +133,11 @@ pub fn card_library() -> Vec<CardTypeDef> {
             "وقتی کارت دیگری سیگنالی با همین اسم بفرسته اجرا می‌شه.", "Fires when another card emits a signal with this name.", "⚡", vec![
             p("signal_name", "text", true, json!("custom"), "اسم سیگنال", "Signal name"),
         ]),
+        card("on_damaged", "trigger", "وقتی آسیب دید", "When damaged",
+            "وقتی این جسم آسیب می‌بیند اجرا می‌شود؛ کارت‌های «کاهش آسیب» می‌توانند جلوی بخشی از آسیب را بگیرند.", "Runs when this entity takes damage; mitigation cards can intercept part of the damage.", "🛡", vec![
+            p("damage_type", "text", false, json!(""), "نوع آسیب (خالی یعنی همه)", "Damage type (empty = any)"),
+            ranged(p("min_amount", "number", false, json!(0.0), "حداقل آسیب", "Minimum amount"), 0.0, 100000.0),
+        ]),
         card("on_variable_changed", "trigger", "وقتی متغیر عوض شد", "When a variable changes",
             "وقتی مقدار یک متغیر عوض شد (با شرط اختیاری عددی) اجرا می‌شه.", "Fires when a variable changes (with an optional numeric check).", "Δ", vec![
             p("variable", "variable", true, json!("state"), "نام متغیر", "Variable name"),
@@ -274,6 +279,11 @@ pub fn card_library() -> Vec<CardTypeDef> {
             ranged(p("damage", "number", false, json!(10.0), "آسیب", "Damage"), 0.0, 1000.0),
             ranged(p("attack_range", "number", false, json!(1.7), "برد حمله", "Attack range"), 0.2, 50.0),
             ranged(p("attack_cooldown", "number", false, json!(1.4), "فاصلهٔ حمله", "Attack cooldown"), 0.1, 60.0),
+        ]),
+        card("mitigate_damage", "action", "کاهش آسیب", "Mitigate damage",
+            "مقدار ثابت یا درصدی از آسیب دریافتی را در همان لحظه کم می‌کند (داخل کارت «وقتی آسیب دید»).", "Reduces incoming damage by a flat amount and/or percentage inside a When damaged stack.", "🛡", vec![
+            ranged(p("amount", "number", false, json!(0.0), "کاهش ثابت", "Flat reduction"), 0.0, 100000.0),
+            ranged(p("percent", "number", false, json!(25.0), "کاهش درصدی", "Percent reduction"), 0.0, 100.0),
         ]),
         card("set_var", "action", "تنظیم متغیر", "Set variable",
             "یک متغیر عددی را مقدار می‌دهد.", "Sets a numeric variable.", "=", vec![

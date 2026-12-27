@@ -384,7 +384,7 @@ fn plan_node<'a>(node: &'a Node, project: &'a Project) -> NodePlan<'a> {
     let mut script: Option<ScriptRole> = None;
     let is_trigger = collider.map(|c| c.4).unwrap_or(false) || node.kind == NodeKind::Trigger;
 
-    let godot_type: &'static str;
+    let mut godot_type: &'static str;
     if character.is_some() || node.kind == NodeKind::Character {
         godot_type = "CharacterBody3D";
         script = Some(ScriptRole::PlayerController);
@@ -551,6 +551,11 @@ fn plan_node<'a>(node: &'a Node, project: &'a Project) -> NodePlan<'a> {
         .find(|e| e.node_id == node.id && e.enabled)
         .map(|e| ir::ai::resolve_enemy_with_cards(project, e))
     {
+        // Real CharacterBody3D on the Enemy physics layer so hitscan/
+        // projectile combat hits the same entity the AI moves.
+        godot_type = "CharacterBody3D";
+        layer = 4;
+        mask = 1;
         script = Some(ScriptRole::EnemyAi);
         props.push(("enemy_id".into(), format!("\"{}\"", escape_gd(&enemy.id))));
         props.push((
@@ -586,6 +591,16 @@ fn plan_node<'a>(node: &'a Node, project: &'a Project) -> NodePlan<'a> {
         props.push(("accuracy".into(), fmt_num(enemy.difficulty.accuracy)));
         props.push(("lod_distance".into(), fmt_num(enemy.lod_distance)));
         props.push(("separation_radius".into(), fmt_num(enemy.separation_radius)));
+        props.push(("max_health".into(), fmt_num(enemy.max_health)));
+        props.push(("armor".into(), fmt_num(enemy.armor)));
+        props.push((
+            "damage_type".into(),
+            format!("\"{}\"", escape_gd(&enemy.difficulty.damage_type)),
+        ));
+        props.push((
+            "telegraph_secs".into(),
+            fmt_num(enemy.difficulty.telegraph_secs),
+        ));
         props.push((
             "path_update_secs".into(),
             fmt_num(project.ai.nav.time_slice_secs),

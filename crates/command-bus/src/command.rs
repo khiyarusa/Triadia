@@ -1,4 +1,5 @@
 use ir::ai::{AiDifficulty, EnemyAgent, NavMeshConfig};
+use ir::combat::CombatConfig;
 use ir::state_ui::{HudConfig, MenusConfig, SaveConfig, VariableDef};
 use ir::terrain::*;
 use ir::types::*;
@@ -210,6 +211,10 @@ pub enum Command {
     },
     SetAiDifficulty {
         difficulty: AiDifficulty,
+    },
+    // ---- Stage 19 combat, health, weapons ----
+    SetCombatConfig {
+        combat: CombatConfig,
     },
     InstallAsset {
         asset: AssetRef,
@@ -641,6 +646,7 @@ impl Command {
             Command::SetNavConfig { .. } => "setNavConfig",
             Command::RebakeNav { .. } => "rebakeNav",
             Command::SetAiDifficulty { .. } => "setAiDifficulty",
+            Command::SetCombatConfig { .. } => "setCombatConfig",
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",
@@ -1004,6 +1010,10 @@ impl Command {
             Command::SetAiDifficulty { .. } => Some((
                 "قراره سختی کلی هوش مصنوعی (زمان واکنش، دقت و آسیب) عوض بشه. مطمئنی؟".into(),
                 "This changes global enemy difficulty (reaction time, accuracy and damage). Are you sure?".into(),
+            )),
+            Command::SetCombatConfig { .. } => Some((
+                "قراره تنظیمات رزم (جان، زره، سلاح‌ها، بازخورد ضربه و برداشتنی‌ها) عوض بشه. مطمئنی؟".into(),
+                "This changes combat settings (health, armor, weapons, hit feedback and pickups). Are you sure?".into(),
             )),
 _ => None,
         }

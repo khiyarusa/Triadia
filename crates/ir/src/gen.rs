@@ -255,6 +255,7 @@ pub fn project_strategy() -> impl Strategy<Value = Project> {
                 meta: Meta::default(),
                 state_ui: Default::default(),
                 ai: Default::default(),
+                combat: Default::default(),
             }
         })
 }

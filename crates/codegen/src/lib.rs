@@ -8,6 +8,7 @@
 //! reproduces the exact same project.
 
 pub mod ai_script;
+pub mod combat_script;
 pub mod gdscript;
 pub mod godot;
 
@@ -173,6 +174,9 @@ fn build_project_godot(
     out.push_str("SettingsMenu=\"*res://scripts/settings_menu.gd\"\n");
     if crate::gdscript::needs_game_state(project) {
         out.push_str("GameState=\"*res://scripts/game_state.gd\"\n");
+    }
+    if project.combat.is_active() {
+        out.push_str("Combat=\"*res://scripts/combat_runtime.gd\"\n");
     }
     if ir::cards::has_card_stacks(project) {
         out.push_str("CardStacks=\"*res://scripts/card_stacks.gd\"\n");
@@ -642,6 +646,12 @@ pub fn generate_project(
             crate::ai_script::nav_baker_script(project).into_bytes(),
         );
     }
+    if project.combat.is_active() {
+        files.insert(
+            "scripts/combat_runtime.gd".into(),
+            crate::combat_script::combat_runtime_script(project, &entity_paths).into_bytes(),
+        );
+    }
 
     // Clean stale scene/asset files so regenerating from scratch matches.
     let scenes_dir = out_dir.join("scenes");
@@ -789,6 +799,16 @@ pub fn generate_project(
             "navSignature": sig,
             "bakedSignature": project.ai.nav.baked_signature,
             "enemies": enemies,
+        });
+    }
+    if project.combat.is_active() {
+        mapping_json["combat"] = serde_json::json!({
+            "weapons": project.combat.weapons.iter().map(|w| serde_json::json!({
+                "id": w.id, "kind": w.kind, "damageType": w.damage_type,
+            })).collect::<Vec<_>>(),
+            "defaultWeaponId": project.combat.default_weapon_id,
+            "feedbackIntensity": project.combat.feedback.intensity,
+            "file": "res://scripts/combat_runtime.gd",
         });
     }
     let mapping_text = format!(

@@ -251,6 +251,11 @@ fn handle(mut request: Request, state: &AppState) {
         return;
     }
 
+    if method == Method::Get && path == "/api/combat/library" {
+        respond_json(request, 200, &ir::combat::combat_library());
+        return;
+    }
+
     if method == Method::Get && path == "/api/state/library" {
         respond_json(
             request,
@@ -878,6 +883,47 @@ fn handle(mut request: Request, state: &AppState) {
                             "walkableCells": grid.walkable_cells(),
                             "enemies": enemies,
                             "issues": issues,
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Get && action == "combat/balance" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let sheet = ir::combat::balance_sheet(&project);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "balance": sheet,
+                            "combat": project.combat,
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "combat/balance" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let sheet = ir::combat::balance_sheet(&project);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "balance": sheet,
+                            "hash": bus.project_hash(),
                         }),
                     );
                 }

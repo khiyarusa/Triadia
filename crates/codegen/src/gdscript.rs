@@ -370,10 +370,27 @@ extends Camera3D
 var _target: Node3D
 var _yaw: float = 0.0
 var _pitch: float = deg_to_rad(-18.0)
+var _recoil_pitch: float = 0.0
+var _recoil_yaw: float = 0.0
+var _recoil_recovery: float = 16.0
+var _shake_left: float = 0.0
+var _shake_strength: float = 0.0
+var _shake_total: float = 0.0001
+var _shake_t: float = 0.0
 
 func _ready() -> void:
 	add_to_group("camera")
 	current = is_active
+
+func apply_recoil(pitch_deg: float, yaw_deg: float = 0.0, recovery_deg: float = 16.0) -> void:
+	_recoil_pitch = clampf(_recoil_pitch + pitch_deg, -2.0, 12.0)
+	_recoil_yaw = clampf(_recoil_yaw + yaw_deg, -6.0, 6.0)
+	_recoil_recovery = maxf(recovery_deg, 1.0)
+
+func add_shake(strength: float, secs: float) -> void:
+	_shake_strength = maxf(_shake_strength, strength)
+	_shake_left = maxf(_shake_left, secs)
+	_shake_total = maxf(_shake_left, 0.0001)
 
 func set_aim_offset(offset: Vector3) -> void:
 	aim_offset = offset
@@ -390,10 +407,14 @@ func _physics_process(delta: float) -> void:
 	if _target == null:
 		return
 	var focus: Vector3 = _target.global_position + Vector3(0.0, 1.0, 0.0) + aim_offset
+	_recoil_pitch = move_toward(_recoil_pitch, 0.0, _recoil_recovery * delta)
+	_recoil_yaw = move_toward(_recoil_yaw, 0.0, _recoil_recovery * 0.5 * delta)
+	var pitch_eff: float = _pitch + deg_to_rad(_recoil_pitch)
+	var yaw_eff: float = _yaw + deg_to_rad(_recoil_yaw)
 	var dir: Vector3 = Vector3(
-		sin(_yaw) * cos(_pitch),
-		-sin(_pitch),
-		cos(_yaw) * cos(_pitch)
+		sin(yaw_eff) * cos(pitch_eff),
+		-sin(pitch_eff),
+		cos(yaw_eff) * cos(pitch_eff)
 	)
 	var desired: Vector3 = focus + dir * distance + Vector3(0.0, height - 1.0, 0.0)
 	if avoid_walls:
@@ -409,6 +430,14 @@ func _physics_process(delta: float) -> void:
 			desired = hit_pos + (focus - desired).normalized() * 0.4
 	var weight: float = 1.0 - exp(-smoothing * delta)
 	global_position = global_position.lerp(desired, weight)
+	if _shake_left > 0.0:
+		_shake_left = maxf(0.0, _shake_left - delta)
+		_shake_t += delta
+		var amp: float = _shake_strength * (_shake_left / _shake_total)
+		global_position += global_transform.basis.x * sin(_shake_t * 61.0) * amp * 0.25
+		global_position += global_transform.basis.y * cos(_shake_t * 47.0) * amp * 0.25
+		if _shake_left <= 0.0:
+			_shake_strength = 0.0
 	if global_position.distance_to(focus) > 0.01:
 		look_at(focus, Vector3.UP)
 "#;
@@ -645,6 +674,7 @@ pub fn card_stacks_script(
     header.line("var _switches: Dictionary = {}");
     header.line("var _timers: Dictionary = {}");
     header.line("var _patrols: Dictionary = {}");
+    header.line("var _damage_ctx: Dictionary = {}");
     header.blank();
     // Per-behavior state variables.
     let mut active: Vec<&ir::types::BehaviorDef> = Vec::new();
@@ -1347,6 +1377,11 @@ pub fn card_stacks_script(
                     let name = param_str(c, "signal_name", "custom");
                     push(2, &format!("card_signal.emit(\"{}\")", escape_gd(&name)));
                 }
+                "mitigate_damage" => {
+                    let amount = param_f64(c, "amount", 0.0);
+                    let percent = param_f64(c, "percent", 25.0);
+                    push(2, &format!("_card_mitigate_damage({amount}, {percent})"));
+                }
                 "enemy_ai_brain" => {
                     let path = card_entity_path(b, c, entity_paths);
                     let mut parts: Vec<String> = Vec::new();
@@ -1386,6 +1421,49 @@ pub fn card_stacks_script(
         }
         push(0, "");
     }
+
+    // Stage 19 on_damaged interception dispatch.
+    push(0, "func _dispatch_damaged(path: String) -> void:");
+    let mut dmg_lines = 0usize;
+    for b in &active {
+        let safe = card_safe(&b.id);
+        let trigger = &b.cards[0];
+        if trigger.card_type != "on_damaged" {
+            continue;
+        }
+        let target_path = entity_paths
+            .get(&b.target_node_id)
+            .map(|p| format!("/root/{p}"))
+            .unwrap_or_default();
+        let dtype = param_str(trigger, "damage_type", "");
+        let min_amount = param_f64(trigger, "min_amount", 0.0);
+        push(1, &format!("# CARD:{}:{}", b.id, trigger.id));
+        push(
+            1,
+            &format!(
+                "if path == \"{}\" and float(_damage_ctx.get(\"amount\", 0.0)) >= {}:",
+                escape_gd(&target_path),
+                min_amount
+            ),
+        );
+        if !dtype.trim().is_empty() {
+            push(
+                2,
+                &format!(
+                    "if str(_damage_ctx.get(\"type\", \"\")) == \"{}\":",
+                    escape_gd(&dtype)
+                ),
+            );
+            push(3, &format!("_run_{safe}()"));
+        } else {
+            push(2, &format!("_run_{safe}()"));
+        }
+        dmg_lines += 1;
+    }
+    if dmg_lines == 0 {
+        push(1, "pass");
+    }
+    push(0, "");
 
     for (indent, text) in lines {
         if text.is_empty() {
@@ -1447,16 +1525,45 @@ func _card_add_score(value: int) -> void:
 		_vars["score"] = float(_vars.get("score", 0.0)) + float(value)
 
 func _card_hp() -> float:
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs != null and gs.has_method("get_number"):
+		return float(gs.get_number("player_health", 100.0))
 	return float(_vars.get("player_hp", 100.0))
 
 func _card_damage_player(amount: float) -> void:
-	_vars["player_hp"] = maxf(0.0, _card_hp() - amount)
+	var combat: Node = get_node_or_null("/root/Combat")
+	if combat != null and combat.has_method("apply_damage_to_player"):
+		combat.call("apply_damage_to_player", amount, "physical", "card", false)
+	else:
+		_vars["player_hp"] = maxf(0.0, _card_hp() - amount)
 	card_signal.emit("damage")
 	print("TRIADIA_CARD_HP:%.1f" % _card_hp())
 
 func _card_heal_player(amount: float) -> void:
-	_vars["player_hp"] = minf(100.0, _card_hp() + amount)
+	var combat: Node = get_node_or_null("/root/Combat")
+	if combat != null and combat.has_method("heal_player"):
+		combat.call("heal_player", amount)
+	else:
+		_vars["player_hp"] = minf(100.0, _card_hp() + amount)
 	print("TRIADIA_CARD_HP:%.1f" % _card_hp())
+
+func _card_mitigate_damage(amount: float, percent: float) -> void:
+	if _damage_ctx.is_empty():
+		return
+	var cur: float = float(_damage_ctx.get("amount", 0.0))
+	var pct_cut: float = maxf(0.0, cur * clampf(percent, 0.0, 100.0) / 100.0)
+	var cut: float = maxf(0.0, amount) + pct_cut
+	_damage_ctx["amount"] = maxf(0.0, cur - cut)
+	_damage_ctx["mitigated"] = float(_damage_ctx.get("mitigated", 0.0)) + minf(cur, cut)
+
+func notify_damaged(path: String, payload: Dictionary) -> Dictionary:
+	_damage_ctx = payload.duplicate(true)
+	_damage_ctx["amount"] = float(_damage_ctx.get("amount", _damage_ctx.get("base", 0.0)))
+	_damage_ctx["mitigated"] = 0.0
+	_dispatch_damaged(path)
+	var out: Dictionary = _damage_ctx.duplicate(true)
+	_damage_ctx = {}
+	return out
 
 func _card_grounded() -> bool:
 	var p: Node = _card_player()
@@ -2100,6 +2207,7 @@ pub fn needs_game_state(project: &Project) -> bool {
         || !project.state_ui.hud.widgets.is_empty()
         || ir::cards::has_card_stacks(project)
         || project.ai.has_ai()
+        || project.combat.is_active()
 }
 
 pub fn game_state_script(project: &Project) -> String {
@@ -2126,6 +2234,13 @@ pub fn game_state_script(project: &Project) -> String {
                     escape_gd(name),
                     gd_value(&serde_json::json!(default))
                 ));
+            }
+        }
+    }
+    if project.combat.is_active() {
+        for (name, default, _fa, _en) in ir::combat::combat_variables(project) {
+            if !declared.contains(name) {
+                g.line(format!("\"{}\": {},", escape_gd(name), gd_value(&default)));
             }
         }
     }

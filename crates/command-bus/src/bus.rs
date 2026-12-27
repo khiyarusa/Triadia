@@ -209,6 +209,7 @@ impl Transaction {
                         | Command::SetNavConfig { .. }
                         | Command::RebakeNav { .. }
                         | Command::SetAiDifficulty { .. }
+                        | Command::SetCombatConfig { .. }
                 ) || matches!(
                     c,
                     Command::AddBehaviorCard { behavior } | Command::SetBehaviorCard { behavior }
@@ -1909,6 +1910,10 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
         Command::SetAiDifficulty { difficulty } => {
             let old = std::mem::replace(&mut project.ai.difficulty, difficulty.clone());
             Ok(vec![Command::SetAiDifficulty { difficulty: old }])
+        }
+        Command::SetCombatConfig { combat } => {
+            let old = std::mem::replace(&mut project.combat, combat.clone());
+            Ok(vec![Command::SetCombatConfig { combat: old }])
         }
         Command::InstallAsset { asset } => {
             if project.assets.iter().any(|a| a.id == asset.id) {

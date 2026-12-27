@@ -261,6 +261,7 @@ export interface Project {
   meta: Record<string, unknown>;
   stateUi?: StateUiConfig;
   ai?: AiConfig;
+  combat?: CombatConfig;
 }
 
 
@@ -276,6 +277,8 @@ export interface EnemyDifficulty {
   damage: number;
   attackRange: number;
   attackCooldown: number;
+  damageType?: string;
+  telegraphSecs?: number;
 }
 export interface EnemyAgent {
   id: string;
@@ -293,6 +296,8 @@ export interface EnemyAgent {
   goalPoint?: [number, number, number] | null;
   lodDistance: number;
   separationRadius: number;
+  maxHealth?: number;
+  armor?: number;
 }
 export interface OffMeshLink {
   id: string;
@@ -321,6 +326,95 @@ export interface AiConfig {
   nav: NavMeshConfig;
   enemies: EnemyAgent[];
   difficulty?: AiDifficulty;
+}
+
+export interface CombatHealth {
+  maxHp: number;
+  armor: number;
+  regenPerSec: number;
+  regenDelaySecs: number;
+  respawnSecs: number;
+  respawnFullHealth: boolean;
+  invulnerabilitySecs: number;
+}
+export interface DamageTypeDef {
+  id: string;
+  nameFa: string;
+  nameEn: string;
+  color: string;
+}
+export interface ResistanceDef {
+  id: string;
+  targetTag: string;
+  damageType: string;
+  multiplier: number;
+}
+export interface WeaponDef {
+  id: string;
+  preset: string;
+  nameFa: string;
+  nameEn: string;
+  kind: string;
+  damageType: string;
+  damage: number;
+  critChance: number;
+  critMultiplier: number;
+  fireRate: number;
+  range: number;
+  spreadDeg: number;
+  recoilPitchDeg: number;
+  recoilRecoveryDeg: number;
+  ammoCapacity: number;
+  reserveAmmo: number;
+  reloadSecs: number;
+  projectileSpeed: number;
+  projectileGravity: number;
+  swingArcDeg: number;
+  modelAssetId?: string | null;
+  soundAssetId?: string | null;
+}
+export interface CombatFeedback {
+  hitstopSecs: number;
+  shakeStrength: number;
+  shakeSecs: number;
+  flashSecs: number;
+  damageNumbers: boolean;
+  shakeEnabled: boolean;
+  flashEnabled: boolean;
+  intensity: string;
+}
+export interface LootDropDef {
+  id: string;
+  targetTag: string;
+  pickupKind: string;
+  amount: number;
+  weaponId: string;
+  chance: number;
+}
+export interface DeathConfig {
+  ragdollStub: boolean;
+  deathAnimSecs: number;
+  respawnEnabled: boolean;
+  lootDrops: LootDropDef[];
+}
+export interface PickupDef {
+  id: string;
+  nodeId: string;
+  kind: string;
+  amount: number;
+  weaponId: string;
+  respawnSecs: number;
+}
+export interface CombatConfig {
+  health: CombatHealth;
+  damageTypes: DamageTypeDef[];
+  resistances: ResistanceDef[];
+  weapons: WeaponDef[];
+  defaultWeaponId: string;
+  feedback: CombatFeedback;
+  death: DeathConfig;
+  pickups: PickupDef[];
+  friendlyFire: boolean;
 }
 
 export interface ValidationIssue {

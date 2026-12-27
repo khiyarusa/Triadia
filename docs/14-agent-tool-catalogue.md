@@ -821,3 +821,18 @@ points per enemy; off-navmesh points rejected with `AI_PATROL_OFF_NAV` /
 `AI_UNREACHABLE` fa/en errors. Every mutating tool previews Diff, requires
 Broad confirmation for agent actors, writes the audit log with tool + token
 cost, and undo/cancel restores the exact pre-transaction hash.
+
+
+## Stage 19 amendment — combat tools
+
+| Tool id | fa / en name | Inputs | Outputs | Cost | Confirmation | Commands |
+|---|---|---|---|---|---|---|
+| `combat_equip_preset` | تجهیز سلاح آماده / Equip weapon preset | preset, makeDefault? | weapon, combat, diff, undo | 10 | Broad | setCombatConfig |
+| `combat_tune_weapon` | تنظیم اعداد سلاح / Tune weapon numbers | weaponId, patch | weapon, balance, diff, undo | 8 | Broad | setCombatConfig |
+| `combat_configure_health_feedback` | تنظیم جان، زره و بازخورد / Configure health and feedback | health?, feedback?, friendlyFire? | combat, diff, undo | 8 | Broad | setCombatConfig |
+| `combat_simulate_dps` | محاسبهٔ جدول DPS و زمان کشتن / Simulate DPS table | weaponId?, targetId? | rows, targets, formulaFa, formulaEn | 4 | None | — (read-only) |
+
+Validation ranges: damage 0.01..100000, crit 0..1, fire rate 0.05..100,
+magazine 0..500, reload 0..30 s, damage types must exist. Every mutating tool
+previews fa/en Diff, needs Broad confirmation for agent actors, writes audit
+with tool + token cost, and undo/cancel restores the exact prior hash.

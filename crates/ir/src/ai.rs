@@ -114,6 +114,17 @@ pub struct EnemyDifficulty {
     pub attack_range: f64,
     #[serde(default = "default_attack_cooldown")]
     pub attack_cooldown: f64,
+    #[serde(default = "default_enemy_damage_type")]
+    pub damage_type: String,
+    #[serde(default = "default_telegraph_secs")]
+    pub telegraph_secs: f64,
+}
+
+fn default_enemy_damage_type() -> String {
+    "physical".into()
+}
+fn default_telegraph_secs() -> f64 {
+    0.35
 }
 
 impl Default for EnemyDifficulty {
@@ -123,6 +134,8 @@ impl Default for EnemyDifficulty {
             damage: default_damage(),
             attack_range: default_attack_range(),
             attack_cooldown: default_attack_cooldown(),
+            damage_type: default_enemy_damage_type(),
+            telegraph_secs: default_telegraph_secs(),
         }
     }
 }
@@ -226,6 +239,14 @@ pub struct EnemyAgent {
     pub lod_distance: f64,
     #[serde(default = "default_separation")]
     pub separation_radius: f64,
+    #[serde(default = "default_enemy_health")]
+    pub max_health: f64,
+    #[serde(default)]
+    pub armor: f64,
+}
+
+fn default_enemy_health() -> f64 {
+    100.0
 }
 
 fn default_archetype() -> String {
@@ -258,6 +279,8 @@ pub fn archetype_agent(archetype: &str) -> EnemyAgent {
         goal_point: None,
         lod_distance: default_lod_distance(),
         separation_radius: default_separation(),
+        max_health: default_enemy_health(),
+        armor: 0.0,
     };
     match archetype {
         "chaser" => {
@@ -1091,6 +1114,13 @@ pub fn validate_ai(project: &Project) -> Vec<ValidationIssue> {
             || !(0.2..=50.0).contains(&d.attack_range)
             || !d.attack_cooldown.is_finite()
             || !(0.1..=60.0).contains(&d.attack_cooldown)
+            || d.damage_type.trim().is_empty()
+            || !d.telegraph_secs.is_finite()
+            || !(0.0..=5.0).contains(&d.telegraph_secs)
+            || !e.max_health.is_finite()
+            || !(1.0..=100000.0).contains(&e.max_health)
+            || !e.armor.is_finite()
+            || !(0.0..=100000.0).contains(&e.armor)
         {
             issues.push(issue(
                 IssueSeverity::Error,
@@ -1387,6 +1417,20 @@ pub fn apply_card_tuning(
     }
     if let Some(v) = num(&["attack_cooldown", "attackCooldown"]) {
         enemy.difficulty.attack_cooldown = v;
+    }
+    if let Some(v) = params.get("damage_type").and_then(|v| v.as_str()) {
+        if !v.trim().is_empty() {
+            enemy.difficulty.damage_type = v.to_string();
+        }
+    }
+    if let Some(v) = num(&["telegraph_secs", "telegraphSecs"]) {
+        enemy.difficulty.telegraph_secs = v;
+    }
+    if let Some(v) = num(&["max_health", "maxHealth"]) {
+        enemy.max_health = v;
+    }
+    if let Some(v) = num(&["armor"]) {
+        enemy.armor = v;
     }
     if let Some(v) = num(&["lod_distance", "lodDistance"]) {
         enemy.lod_distance = v;

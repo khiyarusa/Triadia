@@ -505,6 +505,26 @@ pub fn sentence_templates() -> Vec<SentenceTemplateDef> {
             ],
         ),
         tpl(
+            "damage_shield", None,
+            "سپر کاهش آسیب", "Damage shield",
+            "وقتی جسم آسیب می‌بیند بخشی از آسیب همان ضربه کم می‌شود.",
+            "When the entity takes damage, part of that hit is mitigated before health is reduced.",
+            "وقتی {who} آسیب دید، {amount} تا و {percent} درصد از آسیب همون ضربه کم شود.",
+            "When {who} takes damage, reduce that hit by {amount} flat and {percent} percent.",
+            &["آسیب", "سپر", "زره", "کاهش", "دفاع", "جان"],
+            &["damage", "shield", "armor", "mitigate", "defense", "health"],
+            "card_stack",
+            vec![
+                entity_slot("who", true),
+                num_slot("amount", 4.0, 0.0, 100000.0, "کاهش ثابت", "Flat reduction", "آسیب", "damage"),
+                num_slot("percent", 25.0, 0.0, 100.0, "کاهش درصدی", "Percent reduction", "درصد", "percent"),
+            ],
+            vec![
+                card_tmpl("on_damaged", &[("damage_type", json!("")), ("min_amount", json!(0.0))]),
+                card_tmpl("mitigate_damage", &[("amount", json!("{amount}")), ("percent", json!("{percent}"))]),
+            ],
+        ),
+        tpl(
             "enemy_patrol", None,
             "دشمن گشتی", "Patrol enemy AI",
             "دشمن را گشتی می‌کند تا بین نقطه‌های گشتش با سرعت و توقف مشخص راه برود.",

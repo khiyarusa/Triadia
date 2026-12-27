@@ -1,4 +1,5 @@
 use crate::ai::AiConfig;
+use crate::combat::CombatConfig;
 use crate::state_ui::StateUiConfig;
 use crate::terrain::Terrain;
 use serde::{Deserialize, Serialize};
@@ -43,6 +44,9 @@ pub struct Project {
     /// JSON when default so earlier fixtures stay byte-identical.
     #[serde(default, skip_serializing_if = "AiConfig::is_default")]
     pub ai: AiConfig,
+    /// Stage 19 combat: health, damage types, weapons, feedback and pickups.
+    #[serde(default, skip_serializing_if = "CombatConfig::is_default")]
+    pub combat: CombatConfig,
 }
 
 fn default_created_with() -> String {
@@ -68,6 +72,7 @@ impl Default for Project {
             meta: Meta::default(),
             state_ui: StateUiConfig::default(),
             ai: AiConfig::default(),
+            combat: CombatConfig::default(),
         }
     }
 }

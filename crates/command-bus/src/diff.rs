@@ -988,6 +988,31 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
         human_fa.push("نقشهٔ مسیر و ناوبری عوض می‌شه".into());
         human_en.push("Navigation mesh and AI sensing settings change".into());
     }
+    if old.combat != new.combat {
+        changed_fields.push(FieldChange {
+            target_id: "combat".into(),
+            target_name: "combat".into(),
+            field: "combat".into(),
+            old: json_val(&old.combat),
+            new: json_val(&new.combat),
+            label_fa: "تنظیمات رزم".into(),
+            label_en: "Combat settings".into(),
+        });
+        human_fa.push(format!(
+            "تنظیمات رزم عوض می‌شن ({} سلاح، {} برداشتنی، جان {}، زره {})",
+            fa_number(new.combat.weapons.len()),
+            fa_number(new.combat.pickups.len()),
+            fa_number(new.combat.health.max_hp),
+            fa_number(new.combat.health.armor)
+        ));
+        human_en.push(format!(
+            "Combat settings change ({} weapon(s), {} pickup(s), health {}, armor {})",
+            new.combat.weapons.len(),
+            new.combat.pickups.len(),
+            new.combat.health.max_hp,
+            new.combat.health.armor
+        ));
+    }
     if old.name_fa != new.name_fa || old.name_en != new.name_en {
         changed_fields.push(FieldChange {
             target_id: "project".into(),

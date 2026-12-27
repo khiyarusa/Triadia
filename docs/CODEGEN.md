@@ -21,6 +21,7 @@ generated/godot/
   scripts/patrol_enemy.gd
   scripts/enemy_ai.gd        stage 18 enemy brain (only when AI enemies exist)
   scripts/nav_baker.gd       stage 18 NavBaker autoload + Recast bake/debug/soak/demo
+  scripts/combat_runtime.gd  stage 19 Combat autoload (only when combat is active)
   scripts/hud.gd             bilingual fa/en HUD with embedded IR strings
   fonts/Vazirmatn-Regular.ttf  + fonts/OFL.txt (bundled fa/en font, OFL-1.1)
   assets/<hash>.<ext>        copied referenced project assets (textures/audio/models)
@@ -255,3 +256,19 @@ When `project.ai.hasAi()` is non-default, codegen emits:
   avoidance, stuck recovery/reposition, `apply_tuning` for runtime cards,
   animation state hooks (`TRIADIA_AI_ANIM`), and `get_stuck_stats()`.
 - `mapping.json` gains `ai: { navSignature, bakedSignature, enemies[] }`.
+
+
+## Stage 19 combat codegen
+
+When `project.combat` is non-default, codegen emits `Combat` autoload
+(`scripts/combat_runtime.gd`) and adds `player_health`, `player_armor`,
+`player_ammo`, `player_reserve`, `player_weapon`, `player_dead` defaults to
+`game_state.gd` (user variables with those names win). Enemy AI nodes are
+generated as `CharacterBody3D` on the Enemy physics layer (layer 4, mask 1) so
+hitscan/projectile rays and melee LOS hit them; their exported props include
+`max_health`, `armor`, `damage_type` and `telegraph_secs`. `combat_runtime.gd`
+embeds generated `WEAPONS`, `RESISTANCES`, `PICKUPS`, `LOOT_DROPS`,
+`NODE_TAGS`, health/feedback/death constants and the deterministic damage
+pipeline matching `ir::combat::compute_damage` / `balance_sheet`. The camera
+script gains `apply_recoil(...)` and `add_shake(...)`. `mapping.json` gains a
+`combat` block (weapons + default weapon + feedback intensity + runtime file).

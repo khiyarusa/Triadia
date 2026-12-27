@@ -11,10 +11,27 @@ extends Camera3D
 var _target: Node3D
 var _yaw: float = 0.0
 var _pitch: float = deg_to_rad(-18.0)
+var _recoil_pitch: float = 0.0
+var _recoil_yaw: float = 0.0
+var _recoil_recovery: float = 16.0
+var _shake_left: float = 0.0
+var _shake_strength: float = 0.0
+var _shake_total: float = 0.0001
+var _shake_t: float = 0.0
 
 func _ready() -> void:
 	add_to_group("camera")
 	current = is_active
+
+func apply_recoil(pitch_deg: float, yaw_deg: float = 0.0, recovery_deg: float = 16.0) -> void:
+	_recoil_pitch = clampf(_recoil_pitch + pitch_deg, -2.0, 12.0)
+	_recoil_yaw = clampf(_recoil_yaw + yaw_deg, -6.0, 6.0)
+	_recoil_recovery = maxf(recovery_deg, 1.0)
+
+func add_shake(strength: float, secs: float) -> void:
+	_shake_strength = maxf(_shake_strength, strength)
+	_shake_left = maxf(_shake_left, secs)
+	_shake_total = maxf(_shake_left, 0.0001)
 
 func set_aim_offset(offset: Vector3) -> void:
 	aim_offset = offset
@@ -31,10 +48,14 @@ func _physics_process(delta: float) -> void:
 	if _target == null:
 		return
 	var focus: Vector3 = _target.global_position + Vector3(0.0, 1.0, 0.0) + aim_offset
+	_recoil_pitch = move_toward(_recoil_pitch, 0.0, _recoil_recovery * delta)
+	_recoil_yaw = move_toward(_recoil_yaw, 0.0, _recoil_recovery * 0.5 * delta)
+	var pitch_eff: float = _pitch + deg_to_rad(_recoil_pitch)
+	var yaw_eff: float = _yaw + deg_to_rad(_recoil_yaw)
 	var dir: Vector3 = Vector3(
-		sin(_yaw) * cos(_pitch),
-		-sin(_pitch),
-		cos(_yaw) * cos(_pitch)
+		sin(yaw_eff) * cos(pitch_eff),
+		-sin(pitch_eff),
+		cos(yaw_eff) * cos(pitch_eff)
 	)
 	var desired: Vector3 = focus + dir * distance + Vector3(0.0, height - 1.0, 0.0)
 	if avoid_walls:
@@ -50,5 +71,13 @@ func _physics_process(delta: float) -> void:
 			desired = hit_pos + (focus - desired).normalized() * 0.4
 	var weight: float = 1.0 - exp(-smoothing * delta)
 	global_position = global_position.lerp(desired, weight)
+	if _shake_left > 0.0:
+		_shake_left = maxf(0.0, _shake_left - delta)
+		_shake_t += delta
+		var amp: float = _shake_strength * (_shake_left / _shake_total)
+		global_position += global_transform.basis.x * sin(_shake_t * 61.0) * amp * 0.25
+		global_position += global_transform.basis.y * cos(_shake_t * 47.0) * amp * 0.25
+		if _shake_left <= 0.0:
+			_shake_strength = 0.0
 	if global_position.distance_to(focus) > 0.01:
 		look_at(focus, Vector3.UP)

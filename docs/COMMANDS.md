@@ -230,3 +230,15 @@ atomic. Agent actors need Broad confirmation for every mutating AI command
 (`ai_place_enemy`, `ai_set_patrol`, `ai_tune_senses`, `ai_configure_nav`,
 `ai_configure_difficulty`); `ai_validate_reachability` is read-only. Diff
 reports enemies/nav/difficulty changes in fa/en human summaries.
+
+
+## Stage 19 commands — combat, health, weapons
+
+- `setCombatConfig { combat }` — replaces the full `Project.combat` config
+  (health, damage types, resistances, weapons, default weapon, feedback,
+  death/loot, pickups, friendly fire) with exact inverse, atomic validation
+  (`COMBAT_*` fa/en) and readable fa/en Diff summary. Agent actors need Broad
+  confirmation (`combat_equip_preset`, `combat_tune_weapon`,
+  `combat_configure_health_feedback`); `combat_simulate_dps` is read-only.
+- `on_damaged` trigger + `mitigate_damage` action cards are validated by the
+  card stack validator and apply through `CardStacks.notify_damaged()`.

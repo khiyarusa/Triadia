@@ -37,6 +37,7 @@
   import SentencePanel from './SentencePanel.svelte';
   import StatePanel from './StatePanel.svelte';
   import AiPanel from './AiPanel.svelte';
+  import CombatPanel from './CombatPanel.svelte';
   import { togglePlay } from '../lib/play.svelte';
   import { viewportBridge } from '../lib/viewport-bridge';
 
@@ -221,7 +222,8 @@
     export: 'export.panel',
     sentences: 'sentences.panel',
     state: 'state.panel',
-    ai: 'ai.panel'
+    ai: 'ai.panel',
+    combat: 'combat.panel'
   };
   const railTabs = [
     { id: 'inspector', glyph: '◈', label: 'editor.inspector' },
@@ -236,7 +238,8 @@
     { id: 'export', glyph: '⇩', label: 'export.panel' },
     { id: 'sentences', glyph: '✎', label: 'sentences.panel' },
     { id: 'state', glyph: '▣', label: 'state.panel' },
-    { id: 'ai', glyph: '⚑', label: 'ai.panel' }
+    { id: 'ai', glyph: '⚑', label: 'ai.panel' },
+    { id: 'combat', glyph: '⚔', label: 'combat.panel' }
   ] as const;
 </script>
 
@@ -353,6 +356,8 @@
             <StatePanel />
           {:else if editor.layout.rightTab === 'ai'}
             <AiPanel />
+          {:else if editor.layout.rightTab === 'combat'}
+            <CombatPanel />
           {:else}
             <ExportPanel />
           {/if}

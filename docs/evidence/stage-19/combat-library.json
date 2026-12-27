@@ -1,0 +1,342 @@
+{
+  "damageTypes": [
+    {
+      "color": "#d9dde2",
+      "id": "physical",
+      "nameEn": "Physical",
+      "nameFa": "فیزیکی"
+    },
+    {
+      "color": "#ff7a3d",
+      "id": "fire",
+      "nameEn": "Fire",
+      "nameFa": "آتش"
+    },
+    {
+      "color": "#5ec8ff",
+      "id": "ice",
+      "nameEn": "Ice",
+      "nameFa": "یخ"
+    },
+    {
+      "color": "#c77dff",
+      "id": "energy",
+      "nameEn": "Energy",
+      "nameFa": "انرژی"
+    }
+  ],
+  "deathDefaults": {
+    "deathAnimSecs": 1.2,
+    "ragdollStub": true,
+    "respawnEnabled": true
+  },
+  "feedbackDefaults": {
+    "damageNumbers": true,
+    "flashEnabled": true,
+    "flashSecs": 0.12,
+    "hitstopSecs": 0.04,
+    "intensity": "family",
+    "shakeEnabled": true,
+    "shakeSecs": 0.18,
+    "shakeStrength": 0.35
+  },
+  "feedbackIntensities": [
+    "family",
+    "reduced",
+    "off"
+  ],
+  "formulaEn": "Hit damage = base damage × expected crit multiplier × resistance multiplier; armor absorbs 1:1 before health. Sustained DPS includes magazine + reload time; TTK is the time between the first and killing shot.",
+  "formulaFa": "آسیب هر ضربه = آسیب پایه × انتظار ضربهٔ بحرانی × ضریب مقاومت؛ زره اول جذب می‌کنه و بعد جان کم می‌شه. DPS پیوسته شامل زمان خشاب و بارگذاریه و TTK فاصلهٔ اولین تا آخرین ضربهٔ کشنده‌ست.",
+  "healthDefaults": {
+    "armor": 0,
+    "invulnerabilitySecs": 0.5,
+    "maxHp": 100,
+    "regenDelaySecs": 5,
+    "regenPerSec": 0,
+    "respawnFullHealth": true,
+    "respawnSecs": 2
+  },
+  "pickupKinds": [
+    "health",
+    "ammo",
+    "weapon"
+  ],
+  "ranges": {
+    "ammoCapacity": [
+      0,
+      500
+    ],
+    "armor": [
+      0,
+      100000
+    ],
+    "critChance": [
+      0,
+      1
+    ],
+    "damage": [
+      0.01,
+      100000
+    ],
+    "fireRate": [
+      0.05,
+      100
+    ],
+    "maxHp": [
+      1,
+      100000
+    ],
+    "multiplier": [
+      0,
+      10
+    ],
+    "range": [
+      0.2,
+      500
+    ],
+    "reloadSecs": [
+      0,
+      30
+    ]
+  },
+  "starter": {
+    "damageTypes": [
+      {
+        "color": "#d9dde2",
+        "id": "physical",
+        "nameEn": "Physical",
+        "nameFa": "فیزیکی"
+      },
+      {
+        "color": "#ff7a3d",
+        "id": "fire",
+        "nameEn": "Fire",
+        "nameFa": "آتش"
+      },
+      {
+        "color": "#5ec8ff",
+        "id": "ice",
+        "nameEn": "Ice",
+        "nameFa": "یخ"
+      },
+      {
+        "color": "#c77dff",
+        "id": "energy",
+        "nameEn": "Energy",
+        "nameFa": "انرژی"
+      }
+    ],
+    "death": {
+      "deathAnimSecs": 1.2,
+      "ragdollStub": true,
+      "respawnEnabled": true
+    },
+    "defaultWeaponId": "pistol",
+    "feedback": {
+      "damageNumbers": true,
+      "flashEnabled": true,
+      "flashSecs": 0.12,
+      "hitstopSecs": 0.04,
+      "intensity": "family",
+      "shakeEnabled": true,
+      "shakeSecs": 0.18,
+      "shakeStrength": 0.35
+    },
+    "friendlyFire": false,
+    "health": {
+      "armor": 0,
+      "invulnerabilitySecs": 0.5,
+      "maxHp": 100,
+      "regenDelaySecs": 5,
+      "regenPerSec": 0,
+      "respawnFullHealth": true,
+      "respawnSecs": 2
+    },
+    "weapons": [
+      {
+        "ammoCapacity": 12,
+        "critChance": 0.15,
+        "critMultiplier": 1.75,
+        "damage": 16,
+        "damageType": "physical",
+        "fireRate": 3,
+        "id": "pistol",
+        "kind": "hitscan",
+        "nameEn": "Pistol",
+        "nameFa": "کلت",
+        "preset": "pistol",
+        "projectileGravity": 0,
+        "projectileSpeed": 30,
+        "range": 40,
+        "recoilPitchDeg": 2.2,
+        "recoilRecoveryDeg": 16,
+        "reloadSecs": 1.1,
+        "reserveAmmo": 48,
+        "spreadDeg": 1.2,
+        "swingArcDeg": 90
+      },
+      {
+        "ammoCapacity": 30,
+        "critChance": 0.1,
+        "critMultiplier": 1.6,
+        "damage": 9,
+        "damageType": "physical",
+        "fireRate": 8,
+        "id": "rifle",
+        "kind": "hitscan",
+        "nameEn": "Rifle",
+        "nameFa": "تفنگ خودکار",
+        "preset": "rifle",
+        "projectileGravity": 0,
+        "projectileSpeed": 30,
+        "range": 55,
+        "recoilPitchDeg": 1.4,
+        "recoilRecoveryDeg": 20,
+        "reloadSecs": 1.8,
+        "reserveAmmo": 120,
+        "spreadDeg": 2.4,
+        "swingArcDeg": 90
+      },
+      {
+        "ammoCapacity": 0,
+        "critChance": 0.2,
+        "critMultiplier": 2,
+        "damage": 28,
+        "damageType": "physical",
+        "fireRate": 1.4,
+        "id": "sword",
+        "kind": "melee",
+        "nameEn": "Sword",
+        "nameFa": "شمشیر",
+        "preset": "sword",
+        "projectileGravity": 0,
+        "projectileSpeed": 0,
+        "range": 2.4,
+        "recoilPitchDeg": 0,
+        "recoilRecoveryDeg": 0,
+        "reloadSecs": 0,
+        "reserveAmmo": 0,
+        "spreadDeg": 0,
+        "swingArcDeg": 100
+      },
+      {
+        "ammoCapacity": 1,
+        "critChance": 0.25,
+        "critMultiplier": 2,
+        "damage": 42,
+        "damageType": "physical",
+        "fireRate": 0.85,
+        "id": "bow",
+        "kind": "bow",
+        "nameEn": "Bow",
+        "nameFa": "کمان",
+        "preset": "bow",
+        "projectileGravity": 9.8,
+        "projectileSpeed": 34,
+        "range": 60,
+        "recoilPitchDeg": 0.8,
+        "recoilRecoveryDeg": 12,
+        "reloadSecs": 0.75,
+        "reserveAmmo": 16,
+        "spreadDeg": 0.4,
+        "swingArcDeg": 0
+      }
+    ]
+  },
+  "weaponKinds": [
+    "melee",
+    "hitscan",
+    "projectile",
+    "bow"
+  ],
+  "weaponPresets": [
+    {
+      "ammoCapacity": 12,
+      "critChance": 0.15,
+      "critMultiplier": 1.75,
+      "damage": 16,
+      "damageType": "physical",
+      "fireRate": 3,
+      "id": "pistol",
+      "kind": "hitscan",
+      "nameEn": "Pistol",
+      "nameFa": "کلت",
+      "preset": "pistol",
+      "projectileGravity": 0,
+      "projectileSpeed": 30,
+      "range": 40,
+      "recoilPitchDeg": 2.2,
+      "recoilRecoveryDeg": 16,
+      "reloadSecs": 1.1,
+      "reserveAmmo": 48,
+      "spreadDeg": 1.2,
+      "swingArcDeg": 90
+    },
+    {
+      "ammoCapacity": 30,
+      "critChance": 0.1,
+      "critMultiplier": 1.6,
+      "damage": 9,
+      "damageType": "physical",
+      "fireRate": 8,
+      "id": "rifle",
+      "kind": "hitscan",
+      "nameEn": "Rifle",
+      "nameFa": "تفنگ خودکار",
+      "preset": "rifle",
+      "projectileGravity": 0,
+      "projectileSpeed": 30,
+      "range": 55,
+      "recoilPitchDeg": 1.4,
+      "recoilRecoveryDeg": 20,
+      "reloadSecs": 1.8,
+      "reserveAmmo": 120,
+      "spreadDeg": 2.4,
+      "swingArcDeg": 90
+    },
+    {
+      "ammoCapacity": 0,
+      "critChance": 0.2,
+      "critMultiplier": 2,
+      "damage": 28,
+      "damageType": "physical",
+      "fireRate": 1.4,
+      "id": "sword",
+      "kind": "melee",
+      "nameEn": "Sword",
+      "nameFa": "شمشیر",
+      "preset": "sword",
+      "projectileGravity": 0,
+      "projectileSpeed": 0,
+      "range": 2.4,
+      "recoilPitchDeg": 0,
+      "recoilRecoveryDeg": 0,
+      "reloadSecs": 0,
+      "reserveAmmo": 0,
+      "spreadDeg": 0,
+      "swingArcDeg": 100
+    },
+    {
+      "ammoCapacity": 1,
+      "critChance": 0.25,
+      "critMultiplier": 2,
+      "damage": 42,
+      "damageType": "physical",
+      "fireRate": 0.85,
+      "id": "bow",
+      "kind": "bow",
+      "nameEn": "Bow",
+      "nameFa": "کمان",
+      "preset": "bow",
+      "projectileGravity": 9.8,
+      "projectileSpeed": 34,
+      "range": 60,
+      "recoilPitchDeg": 0.8,
+      "recoilRecoveryDeg": 12,
+      "reloadSecs": 0.75,
+      "reserveAmmo": 16,
+      "spreadDeg": 0.4,
+      "swingArcDeg": 0
+    }
+  ]
+}

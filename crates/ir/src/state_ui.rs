@@ -481,6 +481,11 @@ pub fn validate_state_ui(project: &Project) -> Vec<ValidationIssue> {
             var_names.insert(name);
         }
     }
+    if project.combat.is_active() {
+        for name in crate::combat::COMBAT_VARIABLE_NAMES {
+            var_names.insert(name);
+        }
+    }
     let mut widget_ids = BTreeSet::new();
     for (i, w) in cfg.hud.widgets.iter().enumerate() {
         let path = format!("stateUi.hud.widgets[{i}]");
