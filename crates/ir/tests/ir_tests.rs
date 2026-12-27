@@ -149,6 +149,12 @@ fn validation_reports_all_failure_modes_without_panicking() {
         params: BTreeMap::new(),
         sentence_fa: "x".into(),
         sentence_en: "x".into(),
+
+        cards: Vec::new(),
+        enabled: true,
+        once: false,
+        cooldown_secs: 0.0,
+        priority: 0,
     });
     // unknown licence
     project.assets[0].licence = "unknown".into();

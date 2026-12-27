@@ -169,7 +169,11 @@ fn build_project_godot(
     ));
     out.push_str("[autoload]\n\n");
     out.push_str("PlayTweaks=\"*res://scripts/live_tweaks.gd\"\n");
-    out.push_str("SettingsMenu=\"*res://scripts/settings_menu.gd\"\n\n");
+    out.push_str("SettingsMenu=\"*res://scripts/settings_menu.gd\"\n");
+    if ir::cards::has_card_stacks(project) {
+        out.push_str("CardStacks=\"*res://scripts/card_stacks.gd\"\n");
+    }
+    out.push('\n');
     out.push_str("[display]\n\n");
     out.push_str("window/size/viewport_width=1280\n");
     out.push_str("window/size/viewport_height=720\n");
@@ -580,6 +584,32 @@ pub fn generate_project(
         regenerated_scenes.push(scene.id.clone());
     }
 
+    // Stage 15: compile behavior card stacks into one deterministic GDScript
+    // autoload with source-line markers per card id.
+    let mut entity_paths: BTreeMap<String, String> = BTreeMap::new();
+    for (mapping, _) in &scene_mappings {
+        for n in &mapping.nodes {
+            entity_paths.insert(n.entity_id.clone(), n.node_path.clone());
+        }
+    }
+    let asset_paths: BTreeMap<String, String> = assets
+        .iter()
+        .filter(|(_, a)| a.exists)
+        .map(|(id, a)| (id.clone(), a.generated_path.clone()))
+        .collect();
+    let card_script = if ir::cards::has_card_stacks(project) {
+        Some(crate::gdscript::card_stacks_script(
+            project,
+            &entity_paths,
+            &asset_paths,
+        ))
+    } else {
+        None
+    };
+    if let Some(script) = &card_script {
+        files.insert("scripts/card_stacks.gd".into(), script.as_bytes().to_vec());
+    }
+
     // Clean stale scene/asset files so regenerating from scratch matches.
     let scenes_dir = out_dir.join("scenes");
     if let Ok(entries) = fs::read_dir(&scenes_dir) {
@@ -643,7 +673,7 @@ pub fn generate_project(
             );
         }
     }
-    let mapping_json = serde_json::json!({
+    let mut mapping_json = serde_json::json!({
         "schema": "triadia-codegen-mapping-v1",
         "generatedBy": format!("{GENERATED_HEADER}."),
         "product": ir::PRODUCT_NAME,
@@ -666,6 +696,42 @@ pub fn generate_project(
         "entities": entities,
         "assets": mapping_assets,
     });
+    if let Some(script) = &card_script {
+        let source_lines: Vec<&str> = script.lines().collect();
+        let mut cards_json: Vec<serde_json::Value> = Vec::new();
+        for behavior in &project.behaviors {
+            if behavior.cards.is_empty() {
+                continue;
+            }
+            for (idx, card) in behavior.cards.iter().enumerate() {
+                let marker = format!("# CARD:{}:{}", behavior.id, card.id);
+                let source_line = source_lines
+                    .iter()
+                    .position(|l| l.trim() == marker)
+                    .map(|i| i + 1);
+                let role = ir::cards::card_def(&card.card_type)
+                    .map(|d| d.role)
+                    .unwrap_or_default();
+                cards_json.push(serde_json::json!({
+                    "key": format!("{}:{}", behavior.id, card.id),
+                    "behaviorId": behavior.id,
+                    "cardId": card.id,
+                    "cardType": card.card_type,
+                    "role": role,
+                    "order": idx,
+                    "enabled": behavior.enabled && card.enabled,
+                    "breakpoint": card.breakpoint,
+                    "targetNodeId": behavior.target_node_id,
+                    "nodePath": entity_paths.get(&behavior.target_node_id),
+                    "file": "res://scripts/card_stacks.gd",
+                    "sourceLine": source_line,
+                }));
+            }
+        }
+        if !cards_json.is_empty() {
+            mapping_json["cards"] = serde_json::Value::Array(cards_json);
+        }
+    }
     let mapping_text = format!(
         "{}\n",
         serde_json::to_string_pretty(&mapping_json).unwrap_or_else(|_| "{}".into())

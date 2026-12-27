@@ -82,6 +82,12 @@ fn lighting_project() -> Project {
         params: std::collections::BTreeMap::from([("event".into(), serde_json::json!("dawn"))]),
         sentence_fa: "وقتی صبح شد".into(),
         sentence_en: "At dawn".into(),
+
+        cards: Vec::new(),
+        enabled: true,
+        once: false,
+        cooldown_secs: 0.0,
+        priority: 0,
     });
     // Add LightExt to the Sun light node (first light node).
     if let Some(sun) = p.scenes[0]

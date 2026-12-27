@@ -1,0 +1,39 @@
+{
+  "schema": "triadia-card-recipe-v1",
+  "behavior": {
+    "id": "101586b1-7e7f-5e8d-a0c0-3e186ba8f009",
+    "targetNodeId": "0b533417-c827-5cf5-b6ca-e37829cf6444",
+    "cardKind": "card_stack",
+    "params": {},
+    "sentenceFa": "همین اول بازی یک پیام کوتاه دوزبانه نشون می‌ده.",
+    "sentenceEn": "Shows a short bilingual message when the game starts.",
+    "cards": [
+      {
+        "cardType": "on_start",
+        "id": "101586b1-7e7f-5e8d-a0c0-3e186ba8f009:c1",
+        "params": {}
+      },
+      {
+        "cardType": "add_score",
+        "id": "10402ff3-f9d2-4535-8309-d91f25669264",
+        "params": {
+          "value": 1
+        }
+      },
+      {
+        "breakpoint": true,
+        "cardType": "show_dialogue",
+        "id": "101586b1-7e7f-5e8d-a0c0-3e186ba8f009:c2",
+        "params": {
+          "seconds": 2,
+          "text_en": "Welcome to the game!",
+          "text_fa": "به بازی خوش آمدی!"
+        }
+      }
+    ],
+    "enabled": true,
+    "once": true,
+    "cooldownSecs": 0,
+    "priority": 0
+  }
+}

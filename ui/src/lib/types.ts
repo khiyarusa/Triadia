@@ -132,6 +132,14 @@ export interface Scene {
   terrain?: TerrainIR | null;
 }
 
+export interface CardDef {
+  id: string;
+  cardType: string;
+  params: Record<string, unknown>;
+  enabled: boolean;
+  breakpoint: boolean;
+}
+
 export interface BehaviorDef {
   id: string;
   targetNodeId: string;
@@ -139,6 +147,11 @@ export interface BehaviorDef {
   params: Record<string, unknown>;
   sentenceFa: string;
   sentenceEn: string;
+  cards?: CardDef[];
+  enabled?: boolean;
+  once?: boolean;
+  cooldownSecs?: number;
+  priority?: number;
 }
 
 export interface AssetRef {

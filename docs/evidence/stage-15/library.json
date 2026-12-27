@@ -1,0 +1,1217 @@
+{
+  "library": [
+    {
+      "cardType": "on_start",
+      "descriptionEn": "Runs once the scene is ready at start.",
+      "descriptionFa": "همین اول کار، وقتی صحنه آماده شد اجرا می‌شه.",
+      "icon": "▶",
+      "nameEn": "When the game starts",
+      "nameFa": "وقتی بازی شروع شد",
+      "params": [],
+      "role": "trigger"
+    },
+    {
+      "cardType": "on_tick",
+      "descriptionEn": "Zero runs every frame; a positive interval is lighter.",
+      "descriptionFa": "با فاصلهٔ صفر هر فریم اجرا می‌شه؛ فاصلهٔ بیشتر سبک‌تره.",
+      "icon": "↻",
+      "nameEn": "Every frame / interval",
+      "nameFa": "هر فریم / هر چند ثانیه",
+      "params": [
+        {
+          "default": 0,
+          "descriptionEn": "Interval seconds (0 = every frame)",
+          "descriptionFa": "فاصلهٔ ثانیه (صفر یعنی هر فریم)",
+          "kind": "number",
+          "max": 60,
+          "min": 0,
+          "name": "interval",
+          "required": false
+        }
+      ],
+      "role": "trigger"
+    },
+    {
+      "cardType": "on_timer",
+      "descriptionEn": "Fires after a delay and repeats unless Run once is on.",
+      "descriptionFa": "بعد از چند ثانیه (و اگه «یک‌بار» خاموش باشه هر چند ثانیه) اجرا می‌شه.",
+      "icon": "⏱",
+      "nameEn": "When the timer ends",
+      "nameFa": "وقتی زمان تموم شد",
+      "params": [
+        {
+          "default": 1,
+          "descriptionEn": "Delay in seconds",
+          "descriptionFa": "زمان انتظار (ثانیه)",
+          "kind": "number",
+          "max": 3600,
+          "min": 0.05,
+          "name": "seconds",
+          "required": true
+        }
+      ],
+      "role": "trigger"
+    },
+    {
+      "cardType": "on_area_enter",
+      "descriptionEn": "Fires when the filtered body enters the area; adds a sphere area automatically if the node has none.",
+      "descriptionFa": "با برخورد بازیکن یا جسم فیلترشده اجرا می‌شه؛ اگه جسم ناحیه نداشته باشه خودکار ناحیهٔ کروی می‌سازه.",
+      "icon": "◎",
+      "nameEn": "When something enters the area",
+      "nameFa": "وقتی کسی وارد محدوده شد",
+      "params": [
+        {
+          "default": "player",
+          "descriptionEn": "Body group or name (empty = any)",
+          "descriptionFa": "گروه یا نام جسم (خالی یعنی همه)",
+          "kind": "text",
+          "name": "filter",
+          "required": false
+        },
+        {
+          "default": 1,
+          "descriptionEn": "Auto-area radius (m)",
+          "descriptionFa": "شعاع ناحیهٔ خودکار (متر)",
+          "kind": "number",
+          "max": 50,
+          "min": 0.1,
+          "name": "radius",
+          "required": false
+        }
+      ],
+      "role": "trigger"
+    },
+    {
+      "cardType": "on_input",
+      "descriptionEn": "Fires when an input action (such as jump or interact) is pressed.",
+      "descriptionFa": "با فشردن یک عمل ورودی (مثل jump یا interact) اجرا می‌شه.",
+      "icon": "⌨",
+      "nameEn": "When an input is pressed",
+      "nameFa": "وقتی کلید خاصی زده شد",
+      "params": [
+        {
+          "default": "interact",
+          "descriptionEn": "Input action name",
+          "descriptionFa": "نام عمل ورودی",
+          "kind": "text",
+          "name": "action",
+          "required": true
+        }
+      ],
+      "role": "trigger"
+    },
+    {
+      "cardType": "on_interact",
+      "descriptionEn": "Fires when the player is close enough and presses interact.",
+      "descriptionFa": "اگه بازیکن کنار جسم باشه و کلید تعامل زده بشه اجرا می‌شه.",
+      "icon": "✋",
+      "nameEn": "When the player interacts",
+      "nameFa": "وقتی بازیکن تعامل کرد",
+      "params": [
+        {
+          "default": "interact",
+          "descriptionEn": "Input action name",
+          "descriptionFa": "نام عمل ورودی",
+          "kind": "text",
+          "name": "action",
+          "required": false
+        },
+        {
+          "default": 3,
+          "descriptionEn": "Maximum distance (m)",
+          "descriptionFa": "حداکثر فاصله (متر)",
+          "kind": "number",
+          "max": 30,
+          "min": 0.5,
+          "name": "max_distance",
+          "required": false
+        }
+      ],
+      "role": "trigger"
+    },
+    {
+      "cardType": "on_signal",
+      "descriptionEn": "Fires when another card emits a signal with this name.",
+      "descriptionFa": "وقتی کارت دیگری سیگنالی با همین اسم بفرسته اجرا می‌شه.",
+      "icon": "⚡",
+      "nameEn": "On a custom signal",
+      "nameFa": "وقتی سیگنال آمد",
+      "params": [
+        {
+          "default": "custom",
+          "descriptionEn": "Signal name",
+          "descriptionFa": "اسم سیگنال",
+          "kind": "text",
+          "name": "signal_name",
+          "required": true
+        }
+      ],
+      "role": "trigger"
+    },
+    {
+      "cardType": "always",
+      "descriptionEn": "Always true; use when no extra check is needed.",
+      "descriptionFa": "همیشه درست است؛ برای وقتی شرط خاصی لازم نیست.",
+      "icon": "✓",
+      "nameEn": "Always",
+      "nameFa": "همیشه",
+      "params": [],
+      "role": "condition"
+    },
+    {
+      "cardType": "var_cmp",
+      "descriptionEn": "Compares a numeric variable against a value.",
+      "descriptionFa": "مقدار یک متغیر عددی را با عدد مقایسه می‌کند.",
+      "icon": "≡",
+      "nameEn": "Compare a variable",
+      "nameFa": "مقایسهٔ متغیر",
+      "params": [
+        {
+          "default": "score",
+          "descriptionEn": "Variable name",
+          "descriptionFa": "نام متغیر",
+          "kind": "variable",
+          "name": "variable",
+          "required": true
+        },
+        {
+          "default": "gte",
+          "descriptionEn": "Operator",
+          "descriptionFa": "عملگر",
+          "kind": "enum",
+          "name": "op",
+          "options": [
+            "eq",
+            "ne",
+            "gt",
+            "gte",
+            "lt",
+            "lte"
+          ],
+          "required": true
+        },
+        {
+          "default": 1,
+          "descriptionEn": "Value to compare",
+          "descriptionFa": "مقدار مقایسه",
+          "kind": "number",
+          "name": "value",
+          "required": true
+        }
+      ],
+      "role": "condition"
+    },
+    {
+      "cardType": "score_gte",
+      "descriptionEn": "True when the player's score is at least this value.",
+      "descriptionFa": "وقتی امتیاز بازیکن به این عدد رسیده باشد.",
+      "icon": "★",
+      "nameEn": "Score at least",
+      "nameFa": "امتیاز حداقل",
+      "params": [
+        {
+          "default": 1,
+          "descriptionEn": "Minimum score",
+          "descriptionFa": "حداقل امتیاز",
+          "kind": "number",
+          "max": 1000000,
+          "min": 0,
+          "name": "value",
+          "required": true
+        }
+      ],
+      "role": "condition"
+    },
+    {
+      "cardType": "entity_tag",
+      "descriptionEn": "Checks whether the target entity carries an IR tag.",
+      "descriptionFa": "بررسی می‌کند جسم هدف یکی از برچسب‌های IR را دارد.",
+      "icon": "🏷",
+      "nameEn": "Entity has tag",
+      "nameFa": "جسم این برچسب را دارد",
+      "params": [
+        {
+          "default": "",
+          "descriptionEn": "Entity",
+          "descriptionFa": "جسم",
+          "kind": "entity_ref",
+          "name": "entity",
+          "required": true
+        },
+        {
+          "default": "quest",
+          "descriptionEn": "Tag",
+          "descriptionFa": "برچسب",
+          "kind": "text",
+          "name": "tag",
+          "required": true
+        }
+      ],
+      "role": "condition"
+    },
+    {
+      "cardType": "distance_less",
+      "descriptionEn": "Checks the distance between this entity and another.",
+      "descriptionFa": "فاصلهٔ این جسم تا جسم دیگر از حد مشخص کمتر است.",
+      "icon": "↔",
+      "nameEn": "Distance under",
+      "nameFa": "فاصله کمتر از",
+      "params": [
+        {
+          "default": "",
+          "descriptionEn": "Other entity",
+          "descriptionFa": "جسم دیگر",
+          "kind": "entity_ref",
+          "name": "entity",
+          "required": true
+        },
+        {
+          "default": 3,
+          "descriptionEn": "Distance (m)",
+          "descriptionFa": "فاصله (متر)",
+          "kind": "number",
+          "max": 200,
+          "min": 0.1,
+          "name": "meters",
+          "required": true
+        }
+      ],
+      "role": "condition"
+    },
+    {
+      "cardType": "health_below",
+      "descriptionEn": "True when the player's health is below this value.",
+      "descriptionFa": "وقتی جان بازیکن از این عدد کمتر باشد.",
+      "icon": "♥",
+      "nameEn": "Health below",
+      "nameFa": "جان کمتر از",
+      "params": [
+        {
+          "default": 30,
+          "descriptionEn": "Health threshold",
+          "descriptionFa": "حد جان",
+          "kind": "number",
+          "max": 1000,
+          "min": 0,
+          "name": "value",
+          "required": true
+        }
+      ],
+      "role": "condition"
+    },
+    {
+      "cardType": "is_grounded",
+      "descriptionEn": "True when the player is standing on the floor.",
+      "descriptionFa": "وقتی بازیکن پایش روی زمین باشد.",
+      "icon": "▁",
+      "nameEn": "Is grounded",
+      "nameFa": "روی زمین است",
+      "params": [],
+      "role": "condition"
+    },
+    {
+      "cardType": "switch_on",
+      "descriptionEn": "True when the target entity's switch state is on.",
+      "descriptionFa": "وقتی وضعیت کلید جسم هدف روشن باشد.",
+      "icon": "🔘",
+      "nameEn": "Switch is on",
+      "nameFa": "کلید روشن است",
+      "params": [
+        {
+          "default": "",
+          "descriptionEn": "Switch entity (empty = self)",
+          "descriptionFa": "جسم کلید (خالی یعنی خودش)",
+          "kind": "entity_ref",
+          "name": "entity",
+          "required": false
+        }
+      ],
+      "role": "condition"
+    },
+    {
+      "cardType": "add_score",
+      "descriptionEn": "Adds to (or subtracts from) the player's score.",
+      "descriptionFa": "به امتیاز بازیکن اضافه یا کم می‌کند.",
+      "icon": "＋",
+      "nameEn": "Add score",
+      "nameFa": "امتیاز اضافه کن",
+      "params": [
+        {
+          "default": 1,
+          "descriptionEn": "Amount",
+          "descriptionFa": "مقدار",
+          "kind": "number",
+          "max": 100000,
+          "min": -100000,
+          "name": "value",
+          "required": true
+        }
+      ],
+      "role": "action"
+    },
+    {
+      "cardType": "collect_self",
+      "descriptionEn": "Awards score and removes this entity from the scene.",
+      "descriptionFa": "امتیاز می‌دهد و جسم را از صحنه برمی‌دارد.",
+      "icon": "★",
+      "nameEn": "Collect self",
+      "nameFa": "جمع‌کردنی: امتیاز و حذف",
+      "params": [
+        {
+          "default": 1,
+          "descriptionEn": "Score",
+          "descriptionFa": "امتیاز",
+          "kind": "number",
+          "max": 100000,
+          "min": -100000,
+          "name": "value",
+          "required": false
+        }
+      ],
+      "role": "action"
+    },
+    {
+      "cardType": "damage_player",
+      "descriptionEn": "Reduces player health and emits a damage event.",
+      "descriptionFa": "از جان بازیکن کم می‌کند و رویداد آسیب می‌فرستد.",
+      "icon": "✖",
+      "nameEn": "Damage player",
+      "nameFa": "به بازیکن آسیب بزن",
+      "params": [
+        {
+          "default": 10,
+          "descriptionEn": "Damage amount",
+          "descriptionFa": "میزان آسیب",
+          "kind": "number",
+          "max": 1000,
+          "min": 1,
+          "name": "amount",
+          "required": true
+        }
+      ],
+      "role": "action"
+    },
+    {
+      "cardType": "heal_player",
+      "descriptionEn": "Restores player health up to 100.",
+      "descriptionFa": "به جان بازیکن اضافه می‌کند (حداکثر ۱۰۰).",
+      "icon": "✚",
+      "nameEn": "Heal player",
+      "nameFa": "جان بازیکن را زیاد کن",
+      "params": [
+        {
+          "default": 10,
+          "descriptionEn": "Heal amount",
+          "descriptionFa": "میزان درمان",
+          "kind": "number",
+          "max": 1000,
+          "min": 1,
+          "name": "amount",
+          "required": true
+        }
+      ],
+      "role": "action"
+    },
+    {
+      "cardType": "launch_player",
+      "descriptionEn": "Adds an impulse to the player's velocity for jump pads.",
+      "descriptionFa": "به سرعت بازیکن ضربه می‌زند؛ برای چشمهٔ پرش یا پد خوبه.",
+      "icon": "⇧",
+      "nameEn": "Launch player",
+      "nameFa": "پرش/پرتاب بازیکن",
+      "params": [
+        {
+          "default": 0,
+          "descriptionEn": "Impulse X",
+          "descriptionFa": "ضربه X",
+          "kind": "number",
+          "name": "impulse_x",
+          "required": false
+        },
+        {
+          "default": 7,
+          "descriptionEn": "Impulse Y",
+          "descriptionFa": "ضربه Y",
+          "kind": "number",
+          "name": "impulse_y",
+          "required": false
+        },
+        {
+          "default": 0,
+          "descriptionEn": "Impulse Z",
+          "descriptionFa": "ضربه Z",
+          "kind": "number",
+          "name": "impulse_z",
+          "required": false
+        }
+      ],
+      "role": "action"
+    },
+    {
+      "cardType": "teleport_player",
+      "descriptionEn": "Moves the player to a position.",
+      "descriptionFa": "بازیکن را به مکان مشخص می‌برد.",
+      "icon": "➜",
+      "nameEn": "Teleport player",
+      "nameFa": "انتقال بازیکن",
+      "params": [
+        {
+          "default": 0,
+          "descriptionEn": "X",
+          "descriptionFa": "X",
+          "kind": "number",
+          "name": "x",
+          "required": false
+        },
+        {
+          "default": 1,
+          "descriptionEn": "Y",
+          "descriptionFa": "Y",
+          "kind": "number",
+          "name": "y",
+          "required": false
+        },
+        {
+          "default": 0,
+          "descriptionEn": "Z",
+          "descriptionFa": "Z",
+          "kind": "number",
+          "name": "z",
+          "required": false
+        }
+      ],
+      "role": "action"
+    },
+    {
+      "cardType": "respawn_player",
+      "descriptionEn": "Sends the player back to the last checkpoint/spawn.",
+      "descriptionFa": "بازیکن را به آخرین نقطهٔ شروع برمی‌گرداند.",
+      "icon": "↺",
+      "nameEn": "Respawn player",
+      "nameFa": "شروع دوبارهٔ بازیکن",
+      "params": [],
+      "role": "action"
+    },
+    {
+      "cardType": "spawn_entity",
+      "descriptionEn": "Copies a template entity into the scene; the template must not be this entity.",
+      "descriptionFa": "از یک جسم قالب توی صحنه کپی می‌سازد. جسم قالب نباید خود همین جسم باشد.",
+      "icon": "⧉",
+      "nameEn": "Spawn entity",
+      "nameFa": "ساختن نمونه از جسم",
+      "params": [
+        {
+          "default": "",
+          "descriptionEn": "Template entity",
+          "descriptionFa": "جسم قالب",
+          "kind": "entity_ref",
+          "name": "entity",
+          "required": true
+        },
+        {
+          "default": 0,
+          "descriptionEn": "Offset X",
+          "descriptionFa": "جابه‌جایی X",
+          "kind": "number",
+          "name": "offset_x",
+          "required": false
+        },
+        {
+          "default": 0,
+          "descriptionEn": "Offset Y",
+          "descriptionFa": "جابه‌جایی Y",
+          "kind": "number",
+          "name": "offset_y",
+          "required": false
+        },
+        {
+          "default": 0,
+          "descriptionEn": "Offset Z",
+          "descriptionFa": "جابه‌جایی Z",
+          "kind": "number",
+          "name": "offset_z",
+          "required": false
+        }
+      ],
+      "role": "action"
+    },
+    {
+      "cardType": "start_timer",
+      "descriptionEn": "Emits a timer signal after a delay.",
+      "descriptionFa": "بعد از این زمان سیگنال تایمر می‌فرستد.",
+      "icon": "⏱",
+      "nameEn": "Start timer",
+      "nameFa": "شروع تایمر",
+      "params": [
+        {
+          "default": "timer",
+          "descriptionEn": "Timer id",
+          "descriptionFa": "شناسهٔ تایمر",
+          "kind": "text",
+          "name": "timer_id",
+          "required": true
+        },
+        {
+          "default": 2,
+          "descriptionEn": "Seconds",
+          "descriptionFa": "زمان (ثانیه)",
+          "kind": "number",
+          "max": 3600,
+          "min": 0.05,
+          "name": "seconds",
+          "required": true
+        }
+      ],
+      "role": "action"
+    },
+    {
+      "cardType": "open_door",
+      "descriptionEn": "Hides and disables the door entity; empty targets self.",
+      "descriptionFa": "جسم در را پنهان و غیرفعال می‌کند؛ خالی بذاری خود همین جسم.",
+      "icon": "🚪",
+      "nameEn": "Open door",
+      "nameFa": "باز کردن در",
+      "params": [
+        {
+          "default": "",
+          "descriptionEn": "Door entity",
+          "descriptionFa": "جسم در",
+          "kind": "entity_ref",
+          "name": "entity",
+          "required": false
+        }
+      ],
+      "role": "action"
+    },
+    {
+      "cardType": "close_door",
+      "descriptionEn": "Shows the door entity again.",
+      "descriptionFa": "جسم در را دوباره نشان می‌دهد.",
+      "icon": "🚪",
+      "nameEn": "Close door",
+      "nameFa": "بستن در",
+      "params": [
+        {
+          "default": "",
+          "descriptionEn": "Door entity",
+          "descriptionFa": "جسم در",
+          "kind": "entity_ref",
+          "name": "entity",
+          "required": false
+        }
+      ],
+      "role": "action"
+    },
+    {
+      "cardType": "toggle_switch",
+      "descriptionEn": "Flips the target entity's switch state.",
+      "descriptionFa": "وضعیت روشن/خاموش کلید را برعکس می‌کند.",
+      "icon": "🔘",
+      "nameEn": "Toggle switch",
+      "nameFa": "کلید را عوض کن",
+      "params": [
+        {
+          "default": "",
+          "descriptionEn": "Switch entity (empty = self)",
+          "descriptionFa": "جسم کلید (خالی یعنی خودش)",
+          "kind": "entity_ref",
+          "name": "entity",
+          "required": false
+        }
+      ],
+      "role": "action"
+    },
+    {
+      "cardType": "set_switch",
+      "descriptionEn": "Sets the target entity's switch state.",
+      "descriptionFa": "کلید را روشن یا خاموش می‌کند.",
+      "icon": "🔘",
+      "nameEn": "Set switch",
+      "nameFa": "کلید را تنظیم کن",
+      "params": [
+        {
+          "default": "",
+          "descriptionEn": "Switch entity (empty = self)",
+          "descriptionFa": "جسم کلید (خالی یعنی خودش)",
+          "kind": "entity_ref",
+          "name": "entity",
+          "required": false
+        },
+        {
+          "default": true,
+          "descriptionEn": "On",
+          "descriptionFa": "روشن باشد",
+          "kind": "bool",
+          "name": "on",
+          "required": false
+        }
+      ],
+      "role": "action"
+    },
+    {
+      "cardType": "show_dialogue",
+      "descriptionEn": "Shows a short bilingual message (dialogue stub).",
+      "descriptionFa": "پیام کوتاه دوزبانه نشان می‌دهد (نمایشی پایه).",
+      "icon": "💬",
+      "nameEn": "Show dialogue",
+      "nameFa": "نمایش دیالوگ",
+      "params": [
+        {
+          "default": "سلام!",
+          "descriptionEn": "Persian text",
+          "descriptionFa": "متن فارسی",
+          "kind": "text",
+          "name": "text_fa",
+          "required": true
+        },
+        {
+          "default": "Hello!",
+          "descriptionEn": "English text",
+          "descriptionFa": "English text",
+          "kind": "text",
+          "name": "text_en",
+          "required": true
+        },
+        {
+          "default": 2,
+          "descriptionEn": "Seconds",
+          "descriptionFa": "مدت (ثانیه)",
+          "kind": "number",
+          "max": 20,
+          "min": 0.5,
+          "name": "seconds",
+          "required": false
+        }
+      ],
+      "role": "action"
+    },
+    {
+      "cardType": "win_game",
+      "descriptionEn": "Shows the win message.",
+      "descriptionFa": "پیام برد را نشان می‌دهد.",
+      "icon": "🏁",
+      "nameEn": "Win game",
+      "nameFa": "برد بازی",
+      "params": [],
+      "role": "action"
+    },
+    {
+      "cardType": "lose_game",
+      "descriptionEn": "Shows the lose message.",
+      "descriptionFa": "پیام باخت را نشان می‌دهد.",
+      "icon": "☠",
+      "nameEn": "Lose game",
+      "nameFa": "باخت بازی",
+      "params": [],
+      "role": "action"
+    },
+    {
+      "cardType": "move_entity",
+      "descriptionEn": "Smoothly moves an entity to a new position.",
+      "descriptionFa": "جسم را در مدت مشخص به مکان تازه می‌برد.",
+      "icon": "➜",
+      "nameEn": "Move entity",
+      "nameFa": "جابه‌جایی جسم",
+      "params": [
+        {
+          "default": "",
+          "descriptionEn": "Entity",
+          "descriptionFa": "جسم",
+          "kind": "entity_ref",
+          "name": "entity",
+          "required": true
+        },
+        {
+          "default": 0,
+          "descriptionEn": "X",
+          "descriptionFa": "X",
+          "kind": "number",
+          "name": "x",
+          "required": false
+        },
+        {
+          "default": 0,
+          "descriptionEn": "Y",
+          "descriptionFa": "Y",
+          "kind": "number",
+          "name": "y",
+          "required": false
+        },
+        {
+          "default": 0,
+          "descriptionEn": "Z",
+          "descriptionFa": "Z",
+          "kind": "number",
+          "name": "z",
+          "required": false
+        },
+        {
+          "default": 1,
+          "descriptionEn": "Seconds",
+          "descriptionFa": "مدت (ثانیه)",
+          "kind": "number",
+          "max": 60,
+          "min": 0.05,
+          "name": "seconds",
+          "required": false
+        }
+      ],
+      "role": "action"
+    },
+    {
+      "cardType": "patrol_entity",
+      "descriptionEn": "Moves the entity back and forth between two points (empty = self).",
+      "descriptionFa": "جسم بین دو نقطه جلو و عقب می‌رود (خالی یعنی خودش).",
+      "icon": "↔",
+      "nameEn": "Patrol entity",
+      "nameFa": "گشت‌زنی جسم",
+      "params": [
+        {
+          "default": "",
+          "descriptionEn": "Entity (empty = self)",
+          "descriptionFa": "جسم (خالی یعنی خودش)",
+          "kind": "entity_ref",
+          "name": "entity",
+          "required": false
+        },
+        {
+          "default": 3,
+          "descriptionEn": "Travel X",
+          "descriptionFa": "مسافت X",
+          "kind": "number",
+          "name": "x",
+          "required": false
+        },
+        {
+          "default": 0,
+          "descriptionEn": "Travel Y",
+          "descriptionFa": "مسافت Y",
+          "kind": "number",
+          "name": "y",
+          "required": false
+        },
+        {
+          "default": 0,
+          "descriptionEn": "Travel Z",
+          "descriptionFa": "مسافت Z",
+          "kind": "number",
+          "name": "z",
+          "required": false
+        },
+        {
+          "default": 1.5,
+          "descriptionEn": "Speed",
+          "descriptionFa": "سرعت",
+          "kind": "number",
+          "max": 50,
+          "min": 0.05,
+          "name": "speed",
+          "required": false
+        },
+        {
+          "default": 1,
+          "descriptionEn": "Pause (s)",
+          "descriptionFa": "توقف (ثانیه)",
+          "kind": "number",
+          "max": 60,
+          "min": 0,
+          "name": "pause",
+          "required": false
+        }
+      ],
+      "role": "action"
+    },
+    {
+      "cardType": "set_var",
+      "descriptionEn": "Sets a numeric variable.",
+      "descriptionFa": "یک متغیر عددی را مقدار می‌دهد.",
+      "icon": "=",
+      "nameEn": "Set variable",
+      "nameFa": "تنظیم متغیر",
+      "params": [
+        {
+          "default": "state",
+          "descriptionEn": "Variable name",
+          "descriptionFa": "نام متغیر",
+          "kind": "variable",
+          "name": "variable",
+          "required": true
+        },
+        {
+          "default": 1,
+          "descriptionEn": "Value",
+          "descriptionFa": "مقدار",
+          "kind": "number",
+          "name": "value",
+          "required": true
+        }
+      ],
+      "role": "action"
+    },
+    {
+      "cardType": "add_var",
+      "descriptionEn": "Adds to a numeric variable.",
+      "descriptionFa": "به یک متغیر عددی اضافه یا کم می‌کند.",
+      "icon": "±",
+      "nameEn": "Add to variable",
+      "nameFa": "اضافه به متغیر",
+      "params": [
+        {
+          "default": "state",
+          "descriptionEn": "Variable name",
+          "descriptionFa": "نام متغیر",
+          "kind": "variable",
+          "name": "variable",
+          "required": true
+        },
+        {
+          "default": 1,
+          "descriptionEn": "Delta",
+          "descriptionFa": "تغییر",
+          "kind": "number",
+          "name": "delta",
+          "required": true
+        }
+      ],
+      "role": "action"
+    },
+    {
+      "cardType": "play_sound",
+      "descriptionEn": "Plays a project audio asset.",
+      "descriptionFa": "یک دارایی صوتی پروژه را پخش می‌کند.",
+      "icon": "♪",
+      "nameEn": "Play sound",
+      "nameFa": "پخش صدا",
+      "params": [
+        {
+          "default": "",
+          "descriptionEn": "Audio asset",
+          "descriptionFa": "دارایی صدا",
+          "kind": "asset_ref",
+          "name": "asset_id",
+          "required": true
+        }
+      ],
+      "role": "action"
+    },
+    {
+      "cardType": "play_animation",
+      "descriptionEn": "Plays an animation on the entity if it has an AnimationPlayer.",
+      "descriptionFa": "انیمیشن جسم را (اگه AnimationPlayer داشته باشد) پخش می‌کند.",
+      "icon": "▶",
+      "nameEn": "Play animation",
+      "nameFa": "پخش انیمیشن",
+      "params": [
+        {
+          "default": "",
+          "descriptionEn": "Entity",
+          "descriptionFa": "جسم",
+          "kind": "entity_ref",
+          "name": "entity",
+          "required": true
+        },
+        {
+          "default": "default",
+          "descriptionEn": "Animation name",
+          "descriptionFa": "نام انیمیشن",
+          "kind": "text",
+          "name": "name",
+          "required": true
+        }
+      ],
+      "role": "action"
+    },
+    {
+      "cardType": "emit_signal",
+      "descriptionEn": "Emits a custom signal for other stacks.",
+      "descriptionFa": "سیگنال سفارشی می‌فرستد تا کارت‌های دیگر اجرا بشن.",
+      "icon": "⚡",
+      "nameEn": "Emit signal",
+      "nameFa": "فرستادن سیگنال",
+      "params": [
+        {
+          "default": "custom",
+          "descriptionEn": "Signal name",
+          "descriptionFa": "اسم سیگنال",
+          "kind": "text",
+          "name": "signal_name",
+          "required": true
+        }
+      ],
+      "role": "action"
+    }
+  ],
+  "maxPerProject": 200,
+  "maxPerStack": 32,
+  "recipes": [
+    {
+      "cardKind": "collectible",
+      "cards": [
+        {
+          "cardType": "on_area_enter",
+          "id": "",
+          "params": {
+            "filter": "player",
+            "radius": 1
+          }
+        },
+        {
+          "cardType": "collect_self",
+          "id": "",
+          "params": {
+            "value": 1
+          }
+        }
+      ],
+      "descriptionEn": "Adds score and removes the coin when the player touches it.",
+      "descriptionFa": "با برخورد بازیکن، امتیاز اضافه می‌شه و سکه برداشته می‌شه.",
+      "id": "collect_coin",
+      "nameEn": "Collect a coin",
+      "nameFa": "جمع کردن سکه"
+    },
+    {
+      "cardKind": "goal_win",
+      "cards": [
+        {
+          "cardType": "on_area_enter",
+          "id": "",
+          "params": {
+            "filter": "player",
+            "radius": 1
+          }
+        },
+        {
+          "cardType": "win_game",
+          "id": "",
+          "params": {}
+        }
+      ],
+      "descriptionEn": "Ends the level with a win when the player reaches the flag.",
+      "descriptionFa": "وقتی بازیکن به پرچم رسید، مرحله تموم می‌شه.",
+      "id": "goal_win",
+      "nameEn": "Win at the goal",
+      "nameFa": "برد با رسیدن به پرچم"
+    },
+    {
+      "cardKind": "card_stack",
+      "cards": [
+        {
+          "cardType": "on_area_enter",
+          "id": "",
+          "params": {
+            "filter": "player",
+            "radius": 1.2
+          }
+        },
+        {
+          "cardType": "launch_player",
+          "id": "",
+          "params": {
+            "impulse_x": 0,
+            "impulse_y": 8,
+            "impulse_z": 0
+          }
+        }
+      ],
+      "descriptionEn": "Launches the player upward when they enter the area.",
+      "descriptionFa": "وقتی بازیکن وارد محدوده شد، به بالا پرت می‌شه.",
+      "id": "jump_pad",
+      "nameEn": "Jump pad",
+      "nameFa": "پد پرش"
+    },
+    {
+      "cardKind": "card_stack",
+      "cards": [
+        {
+          "cardType": "on_area_enter",
+          "id": "",
+          "params": {
+            "filter": "player",
+            "radius": 1
+          }
+        },
+        {
+          "cardType": "damage_player",
+          "id": "",
+          "params": {
+            "amount": 20
+          }
+        },
+        {
+          "cardType": "respawn_player",
+          "id": "",
+          "params": {}
+        }
+      ],
+      "descriptionEn": "Damages the player and respawns them on touch.",
+      "descriptionFa": "برخورد با این جسم به بازیکن آسیب می‌زنه و برش می‌گردونه.",
+      "id": "damage_hazard",
+      "nameEn": "Hazard damage and respawn",
+      "nameFa": "خطر آسیب و برگشت"
+    },
+    {
+      "cardKind": "card_stack",
+      "cards": [
+        {
+          "cardType": "on_timer",
+          "id": "",
+          "params": {
+            "seconds": 3
+          }
+        },
+        {
+          "cardType": "health_below",
+          "id": "",
+          "params": {
+            "value": 100
+          }
+        },
+        {
+          "cardType": "heal_player",
+          "id": "",
+          "params": {
+            "amount": 10
+          }
+        }
+      ],
+      "descriptionEn": "Heals the player every 3 seconds when health is below full.",
+      "descriptionFa": "هر ۳ ثانیه اگه جان بازیکن کم باشه کمی درمانش می‌کنه.",
+      "id": "heal_zone",
+      "nameEn": "Healing zone",
+      "nameFa": "ناحیهٔ درمان"
+    },
+    {
+      "cardKind": "card_stack",
+      "cards": [
+        {
+          "cardType": "on_start",
+          "id": "",
+          "params": {}
+        },
+        {
+          "cardType": "patrol_entity",
+          "id": "",
+          "params": {
+            "entity": "",
+            "pause": 1,
+            "speed": 1.5,
+            "x": 3,
+            "y": 0,
+            "z": 0
+          }
+        }
+      ],
+      "descriptionEn": "Moves the enemy back and forth between two points from the start.",
+      "descriptionFa": "دشمن از اول بازی بین دو نقطه جلو و عقب می‌ره.",
+      "id": "patrol_enemy",
+      "nameEn": "Enemy patrol (simple)",
+      "nameFa": "گشت دشمن (ساده)"
+    },
+    {
+      "cardKind": "card_stack",
+      "cards": [
+        {
+          "cardType": "on_timer",
+          "id": "",
+          "params": {
+            "seconds": 1.5
+          }
+        },
+        {
+          "cardType": "open_door",
+          "id": "",
+          "params": {
+            "entity": ""
+          }
+        }
+      ],
+      "descriptionEn": "Opens (hides) the door after 1.5 seconds.",
+      "descriptionFa": "بعد از ۱٫۵ ثانیه در باز (پنهان) می‌شه.",
+      "id": "timer_door",
+      "nameEn": "Timed door",
+      "nameFa": "در با تایمر"
+    },
+    {
+      "cardKind": "card_stack",
+      "cards": [
+        {
+          "cardType": "on_area_enter",
+          "id": "",
+          "params": {
+            "filter": "player",
+            "radius": 1
+          }
+        },
+        {
+          "cardType": "toggle_switch",
+          "id": "",
+          "params": {
+            "entity": ""
+          }
+        },
+        {
+          "cardType": "show_dialogue",
+          "id": "",
+          "params": {
+            "seconds": 1,
+            "text_en": "Switch toggled",
+            "text_fa": "کلید عوض شد"
+          }
+        }
+      ],
+      "descriptionEn": "Flips the switch each time the player enters the area.",
+      "descriptionFa": "هر بار بازیکن وارد محدوده شد، کلید عوض می‌شه.",
+      "id": "switch_toggle",
+      "nameEn": "Toggle switch",
+      "nameFa": "کلید روشن/خاموش"
+    },
+    {
+      "cardKind": "card_stack",
+      "cards": [
+        {
+          "cardType": "on_start",
+          "id": "",
+          "params": {}
+        },
+        {
+          "cardType": "show_dialogue",
+          "id": "",
+          "params": {
+            "seconds": 2,
+            "text_en": "Welcome to the game!",
+            "text_fa": "به بازی خوش آمدی!"
+          }
+        }
+      ],
+      "descriptionEn": "Shows a short bilingual message when the game starts.",
+      "descriptionFa": "همین اول بازی یک پیام کوتاه دوزبانه نشون می‌ده.",
+      "id": "dialogue_intro",
+      "nameEn": "Intro dialogue",
+      "nameFa": "دیالوگ شروع بازی"
+    },
+    {
+      "cardKind": "card_stack",
+      "cards": [
+        {
+          "cardType": "on_area_enter",
+          "id": "",
+          "params": {
+            "filter": "player",
+            "radius": 1
+          }
+        },
+        {
+          "cardType": "lose_game",
+          "id": "",
+          "params": {}
+        }
+      ],
+      "descriptionEn": "Shows the lose message when the player enters the trap.",
+      "descriptionFa": "وقتی بازیکن وارد تله شد، پیام باخت نشون داده می‌شه.",
+      "id": "lose_trap",
+      "nameEn": "Lose trap",
+      "nameFa": "تلهٔ باخت"
+    }
+  ],
+  "schema": "triadia-card-recipe-v1"
+}

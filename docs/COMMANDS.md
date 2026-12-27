@@ -165,3 +165,20 @@ are rejected from outside. `POST /api/snap` exposes the shared Rust snap engine.
 Agent actors need explicit confirmation (`CONFIRMATION_REQUIRED` fa/en) for
 these global graphics transactions; human edits remain one Undo step. Diff
 shows preset + advanced field changes and human fa/en summaries.
+
+
+## Stage 15 commands — behavior card stacks
+
+- `insertCardRecipe { recipeId, targetNodeId, seed? }` — deterministic starter
+  recipe stack; inverse removes the new stack.
+- `addCard { behaviorId, card, index? }` / `removeCard { behaviorId, cardId }` /
+  `removeCardFromStack { behaviorId, cardId, }` / `updateCard { behaviorId, card }`
+  / `reorderCards { behaviorId, cardIds }`
+- `setCardEnabled { behaviorId, cardId, enabled }`,
+  `setCardBreakpoint { behaviorId, cardId, breakpoint }`
+- `setBehaviorRuntime { behaviorId, enabled?, once?, cooldownSecs?, priority? }`
+
+All have exact pre-state inverses; card errors are fa/en validation issues
+(`CARD_*`). Card deletion commands are confirmation-worthy for users; for agent
+actors, composing/editing/removing stacks and inserting recipes require
+`CONFIRMATION_REQUIRED` confirmation. Preview Diff reports card stack changes.

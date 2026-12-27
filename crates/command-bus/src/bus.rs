@@ -178,7 +178,7 @@ impl Transaction {
         }
         // Agent changes to global graphics settings are broad-scope and need
         // an explicit user confirmation; human edits stay one-step undoable.
-        self.actor.kind == "agent"
+        if self.actor.kind == "agent"
             && self.commands.iter().any(|c| {
                 matches!(
                     c,
@@ -186,8 +186,25 @@ impl Transaction {
                         | Command::SetPresetKeepAdvanced { .. }
                         | Command::SetAdvancedGraphics { .. }
                         | Command::ResetAdvancedGraphics {}
+                        | Command::RemoveBehaviorCard { .. }
+                        | Command::InsertCardRecipe { .. }
+                        | Command::AddCard { .. }
+                        | Command::RemoveCard { .. }
+                        | Command::UpdateCard { .. }
+                        | Command::ReorderCards { .. }
+                        | Command::SetCardEnabled { .. }
+                        | Command::SetCardBreakpoint { .. }
+                        | Command::SetBehaviorRuntime { .. }
+                ) || matches!(
+                    c,
+                    Command::AddBehaviorCard { behavior } | Command::SetBehaviorCard { behavior }
+                        if !behavior.cards.is_empty()
                 )
             })
+        {
+            return true;
+        }
+        false
     }
 
     pub fn confirmation(&self) -> Confirmation {
@@ -1289,6 +1306,352 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
                     )
                 })?;
             let old = std::mem::replace(&mut project.behaviors[idx], behavior.clone());
+            Ok(vec![Command::SetBehaviorCard { behavior: old }])
+        }
+        Command::RemoveCardFromStack {
+            behavior_id,
+            card_id,
+        } => {
+            let idx = project
+                .behaviors
+                .iter()
+                .position(|b| &b.id == behavior_id)
+                .ok_or_else(|| {
+                    BusError::new(
+                        "BEHAVIOR_NOT_FOUND",
+                        format!("پشتهٔ کارت «{behavior_id}» پیدا نشد."),
+                        format!("Card stack \"{behavior_id}\" was not found."),
+                        "فهرست کارت‌ها رو تازه کن.",
+                        "Refresh the card list.",
+                    )
+                })?;
+            let old = project.behaviors[idx].clone();
+            let pos = project.behaviors[idx]
+                .cards
+                .iter()
+                .position(|c| &c.id == card_id)
+                .ok_or_else(|| {
+                    BusError::new(
+                        "CARD_NOT_FOUND",
+                        format!("کارت «{card_id}» در این پشته پیدا نشد."),
+                        format!("Card \"{card_id}\" was not found in this stack."),
+                        "فهرست کارت‌ها رو تازه کن.",
+                        "Refresh the card list.",
+                    )
+                })?;
+            project.behaviors[idx].cards.remove(pos);
+            Ok(vec![Command::SetBehaviorCard { behavior: old }])
+        }
+        Command::InsertCardRecipe {
+            recipe_id,
+            target_node_id,
+            seed,
+        } => {
+            let behavior = ir::cards::build_recipe_behavior(recipe_id, target_node_id, seed)
+                .ok_or_else(|| {
+                    BusError::new(
+                        "CARD_RECIPE_UNKNOWN",
+                        format!("دستور کارت «{recipe_id}» شناخته نشد."),
+                        format!("Card recipe \"{recipe_id}\" was not found."),
+                        "از فهرست دستورهای آماده یکی رو انتخاب کن.",
+                        "Pick one of the starter recipes from the list.",
+                    )
+                })?;
+            if project.behaviors.iter().any(|b| b.id == behavior.id) {
+                return Err(BusError::new(
+                    "DUPLICATE_BEHAVIOR_ID",
+                    "این دفتر کارت از قبل هست.",
+                    "This behavior card stack already exists.",
+                    "دوباره با شناسهٔ تازه امتحان کن.",
+                    "Try again with a fresh seed.",
+                ));
+            }
+            let target_exists = project
+                .scenes
+                .iter()
+                .any(|s| s.nodes.iter().any(|n| n.id == *target_node_id))
+                || project
+                    .prefabs
+                    .iter()
+                    .any(|p| p.nodes.iter().any(|n| n.id == *target_node_id));
+            if !target_exists {
+                return Err(BusError::new(
+                    "CARD_TARGET_MISSING",
+                    "جسمی که کارت روش می‌شینه پیدا نشد.",
+                    "The target entity for the card stack was not found.",
+                    "یک جسم موجود در صحنه انتخاب کن.",
+                    "Pick an existing entity in the scene.",
+                ));
+            }
+            project.behaviors.push(behavior.clone());
+            Ok(vec![Command::RemoveBehaviorCard {
+                behavior_id: behavior.id,
+            }])
+        }
+        Command::AddCard {
+            behavior_id,
+            card,
+            index,
+        } => {
+            let behavior = project
+                .behaviors
+                .iter_mut()
+                .find(|b| &b.id == behavior_id)
+                .ok_or_else(|| {
+                    BusError::new(
+                        "BEHAVIOR_NOT_FOUND",
+                        "دفتر کارت پیدا نشد.",
+                        "That behavior card stack was not found.",
+                        "فهرست رفتارها رو تازه کن.",
+                        "Refresh the behavior list.",
+                    )
+                })?;
+            if behavior.cards.iter().any(|c| c.id == card.id) {
+                return Err(BusError::new(
+                    "CARD_ID_DUPLICATE",
+                    "این کارت با همین شناسه در دفتر هست.",
+                    "A card with this id already exists in the stack.",
+                    "یک کارت تازه اضافه کن.",
+                    "Add a fresh card.",
+                ));
+            }
+            let at = index
+                .unwrap_or(behavior.cards.len())
+                .min(behavior.cards.len());
+            behavior.cards.insert(at, card.clone());
+            Ok(vec![Command::RemoveCard {
+                behavior_id: behavior_id.clone(),
+                card_id: card.id.clone(),
+            }])
+        }
+        Command::RemoveCard {
+            behavior_id,
+            card_id,
+        } => {
+            let behavior = project
+                .behaviors
+                .iter_mut()
+                .find(|b| &b.id == behavior_id)
+                .ok_or_else(|| {
+                    BusError::new(
+                        "BEHAVIOR_NOT_FOUND",
+                        "دفتر کارت پیدا نشد.",
+                        "That behavior card stack was not found.",
+                        "فهرست رفتارها رو تازه کن.",
+                        "Refresh the behavior list.",
+                    )
+                })?;
+            let idx = behavior
+                .cards
+                .iter()
+                .position(|c| &c.id == card_id)
+                .ok_or_else(|| {
+                    BusError::new(
+                        "CARD_NOT_FOUND",
+                        "کارت موردنظر در این دفتر نیست.",
+                        "That card is not in this stack.",
+                        "فهرست کارت‌ها رو تازه کن.",
+                        "Refresh the card stack.",
+                    )
+                })?;
+            let removed = behavior.cards.remove(idx);
+            Ok(vec![Command::AddCard {
+                behavior_id: behavior_id.clone(),
+                card: removed,
+                index: Some(idx),
+            }])
+        }
+        Command::UpdateCard { behavior_id, card } => {
+            let behavior = project
+                .behaviors
+                .iter_mut()
+                .find(|b| &b.id == behavior_id)
+                .ok_or_else(|| {
+                    BusError::new(
+                        "BEHAVIOR_NOT_FOUND",
+                        "دفتر کارت پیدا نشد.",
+                        "That behavior card stack was not found.",
+                        "فهرست رفتارها رو تازه کن.",
+                        "Refresh the behavior list.",
+                    )
+                })?;
+            let slot = behavior
+                .cards
+                .iter_mut()
+                .find(|c| c.id == card.id)
+                .ok_or_else(|| {
+                    BusError::new(
+                        "CARD_NOT_FOUND",
+                        "کارت موردنظر در این دفتر نیست.",
+                        "That card is not in this stack.",
+                        "فهرست کارت‌ها رو تازه کن.",
+                        "Refresh the card stack.",
+                    )
+                })?;
+            let old = std::mem::replace(slot, card.clone());
+            Ok(vec![Command::UpdateCard {
+                behavior_id: behavior_id.clone(),
+                card: old,
+            }])
+        }
+        Command::ReorderCards {
+            behavior_id,
+            card_ids,
+        } => {
+            let behavior = project
+                .behaviors
+                .iter_mut()
+                .find(|b| &b.id == behavior_id)
+                .ok_or_else(|| {
+                    BusError::new(
+                        "BEHAVIOR_NOT_FOUND",
+                        "دفتر کارت پیدا نشد.",
+                        "That behavior card stack was not found.",
+                        "فهرست رفتارها رو تازه کن.",
+                        "Refresh the behavior list.",
+                    )
+                })?;
+            let old_ids: Vec<String> = behavior.cards.iter().map(|c| c.id.clone()).collect();
+            let old_set: BTreeSet<&str> = old_ids.iter().map(|s| s.as_str()).collect();
+            let new_set: BTreeSet<&str> = card_ids.iter().map(|s| s.as_str()).collect();
+            if old_set != new_set || card_ids.len() != old_ids.len() {
+                return Err(BusError::new(
+                    "CARD_REORDER",
+                    "ترتیب تازه باید دقیقاً همهٔ کارت‌های همین دفتر رو داشته باشه.",
+                    "The new order must contain exactly the cards of this stack.",
+                    "فهرست کارت‌ها رو تازه کن و دوباره بچین.",
+                    "Refresh the stack and reorder again.",
+                ));
+            }
+            let mut old_cards = behavior.cards.clone();
+            let mut new_cards = Vec::with_capacity(card_ids.len());
+            for id in card_ids {
+                let pos = old_cards.iter().position(|c| &c.id == id).ok_or_else(|| {
+                    BusError::new(
+                        "CARD_REORDER",
+                        "یکی از کارت‌های ترتیب تازه پیدا نشد.",
+                        "One card in the new order was not found.",
+                        "فهرست کارت‌ها رو تازه کن.",
+                        "Refresh the stack.",
+                    )
+                })?;
+                new_cards.push(old_cards.remove(pos));
+            }
+            behavior.cards = new_cards;
+            Ok(vec![Command::ReorderCards {
+                behavior_id: behavior_id.clone(),
+                card_ids: old_ids,
+            }])
+        }
+        Command::SetCardEnabled {
+            behavior_id,
+            card_id,
+            enabled,
+        } => {
+            let behavior = project
+                .behaviors
+                .iter_mut()
+                .find(|b| &b.id == behavior_id)
+                .ok_or_else(|| {
+                    BusError::new(
+                        "BEHAVIOR_NOT_FOUND",
+                        "دفتر کارت پیدا نشد.",
+                        "That behavior card stack was not found.",
+                        "فهرست رفتارها رو تازه کن.",
+                        "Refresh the behavior list.",
+                    )
+                })?;
+            let card = behavior
+                .cards
+                .iter_mut()
+                .find(|c| &c.id == card_id)
+                .ok_or_else(|| {
+                    BusError::new(
+                        "CARD_NOT_FOUND",
+                        "کارت موردنظر در این دفتر نیست.",
+                        "That card is not in this stack.",
+                        "فهرست کارت‌ها رو تازه کن.",
+                        "Refresh the card stack.",
+                    )
+                })?;
+            let old = std::mem::replace(&mut card.enabled, *enabled);
+            Ok(vec![Command::SetCardEnabled {
+                behavior_id: behavior_id.clone(),
+                card_id: card_id.clone(),
+                enabled: old,
+            }])
+        }
+        Command::SetCardBreakpoint {
+            behavior_id,
+            card_id,
+            breakpoint,
+        } => {
+            let behavior = project
+                .behaviors
+                .iter_mut()
+                .find(|b| &b.id == behavior_id)
+                .ok_or_else(|| {
+                    BusError::new(
+                        "BEHAVIOR_NOT_FOUND",
+                        "دفتر کارت پیدا نشد.",
+                        "That behavior card stack was not found.",
+                        "فهرست رفتارها رو تازه کن.",
+                        "Refresh the behavior list.",
+                    )
+                })?;
+            let card = behavior
+                .cards
+                .iter_mut()
+                .find(|c| &c.id == card_id)
+                .ok_or_else(|| {
+                    BusError::new(
+                        "CARD_NOT_FOUND",
+                        "کارت موردنظر در این دفتر نیست.",
+                        "That card is not in this stack.",
+                        "فهرست کارت‌ها رو تازه کن.",
+                        "Refresh the card stack.",
+                    )
+                })?;
+            let old = std::mem::replace(&mut card.breakpoint, *breakpoint);
+            Ok(vec![Command::SetCardBreakpoint {
+                behavior_id: behavior_id.clone(),
+                card_id: card_id.clone(),
+                breakpoint: old,
+            }])
+        }
+        Command::SetBehaviorRuntime {
+            behavior_id,
+            enabled,
+            once,
+            cooldown_secs,
+            priority,
+        } => {
+            let behavior = project
+                .behaviors
+                .iter_mut()
+                .find(|b| &b.id == behavior_id)
+                .ok_or_else(|| {
+                    BusError::new(
+                        "BEHAVIOR_NOT_FOUND",
+                        "دفتر کارت پیدا نشد.",
+                        "That behavior card stack was not found.",
+                        "فهرست رفتارها رو تازه کن.",
+                        "Refresh the behavior list.",
+                    )
+                })?;
+            let old = behavior.clone();
+            if let Some(v) = enabled {
+                behavior.enabled = *v;
+            }
+            if let Some(v) = once {
+                behavior.once = *v;
+            }
+            if let Some(v) = cooldown_secs {
+                behavior.cooldown_secs = *v;
+            }
+            if let Some(v) = priority {
+                behavior.priority = *v;
+            }
             Ok(vec![Command::SetBehaviorCard { behavior: old }])
         }
         Command::InstallAsset { asset } => {

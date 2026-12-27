@@ -684,6 +684,19 @@ pub struct SpawnPoint {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
+pub struct CardDef {
+    pub id: String,
+    pub card_type: String,
+    #[serde(default)]
+    pub params: BTreeMap<String, serde_json::Value>,
+    #[serde(default = "default_true", skip_serializing_if = "is_true_value")]
+    pub enabled: bool,
+    #[serde(default, skip_serializing_if = "is_false_value")]
+    pub breakpoint: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct BehaviorDef {
     pub id: String,
     pub target_node_id: String,
@@ -694,6 +707,29 @@ pub struct BehaviorDef {
     pub sentence_fa: String,
     #[serde(default)]
     pub sentence_en: String,
+    /// Stage 15 behavior card stack (trigger, conditions, actions). Empty for
+    /// legacy single-kind behavior cards so earlier canonical hashes stay
+    /// byte-identical.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cards: Vec<CardDef>,
+    #[serde(default = "default_true", skip_serializing_if = "is_true_value")]
+    pub enabled: bool,
+    #[serde(default, skip_serializing_if = "is_false_value")]
+    pub once: bool,
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub cooldown_secs: f64,
+    #[serde(default, skip_serializing_if = "is_zero_i32")]
+    pub priority: i32,
+}
+
+fn is_true_value(v: &bool) -> bool {
+    *v
+}
+fn is_false_value(v: &bool) -> bool {
+    !*v
+}
+fn is_zero_i32(v: &i32) -> bool {
+    *v == 0
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -1211,6 +1247,7 @@ pub struct PresetBudget {
     pub max_draw_calls: u32,
     pub max_particles: u32,
     pub max_texture_maps: u32,
+    pub max_cards: u32,
     pub shadows: bool,
     pub shadow_quality: &'static str,
     pub render_scale: f64,
@@ -1226,6 +1263,7 @@ pub fn budget_for(preset: Preset) -> PresetBudget {
             max_draw_calls: 120,
             max_particles: 500,
             max_texture_maps: 24,
+            max_cards: 48,
             shadows: false,
             shadow_quality: "low",
             render_scale: 0.85,
@@ -1238,6 +1276,7 @@ pub fn budget_for(preset: Preset) -> PresetBudget {
             max_draw_calls: 300,
             max_particles: 2_000,
             max_texture_maps: 48,
+            max_cards: 96,
             shadows: true,
             shadow_quality: "medium",
             render_scale: 1.0,
@@ -1250,6 +1289,7 @@ pub fn budget_for(preset: Preset) -> PresetBudget {
             max_draw_calls: 800,
             max_particles: 8_000,
             max_texture_maps: 96,
+            max_cards: 192,
             shadows: true,
             shadow_quality: "high",
             render_scale: 1.0,

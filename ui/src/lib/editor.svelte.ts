@@ -81,6 +81,7 @@ export const editor = $state({
     redoLabelEn: null
   } as HistorySummary,
   audit: [] as AuditEntry[],
+  highlightedCard: '',
   hash: '',
   busy: false,
   loading: false,

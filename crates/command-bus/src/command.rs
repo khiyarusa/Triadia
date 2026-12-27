@@ -100,6 +100,57 @@ pub enum Command {
     SetBehaviorCard {
         behavior: BehaviorDef,
     },
+    // ---- Stage 15 behavior card commands ----
+    InsertCardRecipe {
+        recipe_id: String,
+        target_node_id: String,
+        #[serde(default)]
+        seed: String,
+    },
+    AddCard {
+        behavior_id: String,
+        card: CardDef,
+        #[serde(default)]
+        index: Option<usize>,
+    },
+    RemoveCard {
+        behavior_id: String,
+        card_id: String,
+    },
+    UpdateCard {
+        behavior_id: String,
+        card: CardDef,
+    },
+    ReorderCards {
+        behavior_id: String,
+        card_ids: Vec<String>,
+    },
+    SetCardEnabled {
+        behavior_id: String,
+        card_id: String,
+        enabled: bool,
+    },
+    SetCardBreakpoint {
+        behavior_id: String,
+        card_id: String,
+        breakpoint: bool,
+    },
+    SetBehaviorRuntime {
+        behavior_id: String,
+        #[serde(default)]
+        enabled: Option<bool>,
+        #[serde(default)]
+        once: Option<bool>,
+        #[serde(default)]
+        cooldown_secs: Option<f64>,
+        #[serde(default)]
+        priority: Option<i32>,
+    },
+    /// Delete one card from a card stack (always confirmed, undoable).
+    RemoveCardFromStack {
+        behavior_id: String,
+        card_id: String,
+    },
     InstallAsset {
         asset: AssetRef,
     },
@@ -506,6 +557,15 @@ impl Command {
             Command::AddBehaviorCard { .. } => "addBehaviorCard",
             Command::RemoveBehaviorCard { .. } => "removeBehaviorCard",
             Command::SetBehaviorCard { .. } => "setBehaviorCard",
+            Command::InsertCardRecipe { .. } => "insertCardRecipe",
+            Command::AddCard { .. } => "addCard",
+            Command::RemoveCard { .. } => "removeCard",
+            Command::UpdateCard { .. } => "updateCard",
+            Command::ReorderCards { .. } => "reorderCards",
+            Command::SetCardEnabled { .. } => "setCardEnabled",
+            Command::SetCardBreakpoint { .. } => "setCardBreakpoint",
+            Command::SetBehaviorRuntime { .. } => "setBehaviorRuntime",
+            Command::RemoveCardFromStack { .. } => "removeCardFromStack",
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",
@@ -639,6 +699,11 @@ impl Command {
             Command::UpdateMaterialDef { .. } | Command::DeleteMaterialDef { .. } => true,
             Command::ApplyMaterialPreset { node_ids, .. } => node_ids.len() > 20,
             Command::CopyMaterial { to_node_ids, .. } => to_node_ids.len() > 20,
+            Command::RemoveCard { .. } | Command::RemoveCardFromStack { .. } => true,
+            Command::RemoveBehaviorCard { behavior_id } => project
+                .behaviors
+                .iter()
+                .any(|b| &b.id == behavior_id && !b.cards.is_empty()),
             _ => false,
         }
     }
@@ -688,6 +753,21 @@ impl Command {
             Command::TerrainAutoPaint { .. } => Some((
                 "قراره رنگ‌آمیزی زمین از روی شیب و ارتفاع از نو انجام بشه و رنگ‌های دستی قبلی پاک بشن. مطمئنی؟".into(),
                 "This will repaint the terrain from slope and height rules and replace earlier manual paint. Are you sure?".into(),
+            )),
+            Command::RemoveCardFromStack {
+                behavior_id,
+                card_id,
+            } => Some((
+                format!(
+                    "قراره کارت «{card_id}» از پشتهٔ «{behavior_id}» حذف بشه. مطمئنی؟"
+                ),
+                format!(
+                    "This removes card \"{card_id}\" from stack \"{behavior_id}\". Are you sure?"
+                ),
+            )),
+            Command::RemoveBehaviorCard { behavior_id } => Some((
+                format!("قراره پشتهٔ کارت «{behavior_id}» (و همهٔ کارت‌هاش) حذف بشه. مطمئنی؟"),
+                format!("This deletes card stack \"{behavior_id}\" and all its cards. Are you sure?"),
             )),
             Command::DeletePrefab { prefab_id } => Some((
                 format!("قراره پیش‌ساز «{prefab_id}» حذف بشه. مطمئنی؟"),
@@ -755,7 +835,43 @@ impl Command {
                 "قراره تنظیمات پیشرفتهٔ گرافیک کل پروژه عوض بشه. مطمئنی؟".into(),
                 "This changes the advanced graphics settings for the whole project. Are you sure?".into(),
             )),
-            _ => None,
+                        Command::AddBehaviorCard { behavior } | Command::SetBehaviorCard { behavior } if !behavior.cards.is_empty() => Some((
+                format!("قراره دفتر کارت‌های «{}» از کارت‌های رفتاری عوض بشه. مطمئنی؟", behavior.sentence_fa),
+                format!("This changes the behavior card stack \"{}\". Are you sure?", behavior.sentence_en),
+            )),
+                        Command::InsertCardRecipe { recipe_id, target_node_id, .. } => Some((
+                format!("قراره دستور کارت «{recipe_id}» روی جسم {target_node_id} اضافه بشه. مطمئنی؟"),
+                format!("This adds the card recipe \"{recipe_id}\" to entity {target_node_id}. Are you sure?"),
+            )),
+            Command::AddCard { behavior_id, card, .. } => Some((
+                format!("قراره کارت «{}» به دفتر {behavior_id} اضافه بشه. مطمئنی؟", card.card_type),
+                format!("This adds card \"{}\" to stack {behavior_id}. Are you sure?", card.card_type),
+            )),
+            Command::RemoveCard { behavior_id, card_id } => Some((
+                format!("قراره کارت {card_id} از دفتر {behavior_id} حذف بشه. مطمئنی؟"),
+                format!("This removes card {card_id} from stack {behavior_id}. Are you sure?"),
+            )),
+            Command::UpdateCard { behavior_id, card } => Some((
+                format!("قراره کارت {behavior_id} عوض بشه. مطمئنی؟"),
+                format!("This changes card {} in stack {behavior_id}. Are you sure?", card.id),
+            )),
+            Command::ReorderCards { behavior_id, .. } => Some((
+                format!("قراره ترتیب کارت‌های دفتر {behavior_id} عوض بشه. مطمئنی؟"),
+                format!("This reorders cards in stack {behavior_id}. Are you sure?"),
+            )),
+            Command::SetCardEnabled { behavior_id, card_id, .. } => Some((
+                format!("قراره فعال/غیرفعال بودن کارت {card_id} در دفتر {behavior_id} عوض بشه. مطمئنی؟"),
+                format!("This toggles card {card_id} in stack {behavior_id}. Are you sure?"),
+            )),
+            Command::SetCardBreakpoint { behavior_id, card_id, .. } => Some((
+                format!("قراره نقطهٔ توقف کارت {card_id} در دفتر {behavior_id} عوض بشه. مطمئنی؟"),
+                format!("This toggles the breakpoint on card {card_id} in stack {behavior_id}. Are you sure?"),
+            )),
+            Command::SetBehaviorRuntime { behavior_id, .. } => Some((
+                format!("قراره تنظیمات اجرای دفتر {behavior_id} عوض بشه. مطمئنی؟"),
+                format!("This changes runtime settings of stack {behavior_id}. Are you sure?"),
+            )),
+_ => None,
         }
     }
 }

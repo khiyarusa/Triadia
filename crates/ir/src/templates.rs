@@ -406,6 +406,12 @@ pub fn slice_project(id: &str, name_fa: &str, name_en: &str) -> Project {
             ]),
             sentence_fa: "بازیکن با WASD حرکت کنه و با Space بپره".into(),
             sentence_en: "The player moves with WASD and jumps with Space".into(),
+
+            cards: Vec::new(),
+            enabled: true,
+            once: false,
+            cooldown_secs: 0.0,
+            priority: 0,
         },
         BehaviorDef {
             id: b_respawn,
@@ -414,6 +420,12 @@ pub fn slice_project(id: &str, name_fa: &str, name_en: &str) -> Project {
             params: BTreeMap::from([("fall_y".to_string(), serde_json::json!(-8.0))]),
             sentence_fa: "اگه بازیکن افتاد، از چک‌پوینت یا شروع دوباره بلند شه".into(),
             sentence_en: "If the player falls, respawn at the checkpoint or start".into(),
+
+            cards: Vec::new(),
+            enabled: true,
+            once: false,
+            cooldown_secs: 0.0,
+            priority: 0,
         },
         BehaviorDef {
             id: b_goal,
@@ -422,6 +434,12 @@ pub fn slice_project(id: &str, name_fa: &str, name_en: &str) -> Project {
             params: BTreeMap::new(),
             sentence_fa: "وقتی بازیکن به پرچم رسید، مرحله تموم بشه".into(),
             sentence_en: "When the player reaches the flag, win the level".into(),
+
+            cards: Vec::new(),
+            enabled: true,
+            once: false,
+            cooldown_secs: 0.0,
+            priority: 0,
         },
         BehaviorDef {
             id: b_moving,
@@ -430,6 +448,12 @@ pub fn slice_project(id: &str, name_fa: &str, name_en: &str) -> Project {
             params: BTreeMap::new(),
             sentence_fa: "سکو بین دو نقطه جلو و عقب بره".into(),
             sentence_en: "The platform moves back and forth between two points".into(),
+
+            cards: Vec::new(),
+            enabled: true,
+            once: false,
+            cooldown_secs: 0.0,
+            priority: 0,
         },
         BehaviorDef {
             id: b_checkpoint,
@@ -438,6 +462,12 @@ pub fn slice_project(id: &str, name_fa: &str, name_en: &str) -> Project {
             params: BTreeMap::new(),
             sentence_fa: "وقتی بازیکن به اینجا رسید، نقطهٔ شروع عوض بشه".into(),
             sentence_en: "When the player reaches it, move the respawn point here".into(),
+
+            cards: Vec::new(),
+            enabled: true,
+            once: false,
+            cooldown_secs: 0.0,
+            priority: 0,
         },
         BehaviorDef {
             id: b_star1,
@@ -446,6 +476,12 @@ pub fn slice_project(id: &str, name_fa: &str, name_en: &str) -> Project {
             params: BTreeMap::from([("value".to_string(), serde_json::json!(1))]),
             sentence_fa: "وقتی بازیکن این ستاره رو گرفت، یکی به امتیاز اضافه بشه".into(),
             sentence_en: "When the player takes this star, add one to the score".into(),
+
+            cards: Vec::new(),
+            enabled: true,
+            once: false,
+            cooldown_secs: 0.0,
+            priority: 0,
         },
         BehaviorDef {
             id: b_star2,
@@ -454,6 +490,12 @@ pub fn slice_project(id: &str, name_fa: &str, name_en: &str) -> Project {
             params: BTreeMap::from([("value".to_string(), serde_json::json!(1))]),
             sentence_fa: "وقتی بازیکن این ستاره رو گرفت، یکی به امتیاز اضافه بشه".into(),
             sentence_en: "When the player takes this star, add one to the score".into(),
+
+            cards: Vec::new(),
+            enabled: true,
+            once: false,
+            cooldown_secs: 0.0,
+            priority: 0,
         },
         BehaviorDef {
             id: b_star3,
@@ -462,6 +504,12 @@ pub fn slice_project(id: &str, name_fa: &str, name_en: &str) -> Project {
             params: BTreeMap::from([("value".to_string(), serde_json::json!(1))]),
             sentence_fa: "وقتی بازیکن این ستاره رو گرفت، یکی به امتیاز اضافه بشه".into(),
             sentence_en: "When the player takes this star, add one to the score".into(),
+
+            cards: Vec::new(),
+            enabled: true,
+            once: false,
+            cooldown_secs: 0.0,
+            priority: 0,
         },
     ];
 

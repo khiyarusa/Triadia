@@ -443,6 +443,12 @@ fn every_public_command_apply_inverse_restores_exact_hash() {
             params: BTreeMap::new(),
             sentence_fa: "بازیکن حرکت کنه".into(),
             sentence_en: "The player moves".into(),
+
+            cards: Vec::new(),
+            enabled: true,
+            once: false,
+            cooldown_secs: 0.0,
+            priority: 0,
         },
     });
     assert_apply_inverse_roundtrip(|_| Command::SetBehaviorCard {
@@ -453,6 +459,12 @@ fn every_public_command_apply_inverse_restores_exact_hash() {
             params: BTreeMap::from([("speed".into(), serde_json::json!(5.5))]),
             sentence_fa: "بازیکن تندتر حرکت کنه".into(),
             sentence_en: "The player moves faster".into(),
+
+            cards: Vec::new(),
+            enabled: true,
+            once: false,
+            cooldown_secs: 0.0,
+            priority: 0,
         },
     });
     assert_apply_inverse_roundtrip(|_| Command::RemoveBehaviorCard {

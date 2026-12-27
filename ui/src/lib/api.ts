@@ -163,6 +163,9 @@ export interface PlayMappedLine {
   nodePath: string | null;
   messageFa: string;
   messageEn: string;
+  behaviorId?: string | null;
+  cardId?: string | null;
+  cardType?: string | null;
 }
 
 export interface PlayStatus {

@@ -182,3 +182,20 @@ For headless/capture testing the menu prints `TRIADIA_SETTINGS_READY`,
 `TRIADIA_SETTINGS_OPEN`, `TRIADIA_SETTINGS:` and `TRIADIA_DYN_RES:` lines and
 accepts `--open-settings`, `--settings-switch-to=<preset>` and
 `--settings-dynamic=1` user arguments.
+
+
+## Stage 15 additions — behavior card compilation
+
+When any behavior has a non-empty `cards` stack, codegen emits deterministic
+`scripts/card_stacks.gd` and adds the `CardStacks` autoload to `project.godot`
+(legacy projects without card stacks keep byte-identical output). Each enabled
+stack compiles to explicit GDScript (`_setup_<id>`, `_run_<id>`,
+`_on_area_<id>`) with literal IR values — no runtime interpreter. Disabled
+stacks emit nothing and disabled cards remove exactly their own lines.
+Generated lines carry `# CARD:<behaviorId>:<cardId>` markers; `mapping.json`
+gains a `cards` array with behaviorId/cardId/cardType/role/order/enabled/
+breakpoint/targetNodeId/nodePath/file/sourceLine. Nodes using card stacks for
+`collectible`/`goal_win`/`checkpoint` do not receive legacy scripts; the card
+script adds the matching groups. Breakpoints print `TRIADIA_CARD_BREAK`, runtime
+errors print `TRIADIA_CARD_ERROR:<behavior>:<card>:<reason>`. Headless Godot
+playthrough succeeds with slice collectibles + goal rebuilt purely from cards.

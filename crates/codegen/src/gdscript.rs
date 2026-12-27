@@ -525,6 +525,1009 @@ func _physics_process(delta: float) -> void:
 		_wait = pause_time
 "#;
 
+fn card_safe(id: &str) -> String {
+    let mut out = String::new();
+    for ch in id.chars() {
+        if ch.is_ascii_alphanumeric() {
+            out.push(ch);
+        } else {
+            out.push('_');
+        }
+    }
+    if out.is_empty() {
+        out.push('x');
+    }
+    out
+}
+
+fn param_f64(card: &ir::types::CardDef, name: &str, default: f64) -> f64 {
+    card.params
+        .get(name)
+        .and_then(|v| v.as_f64())
+        .unwrap_or(default)
+}
+
+fn param_str(card: &ir::types::CardDef, name: &str, default: &str) -> String {
+    card.params
+        .get(name)
+        .and_then(|v| v.as_str())
+        .unwrap_or(default)
+        .to_string()
+}
+
+fn param_bool(card: &ir::types::CardDef, name: &str, default: bool) -> bool {
+    card.params
+        .get(name)
+        .and_then(|v| v.as_bool())
+        .unwrap_or(default)
+}
+
+fn card_entity_path(
+    behavior: &ir::types::BehaviorDef,
+    card: &ir::types::CardDef,
+    entity_paths: &BTreeMap<String, String>,
+) -> String {
+    let entity = param_str(card, "entity", "");
+    let target = entity_paths
+        .get(&behavior.target_node_id)
+        .map(|s| s.as_str())
+        .unwrap_or("");
+    let path = if entity.trim().is_empty() || entity == "self" {
+        target
+    } else {
+        entity_paths.get(&entity).map(|s| s.as_str()).unwrap_or("")
+    };
+    if path.is_empty() {
+        String::new()
+    } else {
+        format!("/root/{path}")
+    }
+}
+
+/// Deterministic GDScript compiler for behavior card stacks. Every enabled
+/// trigger/condition/action emits explicit GDScript (no runtime interpreter);
+/// disabled cards emit no code; comments `# CARD:<behavior>:<card>` provide
+/// source-line mapping back to the editor card.
+pub fn card_stacks_script(
+    project: &Project,
+    entity_paths: &BTreeMap<String, String>,
+    asset_paths: &BTreeMap<String, String>,
+) -> String {
+    let mut behaviors: Vec<&ir::types::BehaviorDef> = project
+        .behaviors
+        .iter()
+        .filter(|b| !b.cards.is_empty() && b.enabled)
+        .collect();
+    behaviors.sort_by(|a, b| b.priority.cmp(&a.priority).then(a.id.cmp(&b.id)));
+
+    // Node tags constant for entity_tag conditions.
+    let mut node_tags: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for scene in &project.scenes {
+        for n in &scene.nodes {
+            if let Some(p) = entity_paths.get(&n.id) {
+                if !n.tags.is_empty() {
+                    node_tags.insert(format!("/root/{p}"), n.tags.clone());
+                }
+            }
+        }
+    }
+
+    let mut header = GdScript::new();
+    header.line("extends Node");
+    header.blank();
+    header.line("signal card_signal(sig_name: String)");
+    header.blank();
+    header.line("const CARD_NODE_TAGS: Dictionary = {");
+    header.indent += 1;
+    for (path, tags) in &node_tags {
+        let arr = tags
+            .iter()
+            .map(|t| format!("\"{}\"", escape_gd(t)))
+            .collect::<Vec<_>>()
+            .join(", ");
+        header.line(format!("\"{}\": [{}],", escape_gd(path), arr));
+    }
+    header.indent -= 1;
+    header.line("}");
+    header.line("const CARD_ASSETS: Dictionary = {");
+    header.indent += 1;
+    for (id, path) in asset_paths {
+        header.line(format!(
+            "\"{}\": \"res://{}\",",
+            escape_gd(id),
+            escape_gd(path)
+        ));
+    }
+    header.indent -= 1;
+    header.line("}");
+    header.blank();
+    header.line("var _vars: Dictionary = {}");
+    header.line("var _switches: Dictionary = {}");
+    header.line("var _timers: Dictionary = {}");
+    header.line("var _patrols: Dictionary = {}");
+    header.blank();
+    // Per-behavior state variables.
+    let mut active: Vec<&ir::types::BehaviorDef> = Vec::new();
+    for b in &behaviors {
+        let Some(trigger) = b.cards.first() else {
+            continue;
+        };
+        if !trigger.enabled {
+            continue;
+        }
+        let Some(tdef) = ir::cards::card_def(&trigger.card_type) else {
+            continue;
+        };
+        if tdef.role != "trigger" {
+            continue;
+        }
+        let safe = card_safe(&b.id);
+        header.line(format!("var _node_{safe}: Node = null"));
+        header.line(format!("var _fired_{safe}: bool = false"));
+        header.line(format!("var _cool_{safe}: float = 0.0"));
+        if trigger.card_type == "on_tick" || trigger.card_type == "on_timer" {
+            let initial = if trigger.card_type == "on_timer" {
+                param_f64(trigger, "seconds", 1.0)
+            } else {
+                0.0
+            };
+            header.line(format!("var _timer_{safe}: float = {initial}"));
+        }
+        header.blank();
+        active.push(b);
+    }
+    let mut out = header.finish();
+    out.push_str(CARD_HELPERS_GD);
+    out.push('\n');
+
+    let mut lines: Vec<(usize, String)> = Vec::new();
+    let mut push = |indent: usize, text: &str| {
+        lines.push((indent, text.to_string()));
+    };
+
+    // Setup entry point.
+    push(0, "func _ready() -> void:");
+    push(1, "process_mode = Node.PROCESS_MODE_ALWAYS");
+    push(1, "add_to_group(\"card_stacks\")");
+    push(1, "card_signal.connect(_on_card_signal)");
+    push(1, "call_deferred(\"_setup_cards\")");
+    push(0, "");
+    push(0, "func _setup_cards() -> void:");
+    if let Some(first) = active.first() {
+        if let Some(path) = entity_paths.get(&first.target_node_id) {
+            push(1, "for __wait in range(60):");
+            push(
+                2,
+                &format!(
+                    "if get_node_or_null(\"/root/{}\") != null:",
+                    escape_gd(path)
+                ),
+            );
+            push(3, "break");
+            push(2, "await get_tree().process_frame");
+        }
+    }
+    for b in &active {
+        push(1, &format!("_setup_{}()", card_safe(&b.id)));
+    }
+    push(0, "");
+
+    // Per-behavior setup + trigger handlers.
+    for b in &active {
+        let safe = card_safe(&b.id);
+        let trigger = &b.cards[0];
+        let tcid = trigger.id.clone();
+        let target_path = entity_paths
+            .get(&b.target_node_id)
+            .map(|p| format!("/root/{p}"))
+            .unwrap_or_default();
+        push(0, &format!("func _setup_{safe}() -> void:"));
+        push(
+            1,
+            &format!(
+                "_node_{safe} = get_node_or_null(\"{}\")",
+                escape_gd(&target_path)
+            ),
+        );
+        push(1, &format!("if _node_{safe} == null:"));
+        push(
+            2,
+            &format!(
+                "_card_error(\"{}\", \"{}\", \"target node missing\")",
+                escape_gd(&b.id),
+                escape_gd(&tcid)
+            ),
+        );
+        push(2, "return");
+        let group = match b.card_kind.as_str() {
+            "collectible" => Some("collectible"),
+            "goal_win" => Some("goal"),
+            "checkpoint" => Some("checkpoint"),
+            "moving_platform" => Some("moving_platform"),
+            _ => None,
+        };
+        if let Some(g) = group {
+            push(1, &format!("_node_{safe}.add_to_group(\"{g}\")"));
+        }
+        match trigger.card_type.as_str() {
+            "on_start" => {
+                push(1, &format!("# CARD:{}:{}", b.id, tcid));
+                if trigger.breakpoint {
+                    push(
+                        1,
+                        &format!(
+                            "_card_break(\"{}\", \"{}\")",
+                            escape_gd(&b.id),
+                            escape_gd(&tcid)
+                        ),
+                    );
+                }
+                push(1, &format!("_run_{safe}()"));
+            }
+            "on_area_enter" => {
+                let radius = param_f64(trigger, "radius", 1.0);
+                push(1, &format!("# CARD:{}:{}", b.id, tcid));
+                push(1, &format!("var __area_{safe}: Area3D = null"));
+                push(1, &format!("if _node_{safe} is Area3D:"));
+                push(2, &format!("__area_{safe} = _node_{safe} as Area3D"));
+                push(1, "else:");
+                push(
+                    2,
+                    &format!("__area_{safe} = _make_area(_node_{safe} as Node3D, {radius})"),
+                );
+                push(1, &format!("if __area_{safe} != null:"));
+                push(
+                    2,
+                    &format!("__area_{safe}.body_entered.connect(_on_area_{safe})"),
+                );
+                push(1, "else:");
+                push(
+                    2,
+                    &format!(
+                        "_card_error(\"{}\", \"{}\", \"could not create trigger area\")",
+                        escape_gd(&b.id),
+                        escape_gd(&tcid)
+                    ),
+                );
+            }
+            _ => {}
+        }
+        push(0, "");
+    }
+
+    // _process: cooldowns, ticks, timers, patrols, dynamic timers.
+    push(0, "func _process(delta: float) -> void:");
+    let mut process_lines = 0usize;
+    for b in &active {
+        let safe = card_safe(&b.id);
+        if b.cooldown_secs > 0.0 {
+            push(1, &format!("if _cool_{safe} > 0.0:"));
+            push(
+                2,
+                &format!("_cool_{safe} = maxf(0.0, _cool_{safe} - delta)"),
+            );
+            process_lines += 1;
+        }
+        let trigger = &b.cards[0];
+        if trigger.card_type == "on_tick" {
+            let interval = param_f64(trigger, "interval", 0.0);
+            push(1, &format!("# CARD:{}:{}", b.id, trigger.id));
+            if interval <= 0.0 {
+                push(1, &format!("_run_{safe}()"));
+            } else {
+                push(1, &format!("_timer_{safe} += delta"));
+                push(1, &format!("if _timer_{safe} >= {interval}:"));
+                push(2, &format!("_timer_{safe} = 0.0"));
+                push(2, &format!("_run_{safe}()"));
+            }
+            process_lines += 1;
+        } else if trigger.card_type == "on_timer" {
+            let secs = param_f64(trigger, "seconds", 1.0);
+            push(1, &format!("# CARD:{}:{}", b.id, trigger.id));
+            push(1, &format!("if _timer_{safe} > 0.0:"));
+            push(2, &format!("_timer_{safe} -= delta"));
+            push(2, &format!("if _timer_{safe} <= 0.0:"));
+            push(3, &format!("_timer_{safe} = {secs}"));
+            push(3, &format!("_run_{safe}()"));
+            process_lines += 1;
+        }
+    }
+    // dynamic timers loop
+    push(1, "for __tid in _timers.keys():");
+    push(2, "var __left: float = float(_timers[__tid]) - delta");
+    push(2, "if __left <= 0.0:");
+    push(3, "_timers.erase(__tid)");
+    push(3, "card_signal.emit(\"timer:\" + str(__tid))");
+    push(2, "else:");
+    push(3, "_timers[__tid] = __left");
+    process_lines += 1;
+    // patrol movement loop
+    push(1, "for __pid in _patrols.keys():");
+    push(2, "var __pd: Dictionary = _patrols[__pid]");
+    push(2, "var __pn: Node3D = __pd.get(\"node\") as Node3D");
+    push(2, "if __pn == null:");
+    push(3, "_patrols.erase(__pid)");
+    push(3, "continue");
+    push(2, "if float(__pd[\"wait\"]) > 0.0:");
+    push(3, "__pd[\"wait\"] = float(__pd[\"wait\"]) - delta");
+    push(3, "_patrols[__pid] = __pd");
+    push(3, "continue");
+    push(2, "var __start: Vector3 = __pd[\"start\"]");
+    push(2, "var __goal: Vector3 = __start + (__pd[\"travel\"] as Vector3) if bool(__pd[\"forward\"]) else __start");
+    push(2, "var __speed: float = float(__pd[\"speed\"])");
+    push(2, "if __pn.global_position.distance_to(__goal) > 0.02:");
+    push(
+        3,
+        "__pn.global_position = __pn.global_position.move_toward(__goal, __speed * delta)",
+    );
+    push(2, "else:");
+    push(3, "__pd[\"forward\"] = not bool(__pd[\"forward\"])");
+    push(3, "__pd[\"wait\"] = float(__pd[\"pause\"])");
+    push(2, "_patrols[__pid] = __pd");
+    process_lines += 1;
+    if process_lines == 0 {
+        push(1, "pass");
+    }
+    push(0, "");
+
+    // Input handlers.
+    let mut input_lines = 0usize;
+    push(0, "func _unhandled_input(event: InputEvent) -> void:");
+    for b in &active {
+        let safe = card_safe(&b.id);
+        let trigger = &b.cards[0];
+        if trigger.card_type == "on_input" {
+            let action = param_str(trigger, "action", "interact");
+            push(1, &format!("# CARD:{}:{}", b.id, trigger.id));
+            push(
+                1,
+                &format!("if event.is_action_pressed(\"{}\"):", escape_gd(&action)),
+            );
+            push(2, &format!("_run_{safe}()"));
+            input_lines += 1;
+        } else if trigger.card_type == "on_interact" {
+            let action = param_str(trigger, "action", "interact");
+            let maxd = param_f64(trigger, "max_distance", 3.0);
+            push(1, &format!("# CARD:{}:{}", b.id, trigger.id));
+            push(
+                1,
+                &format!("if event.is_action_pressed(\"{}\"):", escape_gd(&action)),
+            );
+            push(
+                2,
+                &format!("var __pl_{safe}: Node3D = _card_player() as Node3D"),
+            );
+            push(2, &format!("if __pl_{safe} != null and _node_{safe} is Node3D and __pl_{safe}.global_position.distance_to((_node_{safe} as Node3D).global_position) <= {maxd}:"));
+            push(3, &format!("_run_{safe}()"));
+            input_lines += 1;
+        }
+    }
+    if input_lines == 0 {
+        push(1, "pass");
+    }
+    push(0, "");
+
+    // Signal dispatcher.
+    push(0, "func _on_card_signal(sig_name: String) -> void:");
+    let mut signal_lines = 0usize;
+    for b in &active {
+        let safe = card_safe(&b.id);
+        let trigger = &b.cards[0];
+        if trigger.card_type == "on_signal" {
+            let sname = param_str(trigger, "signal_name", "custom");
+            push(1, &format!("# CARD:{}:{}", b.id, trigger.id));
+            push(1, &format!("if sig_name == \"{}\":", escape_gd(&sname)));
+            push(2, &format!("_run_{safe}()"));
+            signal_lines += 1;
+        }
+    }
+    if signal_lines == 0 {
+        push(1, "pass");
+    }
+    push(0, "");
+
+    // Area handlers.
+    for b in &active {
+        let safe = card_safe(&b.id);
+        let trigger = &b.cards[0];
+        if trigger.card_type != "on_area_enter" {
+            continue;
+        }
+        let filter = param_str(trigger, "filter", "player");
+        push(0, &format!("func _on_area_{safe}(body: Node) -> void:"));
+        if !filter.trim().is_empty() && filter != "any" {
+            push(
+                1,
+                &format!(
+                    "if body == null or not (body.is_in_group(\"{f}\") or body.name == \"{f}\"):",
+                    f = escape_gd(&filter)
+                ),
+            );
+            push(2, "return");
+        }
+        push(1, &format!("_run_{safe}()"));
+        push(0, "");
+    }
+
+    // Run functions.
+    for b in &active {
+        let safe = card_safe(&b.id);
+        let trigger = &b.cards[0];
+        push(0, &format!("func _run_{safe}() -> void:"));
+        if b.once {
+            push(1, &format!("if _fired_{safe}:"));
+            push(2, "return");
+        }
+        if b.cooldown_secs > 0.0 {
+            push(1, &format!("if _cool_{safe} > 0.0:"));
+            push(2, "return");
+        }
+        if trigger.card_type == "on_start"
+            || trigger.card_type == "on_timer"
+            || trigger.card_type == "on_tick"
+        {
+            // trigger breakpoint for non-start triggers is emitted at handler line.
+            if trigger.breakpoint && trigger.card_type != "on_start" {
+                push(
+                    1,
+                    &format!(
+                        "_card_break(\"{}\", \"{}\")",
+                        escape_gd(&b.id),
+                        escape_gd(&trigger.id)
+                    ),
+                );
+            }
+        }
+        // Conditions.
+        let mut cond_vars: Vec<String> = Vec::new();
+        let mut cond_idx = 0usize;
+        for c in b.cards.iter().skip(1) {
+            if !c.enabled {
+                continue;
+            }
+            let Some(def) = ir::cards::card_def(&c.card_type) else {
+                continue;
+            };
+            if def.role != "condition" {
+                continue;
+            }
+            cond_idx += 1;
+            let var = format!("__cond_{cond_idx}");
+            push(1, &format!("# CARD:{}:{}", b.id, c.id));
+            let expr = match c.card_type.as_str() {
+                "always" => "true".to_string(),
+                "var_cmp" => {
+                    let name = param_str(c, "variable", "state");
+                    let op = param_str(c, "op", "gte");
+                    let value = param_f64(c, "value", 1.0);
+                    let sym = match op.as_str() {
+                        "eq" => "==",
+                        "ne" => "!=",
+                        "gt" => ">",
+                        "gte" => ">=",
+                        "lt" => "<",
+                        "lte" => "<=",
+                        _ => ">=",
+                    };
+                    format!(
+                        "float(_vars.get(\"{}\", 0.0)) {sym} {value}",
+                        escape_gd(&name)
+                    )
+                }
+                "score_gte" => {
+                    let value = param_f64(c, "value", 1.0);
+                    format!("_card_score() >= {value}")
+                }
+                "entity_tag" => {
+                    let path = card_entity_path(b, c, entity_paths);
+                    let tag = param_str(c, "tag", "quest");
+                    format!(
+                        "_card_has_tag(\"{}\", \"{}\", \"{}\", \"{}\")",
+                        escape_gd(&b.id),
+                        escape_gd(&c.id),
+                        escape_gd(&path),
+                        escape_gd(&tag)
+                    )
+                }
+                "distance_less" => {
+                    let path = card_entity_path(b, c, entity_paths);
+                    let meters = param_f64(c, "meters", 3.0);
+                    format!(
+                        "_card_dist_ok(_node_{safe}, \"{}\", \"{}\", \"{}\", {meters})",
+                        escape_gd(&b.id),
+                        escape_gd(&c.id),
+                        escape_gd(&path)
+                    )
+                }
+                "health_below" => {
+                    let value = param_f64(c, "value", 30.0);
+                    format!("_card_hp() < {value}")
+                }
+                "is_grounded" => "_card_grounded()".to_string(),
+                "switch_on" => {
+                    let path = card_entity_path(b, c, entity_paths);
+                    format!("_card_switch_get(\"{}\")", escape_gd(&path))
+                }
+                _ => "true".to_string(),
+            };
+            let expr = if c.breakpoint {
+                format!(
+                    "bool(_card_break(\"{}\", \"{}\")) and ({expr})",
+                    escape_gd(&b.id),
+                    escape_gd(&c.id)
+                )
+            } else {
+                expr
+            };
+            push(1, &format!("var {var}: bool = {expr}"));
+            cond_vars.push(var);
+        }
+        let cond = if cond_vars.is_empty() {
+            "true".to_string()
+        } else {
+            cond_vars.join(" and ")
+        };
+        push(1, &format!("if {cond}:"));
+        let mut action_idx = 0usize;
+        let mut any_action = false;
+        for c in b.cards.iter().skip(1) {
+            if !c.enabled {
+                continue;
+            }
+            let Some(def) = ir::cards::card_def(&c.card_type) else {
+                continue;
+            };
+            if def.role != "action" {
+                continue;
+            }
+            any_action = true;
+            action_idx += 1;
+            push(2, &format!("# CARD:{}:{}", b.id, c.id));
+            if c.breakpoint {
+                push(
+                    2,
+                    &format!(
+                        "_card_break(\"{}\", \"{}\")",
+                        escape_gd(&b.id),
+                        escape_gd(&c.id)
+                    ),
+                );
+            }
+            let err_bid = escape_gd(&b.id);
+            let err_cid = escape_gd(&c.id);
+            match c.card_type.as_str() {
+                "add_score" => {
+                    let value = param_f64(c, "value", 1.0) as i64;
+                    push(2, &format!("_card_add_score({value})"));
+                }
+                "collect_self" => {
+                    let value = param_f64(c, "value", 1.0) as i64;
+                    push(2, &format!("_card_add_score({value})"));
+                    push(2, &format!("if _node_{safe} != null:"));
+                    push(3, &format!("_node_{safe}.queue_free()"));
+                }
+                "damage_player" => {
+                    let amount = param_f64(c, "amount", 10.0);
+                    push(2, &format!("_card_damage_player({amount})"));
+                }
+                "heal_player" => {
+                    let amount = param_f64(c, "amount", 10.0);
+                    push(2, &format!("_card_heal_player({amount})"));
+                }
+                "launch_player" => {
+                    let x = param_f64(c, "impulse_x", 0.0);
+                    let y = param_f64(c, "impulse_y", 7.0);
+                    let z = param_f64(c, "impulse_z", 0.0);
+                    push(2, &format!("var __pl_{safe}_{action_idx}: CharacterBody3D = _card_player() as CharacterBody3D"));
+                    push(2, &format!("if __pl_{safe}_{action_idx} == null:"));
+                    push(3, &format!("_card_error(\"{err_bid}\", \"{err_cid}\", \"player with CharacterBody3D not found\")"));
+                    push(2, "else:");
+                    push(
+                        3,
+                        &format!("__pl_{safe}_{action_idx}.velocity += Vector3({x}, {y}, {z})"),
+                    );
+                }
+                "teleport_player" => {
+                    let x = param_f64(c, "x", 0.0);
+                    let y = param_f64(c, "y", 1.0);
+                    let z = param_f64(c, "z", 0.0);
+                    push(
+                        2,
+                        &format!("var __pt_{safe}_{action_idx}: Node3D = _card_player() as Node3D"),
+                    );
+                    push(2, &format!("if __pt_{safe}_{action_idx} == null:"));
+                    push(
+                        3,
+                        &format!("_card_error(\"{err_bid}\", \"{err_cid}\", \"player not found\")"),
+                    );
+                    push(2, "else:");
+                    push(
+                        3,
+                        &format!(
+                            "__pt_{safe}_{action_idx}.global_position = Vector3({x}, {y}, {z})"
+                        ),
+                    );
+                }
+                "respawn_player" => {
+                    push(2, "_card_respawn()");
+                }
+                "spawn_entity" => {
+                    let path = card_entity_path(b, c, entity_paths);
+                    let ox = param_f64(c, "offset_x", 0.0);
+                    let oy = param_f64(c, "offset_y", 0.0);
+                    let oz = param_f64(c, "offset_z", 0.0);
+                    push(2, &format!("_card_spawn(\"{err_bid}\", \"{err_cid}\", \"{}\", _node_{safe}, Vector3({ox}, {oy}, {oz}))", escape_gd(&path)));
+                }
+                "start_timer" => {
+                    let id = param_str(c, "timer_id", "timer");
+                    let secs = param_f64(c, "seconds", 2.0);
+                    push(2, &format!("_timers[\"{}\"] = {secs}", escape_gd(&id)));
+                }
+                "open_door" => {
+                    let path = card_entity_path(b, c, entity_paths);
+                    push(
+                        2,
+                        &format!(
+                            "_card_set_visible(\"{err_bid}\", \"{err_cid}\", \"{}\", false)",
+                            escape_gd(&path)
+                        ),
+                    );
+                }
+                "close_door" => {
+                    let path = card_entity_path(b, c, entity_paths);
+                    push(
+                        2,
+                        &format!(
+                            "_card_set_visible(\"{err_bid}\", \"{err_cid}\", \"{}\", true)",
+                            escape_gd(&path)
+                        ),
+                    );
+                }
+                "toggle_switch" => {
+                    let path = card_entity_path(b, c, entity_paths);
+                    push(2, &format!("_card_switch_toggle(\"{}\")", escape_gd(&path)));
+                }
+                "set_switch" => {
+                    let path = card_entity_path(b, c, entity_paths);
+                    let on = param_bool(c, "on", true);
+                    push(
+                        2,
+                        &format!("_card_switch_set(\"{}\", {on})", escape_gd(&path)),
+                    );
+                }
+                "show_dialogue" => {
+                    let fa = param_str(c, "text_fa", "سلام!");
+                    let en = param_str(c, "text_en", "Hello!");
+                    push(
+                        2,
+                        &format!(
+                            "_card_message(\"{}\", \"{}\")",
+                            escape_gd(&fa),
+                            escape_gd(&en)
+                        ),
+                    );
+                }
+                "win_game" => {
+                    push(2, "_card_win()");
+                }
+                "lose_game" => {
+                    push(2, "_card_lose()");
+                }
+                "move_entity" => {
+                    let path = card_entity_path(b, c, entity_paths);
+                    let x = param_f64(c, "x", 0.0);
+                    let y = param_f64(c, "y", 0.0);
+                    let z = param_f64(c, "z", 0.0);
+                    let secs = param_f64(c, "seconds", 1.0);
+                    push(2, &format!("_card_move(\"{err_bid}\", \"{err_cid}\", \"{}\", Vector3({x}, {y}, {z}), {secs})", escape_gd(&path)));
+                }
+                "patrol_entity" => {
+                    let path = card_entity_path(b, c, entity_paths);
+                    let x = param_f64(c, "x", 3.0);
+                    let y = param_f64(c, "y", 0.0);
+                    let z = param_f64(c, "z", 0.0);
+                    let speed = param_f64(c, "speed", 1.5);
+                    let pause = param_f64(c, "pause", 1.0);
+                    push(2, &format!("_card_patrol(\"{err_bid}\", \"{err_cid}\", \"{}\", Vector3({x}, {y}, {z}), {speed}, {pause})", escape_gd(&path)));
+                }
+                "set_var" => {
+                    let name = param_str(c, "variable", "state");
+                    let value = param_f64(c, "value", 1.0);
+                    push(2, &format!("_vars[\"{}\"] = {value}", escape_gd(&name)));
+                }
+                "add_var" => {
+                    let name = param_str(c, "variable", "state");
+                    let delta = param_f64(c, "delta", 1.0);
+                    push(
+                        2,
+                        &format!(
+                            "_vars[\"{}\"] = float(_vars.get(\"{}\", 0.0)) + {delta}",
+                            escape_gd(&name),
+                            escape_gd(&name)
+                        ),
+                    );
+                }
+                "play_sound" => {
+                    let aid = param_str(c, "asset_id", "");
+                    push(
+                        2,
+                        &format!(
+                            "_card_play_sound(\"res://{}\")",
+                            escape_gd(
+                                asset_paths
+                                    .get(&aid)
+                                    .map(|s| s.as_str())
+                                    .unwrap_or("missing")
+                            )
+                        ),
+                    );
+                }
+                "play_animation" => {
+                    let path = card_entity_path(b, c, entity_paths);
+                    let name = param_str(c, "name", "default");
+                    push(
+                        2,
+                        &format!(
+                            "_card_play_anim(\"{err_bid}\", \"{err_cid}\", \"{}\", \"{}\")",
+                            escape_gd(&path),
+                            escape_gd(&name)
+                        ),
+                    );
+                }
+                "emit_signal" => {
+                    let name = param_str(c, "signal_name", "custom");
+                    push(2, &format!("card_signal.emit(\"{}\")", escape_gd(&name)));
+                }
+                _ => {}
+            }
+            push(
+                2,
+                &format!(
+                    "print(\"TRIADIA_CARD_ACTION:{}:{}:{}\")",
+                    escape_gd(&b.id),
+                    escape_gd(&c.id),
+                    escape_gd(&c.card_type)
+                ),
+            );
+            let _ = err_bid;
+        }
+        if !any_action {
+            push(2, "pass");
+        }
+        if b.once {
+            push(2, &format!("_fired_{safe} = true"));
+        }
+        if b.cooldown_secs > 0.0 {
+            push(2, &format!("_cool_{safe} = {}", b.cooldown_secs));
+        }
+        push(0, "");
+    }
+
+    for (indent, text) in lines {
+        if text.is_empty() {
+            out.push('\n');
+        } else {
+            out.push_str(&"\t".repeat(indent));
+            out.push_str(&text);
+            out.push('\n');
+        }
+    }
+    out
+}
+
+const CARD_HELPERS_GD: &str = r#"func _card_player() -> Node:
+	return get_tree().get_first_node_in_group("player")
+
+func _card_hud() -> Node:
+	return get_tree().get_first_node_in_group("hud")
+
+func _card_error(bid: String, cid: String, msg: String) -> void:
+	push_error("TRIADIA_CARD_ERROR:%s:%s:%s" % [bid, cid, msg])
+
+func _card_break(bid: String, cid: String) -> bool:
+	print("TRIADIA_CARD_BREAK:%s:%s" % [bid, cid])
+	return true
+
+func _card_find(bid: String, cid: String, path: String) -> Node:
+	if path.is_empty():
+		_card_error(bid, cid, "empty entity reference")
+		return null
+	var n: Node = get_node_or_null(path)
+	if n == null:
+		_card_error(bid, cid, "missing node " + path)
+	return n
+
+func _card_score() -> float:
+	var hud: Node = _card_hud()
+	if hud != null and hud.has_method("get_score"):
+		return float(hud.get_score())
+	return float(_vars.get("score", 0.0))
+
+func _card_add_score(value: int) -> void:
+	var hud: Node = _card_hud()
+	if hud != null and hud.has_method("add_score"):
+		hud.add_score(value)
+	else:
+		_vars["score"] = float(_vars.get("score", 0.0)) + float(value)
+
+func _card_hp() -> float:
+	return float(_vars.get("player_hp", 100.0))
+
+func _card_damage_player(amount: float) -> void:
+	_vars["player_hp"] = maxf(0.0, _card_hp() - amount)
+	card_signal.emit("damage")
+	print("TRIADIA_CARD_HP:%.1f" % _card_hp())
+
+func _card_heal_player(amount: float) -> void:
+	_vars["player_hp"] = minf(100.0, _card_hp() + amount)
+	print("TRIADIA_CARD_HP:%.1f" % _card_hp())
+
+func _card_grounded() -> bool:
+	var p: Node = _card_player()
+	if p != null and p.has_method("is_on_floor"):
+		return bool(p.is_on_floor())
+	return false
+
+func _card_win() -> void:
+	var hud: Node = _card_hud()
+	if hud != null and hud.has_method("show_win"):
+		hud.show_win()
+
+func _card_lose() -> void:
+	var hud: Node = _card_hud()
+	var fa: bool = TranslationServer.get_locale().to_lower().begins_with("fa")
+	if hud != null and hud.has_method("show_message"):
+		hud.show_message("باختی!" if fa else "You lost!")
+	print("TRIADIA_CARD_LOSE")
+
+func _card_message(fa_text: String, en_text: String) -> void:
+	var hud: Node = _card_hud()
+	var fa: bool = TranslationServer.get_locale().to_lower().begins_with("fa")
+	if hud != null and hud.has_method("show_message"):
+		hud.show_message(fa_text if fa else en_text)
+	print("TRIADIA_CARD_DIALOGUE:%s" % (fa_text if fa else en_text))
+
+func _card_respawn() -> void:
+	var p: Node = _card_player()
+	if p != null and p.has_method("respawn"):
+		p.respawn()
+
+func _make_area(parent: Node3D, radius: float) -> Area3D:
+	if parent == null:
+		return null
+	var area: Area3D = Area3D.new()
+	area.name = "CardArea"
+	area.collision_layer = 0
+	area.collision_mask = 2
+	area.monitoring = true
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var sphere: SphereShape3D = SphereShape3D.new()
+	sphere.radius = radius
+	shape.shape = sphere
+	area.add_child(shape)
+	parent.add_child(area)
+	return area
+
+func _card_spawn(bid: String, cid: String, path: String, parent: Node, offset: Vector3) -> void:
+	var src: Node = _card_find(bid, cid, path)
+	if src == null or parent == null:
+		return
+	var holder: Node = parent.get_parent()
+	if holder == null:
+		holder = parent
+	var copy: Node = src.duplicate()
+	if copy == null:
+		_card_error(bid, cid, "could not duplicate template")
+		return
+	if copy is Node3D:
+		(copy as Node3D).global_position = (parent as Node3D).global_position + offset
+	holder.add_child(copy)
+
+func _card_set_visible(bid: String, cid: String, path: String, show_it: bool) -> void:
+	var n: Node = _card_find(bid, cid, path)
+	if n == null:
+		return
+	if n is Node3D:
+		(n as Node3D).visible = show_it
+		n.process_mode = Node.PROCESS_MODE_INHERIT if show_it else Node.PROCESS_MODE_DISABLED
+	print("TRIADIA_CARD_DOOR:%s:%s" % [path, str(show_it)])
+
+func _card_switch_get(path: String) -> bool:
+	return bool(_switches.get(path, false))
+
+func _card_switch_set(path: String, on: bool) -> void:
+	_switches[path] = on
+	var n: Node = get_node_or_null(path)
+	if n != null:
+		n.set_meta("switch_on", on)
+	print("TRIADIA_CARD_SWITCH:%s:%s" % [path, str(on)])
+
+func _card_switch_toggle(path: String) -> void:
+	_card_switch_set(path, not _card_switch_get(path))
+
+func _card_move(bid: String, cid: String, path: String, target: Vector3, secs: float) -> void:
+	var n: Node = _card_find(bid, cid, path)
+	if n == null and not path.is_empty():
+		return
+	if n == null and path.is_empty():
+		n = get_parent()
+	if n == null or not (n is Node3D):
+		_card_error(bid, cid, "move_entity needs a Node3D")
+		return
+	var node3d: Node3D = n as Node3D
+	var tw: Tween = create_tween()
+	tw.tween_property(node3d, "global_position", target, maxf(secs, 0.05))
+
+func _card_patrol(bid: String, cid: String, path: String, travel: Vector3, speed: float, pause: float) -> void:
+	var n: Node = _card_find(bid, cid, path)
+	if n == null or not (n is Node3D):
+		_card_error(bid, cid, "patrol_entity needs a Node3D")
+		return
+	var node3d: Node3D = n as Node3D
+	_patrols[path] = {
+		"node": node3d,
+		"start": node3d.global_position,
+		"travel": travel,
+		"speed": speed,
+		"pause": pause,
+		"forward": true,
+		"wait": 0.0
+	}
+
+func _card_play_sound(path: String) -> void:
+	if not ResourceLoader.exists(path):
+		return
+	var stream: Resource = load(path)
+	if stream == null:
+		return
+	var player: AudioStreamPlayer = AudioStreamPlayer.new()
+	var holder: Node = get_tree().current_scene
+	if holder == null:
+		holder = get_tree().root
+	holder.add_child(player)
+	player.stream = stream as AudioStream
+	player.finished.connect(player.queue_free)
+	player.play()
+
+func _find_anim_player(n: Node) -> AnimationPlayer:
+	if n == null:
+		return null
+	if n is AnimationPlayer:
+		return n as AnimationPlayer
+	for child in n.get_children():
+		var found: AnimationPlayer = _find_anim_player(child)
+		if found != null:
+			return found
+	return null
+
+func _card_play_anim(bid: String, cid: String, path: String, anim_name: String) -> void:
+	var n: Node = _card_find(bid, cid, path)
+	if n == null:
+		return
+	var ap: AnimationPlayer = _find_anim_player(n)
+	if ap != null and ap.has_animation(anim_name):
+		ap.play(anim_name)
+	else:
+		_card_error(bid, cid, "animation not found: " + anim_name)
+
+func _card_has_tag(bid: String, cid: String, path: String, tag: String) -> bool:
+	var n: Node = _card_find(bid, cid, path)
+	if n == null:
+		return false
+	var tags: Variant = CARD_NODE_TAGS.get(path, [])
+	if typeof(tags) == TYPE_ARRAY and (tags as Array).has(tag):
+		return true
+	return n.is_in_group(tag)
+
+func _card_dist_ok(target: Node, bid: String, cid: String, path: String, meters: float) -> bool:
+	if target == null or not (target is Node3D):
+		return false
+	var other: Node = _card_find(bid, cid, path)
+	if other == null or not (other is Node3D):
+		return false
+	return (target as Node3D).global_position.distance_to((other as Node3D).global_position) <= meters
+"#;
+
 /// Build the bilingual in-game graphics settings menu script from the same
 /// preset table and fa/en strings used by the editor and codegen.
 pub fn settings_menu_script(project: &Project) -> String {

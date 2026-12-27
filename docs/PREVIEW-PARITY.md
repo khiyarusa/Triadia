@@ -112,3 +112,14 @@ AA, shadow atlas, physics tick, max FPS and audio live; the renderer backend
 says so in fa/en. Stage 14 evidence includes identical-scene weak / balanced /
 ultra Godot Play captures and settings-menu captures from the generated
 project and a real exported Linux build.
+
+
+## Stage 15 notes — behavior cards
+
+The card editor authors the single IR `BehaviorDef.cards` stacks (typed
+triggers/conditions/actions). Three.js preview continues to show scene
+entities; card gameplay is executed in real Godot Play/export from compiled
+`CardStacks` GDScript. Stage 15 evidence shows the slice collectibles and goal
+rebuilt purely with cards passing the real headless Godot playthrough (score 1,
+win at 776 frames) and real Play captures fa/en; runtime card errors map from
+the Play log back to the exact card and highlight it in the editor.

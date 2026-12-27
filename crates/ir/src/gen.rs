@@ -211,6 +211,12 @@ pub fn project_strategy() -> impl Strategy<Value = Project> {
                     params: BTreeMap::new(),
                     sentence_fa: "بازیکن حرکت کنه".into(),
                     sentence_en: "The player moves".into(),
+
+                    cards: Vec::new(),
+                    enabled: true,
+                    once: false,
+                    cooldown_secs: 0.0,
+                    priority: 0,
                 });
             }
             let mut strings = BTreeMap::new();

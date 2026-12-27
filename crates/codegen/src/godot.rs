@@ -368,7 +368,13 @@ fn plan_node<'a>(node: &'a Node, project: &'a Project) -> NodePlan<'a> {
         .filter(|b| b.target_node_id == node.id)
         .collect();
     let behavior_kinds: Vec<String> = behaviors.iter().map(|b| b.card_kind.clone()).collect();
-    let has_behavior = |kind: &str| behaviors.iter().any(|b| b.card_kind == kind);
+    // Legacy single-kind behavior cards keep their hand-written scripts; card
+    // stacks compile to the shared CardStacks autoload instead.
+    let has_behavior = |kind: &str| {
+        behaviors
+            .iter()
+            .any(|b| b.card_kind == kind && b.cards.is_empty())
+    };
 
     let mut props: Vec<(String, String)> = Vec::new();
     let mut layer = 1u32;
@@ -403,7 +409,10 @@ fn plan_node<'a>(node: &'a Node, project: &'a Project) -> NodePlan<'a> {
             props.push(("step_offset".into(), fmt_num(step)));
             props.push(("slope_limit_deg".into(), fmt_num(slope)));
         }
-        if let Some(respawn) = behaviors.iter().find(|b| b.card_kind == "respawn_fall") {
+        if let Some(respawn) = behaviors
+            .iter()
+            .find(|b| b.card_kind == "respawn_fall" && b.cards.is_empty())
+        {
             let fall_y = respawn
                 .params
                 .get("fall_y")
@@ -467,7 +476,7 @@ fn plan_node<'a>(node: &'a Node, project: &'a Project) -> NodePlan<'a> {
             script = Some(ScriptRole::Collectible);
             let value = behaviors
                 .iter()
-                .find(|b| b.card_kind == "collectible")
+                .find(|b| b.card_kind == "collectible" && b.cards.is_empty())
                 .and_then(|b| b.params.get("value"))
                 .and_then(|v| v.as_i64())
                 .unwrap_or(1);

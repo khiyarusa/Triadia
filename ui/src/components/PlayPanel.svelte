@@ -5,7 +5,8 @@
     selectedNode,
     select,
     toast,
-    activeScene
+    activeScene,
+    setRightTab
   } from '../lib/editor.svelte';
   import {
     startPlay,
@@ -167,6 +168,14 @@
     }
   }
 
+  function showCard(line: PlayStatus['lines'][number]) {
+    if (!line.cardId) return;
+    editor.highlightedCard = `${line.behaviorId ?? ''}:${line.cardId}`;
+    if (line.entityId) showEntity(line.entityId);
+    setRightTab('behaviors');
+    toast(t('play.showCard'), 'info');
+  }
+
   function lineMessage(line: PlayStatus['lines'][number]): string {
     return i18n.locale === 'fa' ? line.messageFa : line.messageEn;
   }
@@ -256,6 +265,11 @@
                 <button class="mini" onclick={() => showEntity(line.entityId!)}>
                   {t('play.showInEditor')}
                 </button>
+                {#if line.cardId}
+                  <button class="mini" data-play-show-card={line.cardId} onclick={() => showCard(line)}>
+                    {t('play.showCard')}
+                  </button>
+                {/if}
               </div>
             {/if}
           </div>

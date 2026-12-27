@@ -212,6 +212,21 @@ fn handle(mut request: Request, state: &AppState) {
         return;
     }
 
+    if method == Method::Get && path == "/api/cards/library" {
+        respond_json(
+            request,
+            200,
+            &json!({
+                "schema": ir::cards::CARD_RECIPE_SCHEMA,
+                "maxPerStack": ir::cards::MAX_CARDS_PER_STACK,
+                "maxPerProject": ir::cards::MAX_CARDS_PER_PROJECT,
+                "library": ir::cards::card_library(),
+                "recipes": ir::cards::starter_recipes(),
+            }),
+        );
+        return;
+    }
+
     if method == Method::Get && path == "/api/materials/presets" {
         let mut items = Vec::new();
         for name in ir::materials::MATERIAL_PRESETS {
@@ -616,6 +631,64 @@ fn handle(mut request: Request, state: &AppState) {
                         }
                         Err(err) => respond_bus_error(request, &err),
                     }
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "cards/validate" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let mut project = bus.project().clone();
+                    let behavior: Option<ir::types::BehaviorDef> = if let Some(bid) =
+                        body.get("behaviorId").and_then(|v| v.as_str())
+                    {
+                        project.behaviors.iter().find(|b| b.id == bid).cloned()
+                    } else if let Some(b) = body.get("behavior") {
+                        match serde_json::from_value::<ir::types::BehaviorDef>(b.clone()) {
+                            Ok(b) => Some(b),
+                            Err(e) => {
+                                respond_json(
+                                    request,
+                                    422,
+                                    &json!({"error": {"code": "CARD_INVALID_SHAPE", "messageFa": format!("ساختار دفتر کارت معتبر نیست: {e}"), "messageEn": format!("The card stack shape is invalid: {e}")}}),
+                                );
+                                return;
+                            }
+                        }
+                    } else {
+                        None
+                    };
+                    let Some(behavior) = behavior else {
+                        respond_json(
+                            request,
+                            404,
+                            &json!({"error": {"code": "CARD_STACK_NOT_FOUND", "messageFa": "دفتر کارت پیدا نشد.", "messageEn": "The card stack was not found."}}),
+                        );
+                        return;
+                    };
+                    if let Some(existing) =
+                        project.behaviors.iter_mut().find(|b| b.id == behavior.id)
+                    {
+                        *existing = behavior;
+                    } else {
+                        project.behaviors.push(behavior);
+                    }
+                    let issues = ir::cards::validate_cards(&project);
+                    let valid = !issues
+                        .iter()
+                        .any(|i| i.severity == ir::IssueSeverity::Error);
+                    respond_json(request, 200, &json!({ "valid": valid, "issues": issues }));
                 }
                 Err((status, err)) => respond_json(request, status, &err),
             }

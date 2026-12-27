@@ -809,8 +809,15 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
 
     validate_prefab_defs(project, &mut issues);
     validate_material_defs(project, &mut issues);
+    issues.extend(crate::cards::validate_behavior_cards(project));
 
-    // Behaviors must target an existing node.
+    // Behaviors must target an existing node (or a prefab template node for
+    // cards that propagate to prefab instances).
+    let prefab_node_ids: BTreeSet<&str> = project
+        .prefabs
+        .iter()
+        .flat_map(|p| p.nodes.iter().map(|n| n.id.as_str()))
+        .collect();
     for behavior in &project.behaviors {
         if behavior.card_kind == "day_night_hook" {
             let event = behavior
@@ -829,7 +836,9 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
                 ));
             }
         }
-        if !node_owner.contains_key(behavior.target_node_id.as_str()) {
+        if !node_owner.contains_key(behavior.target_node_id.as_str())
+            && !prefab_node_ids.contains(behavior.target_node_id.as_str())
+        {
             issues.push(issue(
                 IssueSeverity::Error,
                 "DANGLING_BEHAVIOR_TARGET",

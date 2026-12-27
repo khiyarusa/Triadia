@@ -90,6 +90,12 @@ pub struct MappedLine {
     pub node_path: Option<String>,
     pub message_fa: String,
     pub message_en: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub behavior_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card_type: Option<String>,
 }
 
 fn now_ms() -> u64 {
@@ -426,6 +432,53 @@ pub fn map_log_lines(lines: &[String], mapping_json: &str) -> Vec<MappedLine> {
     }
     matchers.sort_by(|a, b| b.0.len().cmp(&a.0.len()).then(a.0.cmp(&b.0)));
 
+    // Stage 15: card stack mapping (key -> target entity, node path, type and
+    // generated source line in scripts/card_stacks.gd).
+    #[derive(Clone)]
+    struct CardMap {
+        entity_id: String,
+        node_path: Option<String>,
+        card_type: String,
+    }
+    let mut cards: BTreeMap<String, CardMap> = BTreeMap::new();
+    let mut cards_by_line: BTreeMap<u64, String> = BTreeMap::new();
+    if let Ok(value) = serde_json::from_str::<Value>(mapping_json) {
+        if let Some(arr) = value.get("cards").and_then(|c| c.as_array()) {
+            for entry in arr {
+                let (Some(bid), Some(cid)) = (
+                    entry.get("behaviorId").and_then(|v| v.as_str()),
+                    entry.get("cardId").and_then(|v| v.as_str()),
+                ) else {
+                    continue;
+                };
+                let key = format!("{bid}:{cid}");
+                let source_line = entry.get("sourceLine").and_then(|v| v.as_u64());
+                cards.insert(
+                    key.clone(),
+                    CardMap {
+                        entity_id: entry
+                            .get("targetNodeId")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string(),
+                        node_path: entry
+                            .get("nodePath")
+                            .and_then(|v| v.as_str())
+                            .map(|s| s.to_string()),
+                        card_type: entry
+                            .get("cardType")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string(),
+                    },
+                );
+                if let Some(line) = source_line {
+                    cards_by_line.insert(line, key);
+                }
+            }
+        }
+    }
+
     let mut previous_error = false;
     lines
         .iter()
@@ -451,36 +504,102 @@ pub fn map_log_lines(lines: &[String], mapping_json: &str) -> Vec<MappedLine> {
                 "info"
             };
             previous_error = severity == "error";
+            // Card runtime error / breakpoint / generated source line mapping.
+            let mut card_key: Option<String> = None;
+            let mut card_note: Option<String> = None;
+            if let Some(rest) = raw.split("TRIADIA_CARD_ERROR:").nth(1) {
+                let mut parts = rest.splitn(3, ':');
+                if let (Some(bid), Some(cid)) = (parts.next(), parts.next()) {
+                    card_key = Some(format!("{bid}:{cid}"));
+                    card_note = Some(parts.next().unwrap_or("card runtime error").to_string());
+                }
+            } else if let Some(rest) = raw.split("TRIADIA_CARD_BREAK:").nth(1) {
+                let mut parts = rest.splitn(2, ':');
+                if let (Some(bid), Some(cid)) = (parts.next(), parts.next()) {
+                    card_key = Some(format!("{bid}:{cid}"));
+                    card_note = Some("breakpoint".to_string());
+                }
+            } else if lower.contains("card_stacks.gd:") {
+                if let Some(line_no) = raw.split("card_stacks.gd:").nth(1).and_then(|rest| {
+                    rest.chars()
+                        .take_while(|c| c.is_ascii_digit())
+                        .collect::<String>()
+                        .parse::<u64>()
+                        .ok()
+                }) {
+                    card_key = cards_by_line.get(&line_no).cloned();
+                }
+            }
+            let card = card_key.as_ref().and_then(|k| cards.get(k));
             let found = matchers
                 .iter()
                 .find(|(needle, _, _)| !needle.is_empty() && raw.contains(needle.as_str()));
-            let entity_id = found.map(|(_, id, _)| id.clone());
-            let node_path = found.map(|(_, _, p)| p.clone()).filter(|p| !p.is_empty());
-            let (fa, en) = match (severity, &entity_id, &node_path) {
-                ("error", Some(id), Some(path)) => (
-                    format!("خطای اجرای بازی نزدیک «{id}» ({path})؛ توی ویرایشگر انتخابش کن."),
-                    format!(
+            let entity_id = card
+                .map(|c| c.entity_id.clone())
+                .filter(|s| !s.is_empty())
+                .or_else(|| found.map(|(_, id, _)| id.clone()));
+            let node_path = card
+                .and_then(|c| c.node_path.clone())
+                .or_else(|| found.map(|(_, _, p)| p.clone()).filter(|p| !p.is_empty()));
+            let card_type = card.map(|c| c.card_type.clone());
+            let (fa, en) = if let (Some(key), Some(c)) = (&card_key, card) {
+                let cid = key.split_once(':').map(|x| x.1).unwrap_or(key);
+                if raw.contains("TRIADIA_CARD_BREAK:") {
+                    (
+                        format!("نقطهٔ توقف کارت {cid} ({}) در اجرا رسید.", c.card_type),
+                        format!(
+                            "Card breakpoint {cid} ({}) was reached in Play.",
+                            c.card_type
+                        ),
+                    )
+                } else {
+                    (
+                        format!(
+                            "خطای کارت {cid} ({}) در اجرای بازی: {}؛ کارتش رو در ویرایشگر باز کن.",
+                            c.card_type,
+                            card_note.clone().unwrap_or_else(|| "خطای اجرا".into())
+                        ),
+                        format!(
+                            "Card {} ({}) runtime error: {}; open it in the editor.",
+                            cid,
+                            c.card_type,
+                            card_note.clone().unwrap_or_else(|| "runtime error".into())
+                        ),
+                    )
+                }
+            } else {
+                match (severity, &entity_id, &node_path) {
+                    ("error", Some(id), Some(path)) => (
+                        format!("خطای اجرای بازی نزدیک «{id}» ({path})؛ توی ویرایشگر انتخابش کن."),
+                        format!(
                         "Runtime error near \"{id}\" ({path}); select it in the editor to inspect."
                     ),
-                ),
-                ("error", Some(id), None) => (
-                    format!("خطای اسکریپت نزدیک «{id}»؛ توی ویرایشگر انتخابش کن."),
-                    format!("Script error near \"{id}\"; select it in the editor to inspect."),
-                ),
-                ("error", _, _) => (
-                    "خطای اجرایی در گودو رخ داد؛ خط فنی پایین رو ببین.".into(),
-                    "The game hit a Godot runtime error; see the technical line below.".into(),
-                ),
-                ("warning", Some(id), _) => (
-                    format!("هشدار اجرای بازی نزدیک «{id}»."),
-                    format!("Play warning near \"{id}\"."),
-                ),
-                ("warning", _, _) => (
-                    "هشدار اجرای بازی در گودو.".into(),
-                    "Godot Play warning.".into(),
-                ),
-                _ => (String::new(), String::new()),
+                    ),
+                    ("error", Some(id), None) => (
+                        format!("خطای اسکریپت نزدیک «{id}»؛ توی ویرایشگر انتخابش کن."),
+                        format!("Script error near \"{id}\"; select it in the editor to inspect."),
+                    ),
+                    ("error", _, _) => (
+                        "خطای اجرایی در گودو رخ داد؛ خط فنی پایین رو ببین.".into(),
+                        "The game hit a Godot runtime error; see the technical line below.".into(),
+                    ),
+                    ("warning", Some(id), _) => (
+                        format!("هشدار اجرای بازی نزدیک «{id}»."),
+                        format!("Play warning near \"{id}\"."),
+                    ),
+                    ("warning", _, _) => (
+                        "هشدار اجرای بازی در گودو.".into(),
+                        "Godot Play warning.".into(),
+                    ),
+                    _ => (String::new(), String::new()),
+                }
             };
+            let behavior_id = card_key
+                .as_ref()
+                .and_then(|k| k.split_once(':').map(|x| x.0.to_string()));
+            let card_id = card_key
+                .as_ref()
+                .and_then(|k| k.split_once(':').map(|x| x.1.to_string()));
             MappedLine {
                 raw: raw.clone(),
                 severity: severity.into(),
@@ -488,6 +607,9 @@ pub fn map_log_lines(lines: &[String], mapping_json: &str) -> Vec<MappedLine> {
                 node_path,
                 message_fa: fa,
                 message_en: en,
+                behavior_id,
+                card_id,
+                card_type,
             }
         })
         .collect()

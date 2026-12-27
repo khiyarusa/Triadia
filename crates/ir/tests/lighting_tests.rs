@@ -85,6 +85,12 @@ fn legacy_environment_codegen_trigger_and_validation_warnings() {
         params: BTreeMap::from([("event".into(), serde_json::json!("noon"))]),
         sentence_fa: "x".into(),
         sentence_en: "x".into(),
+
+        cards: Vec::new(),
+        enabled: true,
+        once: false,
+        cooldown_secs: 0.0,
+        priority: 0,
     });
     let issues = validate_project(&p);
     for code in [

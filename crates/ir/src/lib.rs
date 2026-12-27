@@ -4,6 +4,7 @@
 //! deterministic Godot codegen, agent tools and project save files.
 
 pub mod canonical;
+pub mod cards;
 pub mod gen;
 pub mod graphics;
 pub mod level;
@@ -20,6 +21,7 @@ pub use canonical::{
     canonical_json, canonical_json_value, canonical_scene_json, canonicalize_project,
     canonicalize_value, content_hash, scene_hash,
 };
+pub use cards::*;
 pub use graphics::*;
 pub use level::*;
 pub use licence::{classify_licence, is_blocked_licence, LicenceVerdict};
@@ -282,6 +284,12 @@ pub fn full_fixture_project() -> Project {
             params: move_params,
             sentence_fa: "بازیکن با WASD حرکت کنه و با Space بپره".into(),
             sentence_en: "The player moves with WASD and jumps with Space".into(),
+
+            cards: Vec::new(),
+            enabled: true,
+            once: false,
+            cooldown_secs: 0.0,
+            priority: 0,
         },
         BehaviorDef {
             id: "b-goal".into(),
@@ -290,6 +298,12 @@ pub fn full_fixture_project() -> Project {
             params: BTreeMap::new(),
             sentence_fa: "وقتی بازیکن به پرچم رسید، مرحله تموم بشه".into(),
             sentence_en: "When the player reaches the flag, win the level".into(),
+
+            cards: Vec::new(),
+            enabled: true,
+            once: false,
+            cooldown_secs: 0.0,
+            priority: 0,
         },
     ];
     project

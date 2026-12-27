@@ -703,24 +703,55 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
     for (id, old_b) in &old_beh {
         if let Some(new_b) = new_beh.get(id) {
             if old_b != new_b {
+                let is_cards = !new_b.cards.is_empty() || !old_b.cards.is_empty();
                 changed_fields.push(FieldChange {
                     target_id: new_b.target_node_id.clone(),
-                    target_name: new_b.card_kind.clone(),
+                    target_name: if is_cards {
+                        new_b.sentence_en.clone().if_empty("card stack").to_string()
+                    } else {
+                        new_b.card_kind.clone()
+                    },
                     field: format!("behavior:{id}"),
                     old: json_val(*old_b),
                     new: json_val(*new_b),
-                    label_fa: "تنظیمات رفتار".into(),
-                    label_en: "Behavior settings".into(),
+                    label_fa: if is_cards {
+                        "کارت‌های رفتاری".into()
+                    } else {
+                        "تنظیمات رفتار".into()
+                    },
+                    label_en: if is_cards {
+                        "Behavior cards".into()
+                    } else {
+                        "Behavior settings".into()
+                    },
                 });
-                human_fa.push(format!(
-                    "رفتار «{}» عوض می‌شه",
-                    card_kind_fa(&new_b.card_kind)
-                ));
-                human_en.push(format!("Behavior \"{}\" changes", new_b.card_kind));
+                if is_cards {
+                    human_fa.push(format!(
+                        "پشتهٔ کارت «{}» عوض می‌شه ({} کارت)",
+                        new_b.sentence_fa.if_empty(&new_b.id),
+                        fa_number(new_b.cards.len())
+                    ));
+                    human_en.push(format!(
+                        "Card stack \"{}\" changes ({} cards)",
+                        new_b.sentence_en.if_empty(&new_b.id),
+                        new_b.cards.len()
+                    ));
+                } else {
+                    human_fa.push(format!(
+                        "رفتار «{}» عوض می‌شه",
+                        card_kind_fa(&new_b.card_kind)
+                    ));
+                    human_en.push(format!("Behavior \"{}\" changes", new_b.card_kind));
+                }
             }
         }
     }
     if !added_behaviors.is_empty() {
+        let stack_names: Vec<String> = new_beh
+            .values()
+            .filter(|b| added_behaviors.contains(&b.card_kind) && !b.cards.is_empty())
+            .map(|b| b.sentence_en.if_empty(&b.id).to_string())
+            .collect();
         human_fa.push(format!(
             "{} رفتار اضافه می‌شه: {}",
             fa_number(added_behaviors.len()),
@@ -733,7 +764,11 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
         human_en.push(format!(
             "{} behavior(s) added: {}",
             added_behaviors.len(),
-            added_behaviors.join(", ")
+            if stack_names.is_empty() {
+                added_behaviors.join(", ")
+            } else {
+                stack_names.join(", ")
+            }
         ));
     }
     if !removed_behaviors.is_empty() {
@@ -945,6 +980,7 @@ pub fn card_kind_fa(kind: &str) -> String {
         "goal_win" => "برد مرحله".into(),
         "respawn_fall" => "شروع دوباره بعد از افتادن".into(),
         "checkpoint" => "چک‌پوینت".into(),
+        "card_stack" => "پشتهٔ کارت رفتاری".into(),
         other => other.to_string(),
     }
 }
