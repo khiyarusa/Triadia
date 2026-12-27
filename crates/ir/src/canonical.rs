@@ -24,6 +24,7 @@ pub fn canonicalize_project(project: &Project) -> Project {
     out.behaviors.sort_by(|a, b| a.id.cmp(&b.id));
     out.meta.licence_summary.sort();
     out.meta.licence_summary.dedup();
+    out.ai.enemies.sort_by(|a, b| a.id.cmp(&b.id));
     out
 }
 

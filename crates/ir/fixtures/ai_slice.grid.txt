@@ -1,0 +1,1 @@
+signature=102763bdb03f601988d797f4f7913f4a44cdbadf6eab4a839c30e584c01379bd:width=80:height=80:cell=0.5:walkable=6400:min=-20,-20

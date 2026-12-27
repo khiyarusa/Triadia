@@ -1,3 +1,4 @@
+use crate::ai::AiConfig;
 use crate::state_ui::StateUiConfig;
 use crate::terrain::Terrain;
 use serde::{Deserialize, Serialize};
@@ -38,6 +39,10 @@ pub struct Project {
     /// canonical JSON when default so earlier fixtures stay byte-identical.
     #[serde(default, skip_serializing_if = "StateUiConfig::is_default")]
     pub state_ui: StateUiConfig,
+    /// Stage 18 enemy AI and navigation configuration. Skipped from canonical
+    /// JSON when default so earlier fixtures stay byte-identical.
+    #[serde(default, skip_serializing_if = "AiConfig::is_default")]
+    pub ai: AiConfig,
 }
 
 fn default_created_with() -> String {
@@ -62,6 +67,7 @@ impl Default for Project {
             strings: BTreeMap::new(),
             meta: Meta::default(),
             state_ui: StateUiConfig::default(),
+            ai: AiConfig::default(),
         }
     }
 }
@@ -1254,6 +1260,7 @@ pub struct PresetBudget {
     pub max_particles: u32,
     pub max_texture_maps: u32,
     pub max_cards: u32,
+    pub max_enemies: u32,
     pub shadows: bool,
     pub shadow_quality: &'static str,
     pub render_scale: f64,
@@ -1270,6 +1277,7 @@ pub fn budget_for(preset: Preset) -> PresetBudget {
             max_particles: 500,
             max_texture_maps: 24,
             max_cards: 48,
+            max_enemies: 12,
             shadows: false,
             shadow_quality: "low",
             render_scale: 0.85,
@@ -1283,6 +1291,7 @@ pub fn budget_for(preset: Preset) -> PresetBudget {
             max_particles: 2_000,
             max_texture_maps: 48,
             max_cards: 96,
+            max_enemies: 32,
             shadows: true,
             shadow_quality: "medium",
             render_scale: 1.0,
@@ -1296,6 +1305,7 @@ pub fn budget_for(preset: Preset) -> PresetBudget {
             max_particles: 8_000,
             max_texture_maps: 96,
             max_cards: 192,
+            max_enemies: 64,
             shadows: true,
             shadow_quality: "high",
             render_scale: 1.0,

@@ -264,6 +264,7 @@ enum ScriptRole {
     GoalTrigger,
     Checkpoint,
     PatrolEnemy,
+    EnemyAi,
 }
 
 impl ScriptRole {
@@ -276,6 +277,7 @@ impl ScriptRole {
             ScriptRole::GoalTrigger => "scripts/goal_trigger.gd",
             ScriptRole::Checkpoint => "scripts/checkpoint.gd",
             ScriptRole::PatrolEnemy => "scripts/patrol_enemy.gd",
+            ScriptRole::EnemyAi => "scripts/enemy_ai.gd",
         }
     }
 }
@@ -541,6 +543,58 @@ fn plan_node<'a>(node: &'a Node, project: &'a Project) -> NodePlan<'a> {
     }
     let _ = (mesh, audio);
 
+    // Stage 18 enemy AI brain overrides legacy patrol script when attached.
+    if let Some(enemy) = project
+        .ai
+        .enemies
+        .iter()
+        .find(|e| e.node_id == node.id && e.enabled)
+        .map(|e| ir::ai::resolve_enemy_with_cards(project, e))
+    {
+        script = Some(ScriptRole::EnemyAi);
+        props.push(("enemy_id".into(), format!("\"{}\"", escape_gd(&enemy.id))));
+        props.push((
+            "archetype".into(),
+            format!("\"{}\"", escape_gd(&enemy.archetype)),
+        ));
+        props.push(("move_speed".into(), fmt_num(enemy.speed)));
+        props.push(("chase_speed".into(), fmt_num(enemy.chase_speed)));
+        let pts: Vec<String> = enemy.patrol_points.iter().map(|p| vec3_expr(*p)).collect();
+        props.push(("patrol_points".into(), format!("[{}]", pts.join(", "))));
+        props.push(("patrol_loop".into(), enemy.patrol_loop.to_string()));
+        props.push(("patrol_wait_secs".into(), fmt_num(enemy.patrol_wait_secs)));
+        props.push(("sight_radius".into(), fmt_num(enemy.senses.sight_radius)));
+        props.push((
+            "sight_cone_deg".into(),
+            fmt_num(enemy.senses.sight_cone_deg),
+        ));
+        props.push((
+            "hearing_radius".into(),
+            fmt_num(enemy.senses.hearing_radius),
+        ));
+        props.push(("memory_secs".into(), fmt_num(enemy.senses.memory_secs)));
+        props.push(("reaction_secs".into(), fmt_num(enemy.senses.reaction_secs)));
+        props.push((
+            "attack_range".into(),
+            fmt_num(enemy.difficulty.attack_range),
+        ));
+        props.push((
+            "attack_cooldown".into(),
+            fmt_num(enemy.difficulty.attack_cooldown),
+        ));
+        props.push(("damage".into(), fmt_num(enemy.difficulty.damage)));
+        props.push(("accuracy".into(), fmt_num(enemy.difficulty.accuracy)));
+        props.push(("lod_distance".into(), fmt_num(enemy.lod_distance)));
+        props.push(("separation_radius".into(), fmt_num(enemy.separation_radius)));
+        props.push((
+            "path_update_secs".into(),
+            fmt_num(project.ai.nav.time_slice_secs),
+        ));
+        props.push((
+            "brain_csv".into(),
+            format!("\"{}\"", escape_gd(&enemy.brain.join(","))),
+        ));
+    }
     // Non-character audio player has no layer properties.
     if godot_type == "AudioStreamPlayer" {
         layer = 0;

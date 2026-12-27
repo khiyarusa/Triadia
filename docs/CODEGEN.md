@@ -19,6 +19,8 @@ generated/godot/
   scripts/goal_trigger.gd
   scripts/checkpoint.gd
   scripts/patrol_enemy.gd
+  scripts/enemy_ai.gd        stage 18 enemy brain (only when AI enemies exist)
+  scripts/nav_baker.gd       stage 18 NavBaker autoload + Recast bake/debug/soak/demo
   scripts/hud.gd             bilingual fa/en HUD with embedded IR strings
   fonts/Vazirmatn-Regular.ttf  + fonts/OFL.txt (bundled fa/en font, OFL-1.1)
   assets/<hash>.<ext>        copied referenced project assets (textures/audio/models)
@@ -227,3 +229,29 @@ Generated scripts are deterministic with sorted entity paths/saveable ids;
 golden slice fixtures were updated in stage 17. Real headless Godot tests
 cover save round-trip/migration/corruption, settings separation, HUD widgets
 and pause semantics.
+
+
+## Stage 18 AI and navigation codegen
+
+When `project.ai.hasAi()` is non-default, codegen emits:
+
+- `project.godot` autoload `NavBaker="*res://scripts/nav_baker.gd"` and
+  `GameState` defaults `ai_reaction_time`, `ai_accuracy`, `ai_damage` (unless
+  the project already declares variables with those names).
+- `scripts/nav_baker.gd`: `NAV_TRIS` deterministic world-space static box
+  triangles (all faces, rotation/scale included, dynamic/kinematic/trigger/
+  player/enemy/pickup nodes skipped), off-mesh link stubs, runtime
+  `NavigationServer3D.bake_from_source_geometry_data` / `NavigationRegion3D`,
+  `NavigationLink3D` markers, bilingual `--ai-debug` overlay/legend,
+  `--ai-soak=`/`--ai-soak-speed=` and `--ai-demo=`/`--ai-demo-speed=` hooks.
+  Prints `TRIADIA_NAV_BAKED:polygons=...`, `TRIADIA_AI_SOAK:...`,
+  `TRIADIA_AI_SOAK_OK:...`.
+- `scripts/enemy_ai.gd`: exported per-enemy tuning resolved from
+  `EnemyAgent` + enabled `enemy_ai_brain` cards/sentences on the scene node
+  (`enemy_id`, `archetype`, speeds, patrol points, senses, difficulty, LOD,
+  separation, time slice). Implements sight cone + ray LOS, moving-player
+  hearing, memory, reaction, alert states `idle`/`suspicious`/`combat`/
+  `returning`, navmesh path following, separation + `NavigationAgent3D`
+  avoidance, stuck recovery/reposition, `apply_tuning` for runtime cards,
+  animation state hooks (`TRIADIA_AI_ANIM`), and `get_stuck_stats()`.
+- `mapping.json` gains `ai: { navSignature, bakedSignature, enemies[] }`.

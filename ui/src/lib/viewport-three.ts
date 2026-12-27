@@ -39,6 +39,28 @@ import {
   type PreviewNode
 } from './preview-scene';
 
+export interface AiDebugEnemy {
+  id: string;
+  archetype: string;
+  position: Vec3;
+  yawDeg: number;
+  sightRadius: number;
+  sightConeDeg: number;
+  hearingRadius: number;
+  alert?: string;
+  patrolPoints?: Vec3[];
+  patrolLoop?: boolean;
+}
+export interface AiDebugGrid {
+  minX: number;
+  minZ: number;
+  cell: number;
+  width: number;
+  height: number;
+  groundY: number[];
+  walkable: number[];
+}
+
 export interface ViewportOptions {
   preset: PresetName;
   weakUi: boolean;
@@ -792,6 +814,125 @@ export class ViewportThree {
     this.brushRing.position.set(hit[0], hit[1] + 0.08, hit[2]);
     const r = Math.max(0.2, radius);
     this.brushRing.scale.set(r, 1, r);
+  }
+
+  private aiDebugGroup: THREE.Group | null = null;
+
+  setAiDebug(enemies: AiDebugEnemy[], extra: unknown[] = []): void {
+    if (this.aiDebugGroup) {
+      this.scene.remove(this.aiDebugGroup);
+      this.aiDebugGroup.traverse((obj) => {
+        const line = obj as THREE.LineSegments;
+        if (line.geometry) line.geometry.dispose();
+        const mat = line.material as THREE.Material | THREE.Material[] | undefined;
+        if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+        else if (mat) mat.dispose();
+      });
+      this.aiDebugGroup = null;
+    }
+    if (!enemies.length) return;
+    const group = new THREE.Group();
+    group.name = 'AiDebugOverlay';
+    for (const e of enemies) {
+      const color =
+        e.archetype === 'ranged' ? 0xc77dff : e.archetype === 'chaser' ? 0xff5d6c : e.archetype === 'guard' ? 0xffb454 : 0x4dd4c6;
+      const points: THREE.Vector3[] = [];
+      const [px, py, pz] = e.position;
+      const eye = new THREE.Vector3(px, py + 1.0, pz);
+      const yaw = (e.yawDeg * Math.PI) / 180;
+      const forward = new THREE.Vector2(-Math.sin(yaw), -Math.cos(yaw));
+      if (forward.lengthSq() < 0.001) forward.set(0, -1);
+      const baseAngle = Math.atan2(forward.x, forward.y);
+      const half = ((e.sightConeDeg ?? 70) * Math.PI) / 360;
+      const segs = 14;
+      let prev = new THREE.Vector3(
+        eye.x + Math.sin(baseAngle - half) * e.sightRadius,
+        eye.y - 0.75,
+        eye.z + Math.cos(baseAngle - half) * e.sightRadius
+      );
+      points.push(eye.clone(), prev.clone());
+      for (let i = 1; i <= segs; i++) {
+        const a = baseAngle - half + (2 * half * i) / segs;
+        const next = new THREE.Vector3(
+          eye.x + Math.sin(a) * e.sightRadius,
+          eye.y - 0.75,
+          eye.z + Math.cos(a) * e.sightRadius
+        );
+        points.push(prev.clone(), next.clone());
+        prev = next;
+      }
+      if ((e.hearingRadius ?? 0) > 0.05) {
+        const ringSegs = 28;
+        let prevR: THREE.Vector3 | null = null;
+        for (let i = 0; i <= ringSegs; i++) {
+          const a = (i / ringSegs) * Math.PI * 2;
+          const p = new THREE.Vector3(px + Math.sin(a) * e.hearingRadius, py + 0.06, pz + Math.cos(a) * e.hearingRadius);
+          if (prevR) points.push(prevR.clone(), p.clone());
+          prevR = p;
+        }
+      }
+      const geo = new THREE.BufferGeometry().setFromPoints(points);
+      const mat = new THREE.LineBasicMaterial({ color });
+      const lines = new THREE.LineSegments(geo, mat);
+      group.add(lines);
+    }
+    for (const raw of extra) {
+      const ex = raw as Record<string, unknown> | null;
+      if (!ex) continue;
+      if (ex.kind === 'nav' && ex.grid) {
+        const g = ex.grid as AiDebugGrid;
+        const pts: THREE.Vector3[] = [];
+        const w = g.width;
+        const h = g.height;
+        const walk = (x: number, z: number) => x >= 0 && z >= 0 && x < w && z < h && g.walkable[z * w + x] === 1;
+        for (let z = 0; z < h; z++) {
+          for (let x = 0; x < w; x++) {
+            if (!walk(x, z)) continue;
+            const y = (g.groundY[z * w + x] ?? 0) + 0.07;
+            const x0 = g.minX + x * g.cell;
+            const z0 = g.minZ + z * g.cell;
+            const x1 = x0 + g.cell;
+            const z1 = z0 + g.cell;
+            const seg = (ax: number, ay: number, az: number, bx: number, by: number, bz: number) =>
+              pts.push(new THREE.Vector3(ax, ay, az), new THREE.Vector3(bx, by, bz));
+            if (!walk(x - 1, z)) seg(x0, y, z0, x0, y, z1);
+            if (!walk(x + 1, z)) seg(x1, y, z0, x1, y, z1);
+            if (!walk(x, z - 1)) seg(x0, y, z0, x1, y, z0);
+            if (!walk(x, z + 1)) seg(x0, y, z1, x1, y, z1);
+            if (x % 4 === 0 && z % 4 === 0) {
+              seg(x0 - 0.1, y, z0, x0 + 0.1, y, z0);
+              seg(x0, y, z0 - 0.1, x0, y, z0 + 0.1);
+            }
+          }
+        }
+        if (pts.length) {
+          const geo = new THREE.BufferGeometry().setFromPoints(pts);
+          const mat = new THREE.LineBasicMaterial({ color: 0x35d48a, transparent: true, opacity: 0.85 });
+          group.add(new THREE.LineSegments(geo, mat));
+        }
+      }
+      if (ex.kind === 'patrol' && Array.isArray(ex.points)) {
+        const pts = ex.points as Vec3[];
+        const loop = ex.loop !== false;
+        if (pts.length >= 2) {
+          const linePts: THREE.Vector3[] = [];
+          for (let i = 0; i < pts.length; i++) {
+            const a = pts[i];
+            linePts.push(new THREE.Vector3(a[0], a[1] + 0.16, a[2]));
+            const nextIdx = i + 1 < pts.length ? i + 1 : loop ? 0 : -1;
+            if (nextIdx >= 0) {
+              const b = pts[nextIdx];
+              linePts.push(new THREE.Vector3(b[0], b[1] + 0.16, b[2]));
+            }
+          }
+          const geo = new THREE.BufferGeometry().setFromPoints(linePts);
+          const mat = new THREE.LineBasicMaterial({ color: 0xffd166 });
+          group.add(new THREE.LineSegments(geo, mat));
+        }
+      }
+    }
+    this.aiDebugGroup = group;
+    this.scene.add(group);
   }
 
   private removeEntry(id: string): void {
@@ -1712,6 +1853,10 @@ export class ViewportThree {
     for (const mat of this.materialCache.values()) mat.dispose();
     for (const geo of this.markerGeoCache.values()) geo.dispose();
     for (const mat of this.markerMatCache.values()) mat.dispose();
+    if (this.aiDebugGroup) {
+      this.scene.remove(this.aiDebugGroup);
+      this.aiDebugGroup = null;
+    }
     this.clearTerrain();
     this.terrainMaterial?.dispose();
     if (this.brushRing) {

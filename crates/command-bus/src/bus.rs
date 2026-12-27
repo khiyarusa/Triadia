@@ -203,6 +203,12 @@ impl Transaction {
                         | Command::SetHudConfig { .. }
                         | Command::SetMenus { .. }
                         | Command::SetSaveConfig { .. }
+                        | Command::AddEnemyAgent { .. }
+                        | Command::UpdateEnemyAgent { .. }
+                        | Command::RemoveEnemyAgent { .. }
+                        | Command::SetNavConfig { .. }
+                        | Command::RebakeNav { .. }
+                        | Command::SetAiDifficulty { .. }
                 ) || matches!(
                     c,
                     Command::AddBehaviorCard { behavior } | Command::SetBehaviorCard { behavior }
@@ -1821,6 +1827,88 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
         Command::SetSaveConfig { save } => {
             let old = std::mem::replace(&mut project.state_ui.save, save.clone());
             Ok(vec![Command::SetSaveConfig { save: old }])
+        }
+        Command::AddEnemyAgent { enemy } => {
+            if project.ai.enemies.iter().any(|e| e.id == enemy.id) {
+                return Err(BusError::new(
+                    "AI_ENEMY_DUPLICATE",
+                    "این دشمن از قبل هست یا شناسه‌اش تکراریه.",
+                    "This enemy already exists or its id is duplicated.",
+                    "یک شناسهٔ تازه انتخاب کن.",
+                    "Pick a fresh id.",
+                ));
+            }
+            if project
+                .ai
+                .enemies
+                .iter()
+                .any(|e| e.node_id == enemy.node_id)
+            {
+                return Err(BusError::new(
+                    "AI_ENEMY_NODE_TAKEN",
+                    "این جسم از قبل مغز دشمن داره.",
+                    "This entity already has an enemy brain.",
+                    "برای دشمن جدید یک جسم تازه انتخاب کن.",
+                    "Pick another entity for the new enemy.",
+                ));
+            }
+            project.ai.enemies.push(enemy.clone());
+            Ok(vec![Command::RemoveEnemyAgent {
+                enemy_id: enemy.id.clone(),
+            }])
+        }
+        Command::UpdateEnemyAgent { enemy } => {
+            let idx = project
+                .ai
+                .enemies
+                .iter()
+                .position(|e| e.id == enemy.id)
+                .ok_or_else(|| {
+                    BusError::new(
+                        "AI_ENEMY_NOT_FOUND",
+                        "این دشمن پیدا نشد.",
+                        "That enemy was not found.",
+                        "فهرست دشمن‌ها رو تازه کن.",
+                        "Refresh the enemy list.",
+                    )
+                })?;
+            let old = std::mem::replace(&mut project.ai.enemies[idx], enemy.clone());
+            Ok(vec![Command::UpdateEnemyAgent { enemy: old }])
+        }
+        Command::RemoveEnemyAgent { enemy_id } => {
+            let idx = project
+                .ai
+                .enemies
+                .iter()
+                .position(|e| &e.id == enemy_id)
+                .ok_or_else(|| {
+                    BusError::new(
+                        "AI_ENEMY_NOT_FOUND",
+                        "این دشمن پیدا نشد.",
+                        "That enemy was not found.",
+                        "فهرست دشمن‌ها رو تازه کن.",
+                        "Refresh the enemy list.",
+                    )
+                })?;
+            let removed = project.ai.enemies.remove(idx);
+            Ok(vec![Command::AddEnemyAgent { enemy: removed }])
+        }
+        Command::SetNavConfig { nav } => {
+            let old = std::mem::replace(&mut project.ai.nav, nav.clone());
+            Ok(vec![Command::SetNavConfig { nav: old }])
+        }
+        Command::RebakeNav { scene_id } => {
+            let si = scene_index(project, scene_id.as_deref())?;
+            let scene_snapshot = project.scenes[si].clone();
+            let nav_snapshot = project.ai.nav.clone();
+            let sig = ir::ai::navmesh_signature(project, &scene_snapshot, &nav_snapshot);
+            let old = std::mem::replace(&mut project.ai.nav, nav_snapshot);
+            project.ai.nav.baked_signature = sig;
+            Ok(vec![Command::SetNavConfig { nav: old }])
+        }
+        Command::SetAiDifficulty { difficulty } => {
+            let old = std::mem::replace(&mut project.ai.difficulty, difficulty.clone());
+            Ok(vec![Command::SetAiDifficulty { difficulty: old }])
         }
         Command::InstallAsset { asset } => {
             if project.assets.iter().any(|a| a.id == asset.id) {

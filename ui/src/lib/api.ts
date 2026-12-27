@@ -393,6 +393,7 @@ export const api = {
       weakSimulation?: boolean;
       perfOverlay?: boolean;
       recordReplay?: boolean;
+      aiDebug?: boolean;
       actor?: unknown;
     }
   ) => post<PlayStartResponse>(`/api/projects/${id}/play/start`, payload),

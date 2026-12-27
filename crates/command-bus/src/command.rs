@@ -1,3 +1,4 @@
+use ir::ai::{AiDifficulty, EnemyAgent, NavMeshConfig};
 use ir::state_ui::{HudConfig, MenusConfig, SaveConfig, VariableDef};
 use ir::terrain::*;
 use ir::types::*;
@@ -189,6 +190,26 @@ pub enum Command {
     },
     SetSaveConfig {
         save: SaveConfig,
+    },
+    // ---- Stage 18 enemy AI and navigation ----
+    AddEnemyAgent {
+        enemy: EnemyAgent,
+    },
+    UpdateEnemyAgent {
+        enemy: EnemyAgent,
+    },
+    RemoveEnemyAgent {
+        enemy_id: String,
+    },
+    SetNavConfig {
+        nav: NavMeshConfig,
+    },
+    RebakeNav {
+        #[serde(default)]
+        scene_id: Option<String>,
+    },
+    SetAiDifficulty {
+        difficulty: AiDifficulty,
     },
     InstallAsset {
         asset: AssetRef,
@@ -614,6 +635,12 @@ impl Command {
             Command::SetHudConfig { .. } => "setHudConfig",
             Command::SetMenus { .. } => "setMenus",
             Command::SetSaveConfig { .. } => "setSaveConfig",
+            Command::AddEnemyAgent { .. } => "addEnemyAgent",
+            Command::UpdateEnemyAgent { .. } => "updateEnemyAgent",
+            Command::RemoveEnemyAgent { .. } => "removeEnemyAgent",
+            Command::SetNavConfig { .. } => "setNavConfig",
+            Command::RebakeNav { .. } => "rebakeNav",
+            Command::SetAiDifficulty { .. } => "setAiDifficulty",
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",
@@ -750,6 +777,7 @@ impl Command {
             Command::CopyMaterial { to_node_ids, .. } => to_node_ids.len() > 20,
             Command::RemoveCard { .. } | Command::RemoveCardFromStack { .. } => true,
             Command::RemoveVariable { .. } => true,
+            Command::RemoveEnemyAgent { .. } => true,
             Command::RemoveBehaviorCard { behavior_id } => project
                 .behaviors
                 .iter()
@@ -952,6 +980,30 @@ impl Command {
             Command::SetSaveConfig { .. } => Some((
                 "قراره تنظیمات ذخیره و بارگذاری بازی عوض بشه. مطمئنی؟".into(),
                 "This changes the save/load configuration. Are you sure?".into(),
+            )),
+            Command::AddEnemyAgent { enemy } => Some((
+                format!("قراره دشمن «{}» ({}) به صحنه اضافه بشه. مطمئنی؟", enemy.id, enemy.archetype),
+                format!("This adds enemy \"{}\" ({}) to the scene. Are you sure?", enemy.id, enemy.archetype),
+            )),
+            Command::UpdateEnemyAgent { enemy } => Some((
+                format!("قراره تنظیمات دشمن «{}» عوض بشه. مطمئنی؟", enemy.id),
+                format!("This changes enemy \"{}\" settings. Are you sure?", enemy.id),
+            )),
+            Command::RemoveEnemyAgent { enemy_id } => Some((
+                format!("قراره دشمن «{enemy_id}» از صحنه حذف بشه. مطمئنی؟"),
+                format!("This removes enemy \"{enemy_id}\" from the scene. Are you sure?"),
+            )),
+            Command::SetNavConfig { .. } => Some((
+                "قراره تنظیمات نقشهٔ مسیر و ناوبری عوض بشه. مطمئنی؟".into(),
+                "This changes the navigation mesh settings. Are you sure?".into(),
+            )),
+            Command::RebakeNav { .. } => Some((
+                "قراره نقشهٔ مسیر از روی هندسهٔ صحنه دوباره پخته بشه. مطمئنی؟".into(),
+                "This rebakes the navigation mesh from the level geometry. Are you sure?".into(),
+            )),
+            Command::SetAiDifficulty { .. } => Some((
+                "قراره سختی کلی هوش مصنوعی (زمان واکنش، دقت و آسیب) عوض بشه. مطمئنی؟".into(),
+                "This changes global enemy difficulty (reaction time, accuracy and damage). Are you sure?".into(),
             )),
 _ => None,
         }

@@ -260,6 +260,67 @@ export interface Project {
   strings: Record<string, Record<string, string>>;
   meta: Record<string, unknown>;
   stateUi?: StateUiConfig;
+  ai?: AiConfig;
+}
+
+
+export interface EnemySenses {
+  sightRadius: number;
+  sightConeDeg: number;
+  hearingRadius: number;
+  memorySecs: number;
+  reactionSecs: number;
+}
+export interface EnemyDifficulty {
+  accuracy: number;
+  damage: number;
+  attackRange: number;
+  attackCooldown: number;
+}
+export interface EnemyAgent {
+  id: string;
+  nodeId: string;
+  archetype: string;
+  enabled: boolean;
+  speed: number;
+  chaseSpeed: number;
+  patrolPoints: [number, number, number][];
+  patrolLoop: boolean;
+  patrolWaitSecs: number;
+  senses: EnemySenses;
+  difficulty: EnemyDifficulty;
+  brain?: string[];
+  goalPoint?: [number, number, number] | null;
+  lodDistance: number;
+  separationRadius: number;
+}
+export interface OffMeshLink {
+  id: string;
+  from: [number, number, number];
+  to: [number, number, number];
+  bidirectional: boolean;
+}
+export interface NavMeshConfig {
+  enabled: boolean;
+  agentRadius: number;
+  agentHeight: number;
+  cellSize: number;
+  cellHeight: number;
+  maxClimb: number;
+  bakeOnStart: boolean;
+  timeSliceSecs: number;
+  offMeshLinks: OffMeshLink[];
+  bakedSignature: string;
+}
+export interface AiDifficulty {
+  reactionSecs: number;
+  accuracy: number;
+  damageMultiplier: number;
+}
+export interface AiConfig {
+  nav: NavMeshConfig;
+  enemies: EnemyAgent[];
+  difficulty?: AiDifficulty;
 }
 
 export interface ValidationIssue {

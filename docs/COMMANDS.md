@@ -210,3 +210,23 @@ actors need confirmation for `insertSentence` / `setSentence`
 
 Agent actors need Broad confirmation for all six commands (`state_*` tools);
 preview Diff includes variables/HUD/menus/save human summaries.
+
+
+## Stage 18 commands — enemy AI and navigation
+
+- `addEnemyAgent { enemy }`, `updateEnemyAgent { enemy }`,
+  `removeEnemyAgent { enemyId }` (delete confirmation; inverse of add).
+- `setNavConfig { nav }` — full `NavMeshConfig` replace (radius/height/cell/
+  climb/time-slice/off-mesh links/baked signature), exact inverse.
+- `rebakeNav { sceneId? }` — computes the deterministic navmesh signature and
+  stores `bakedSignature`; inverse restores prior nav config. Geometry changes
+  make it stale (`AI_NAV_STALE` warning) until rebaked.
+- `setAiDifficulty { difficulty }` — global reaction/accuracy/damage knobs
+  exposed as GameState variables `ai_reaction_time`, `ai_accuracy`,
+  `ai_damage`; exact inverse.
+
+All AI validation errors (`AI_*` / `OVER_BUDGET_ENEMIES`) are bilingual and
+atomic. Agent actors need Broad confirmation for every mutating AI command
+(`ai_place_enemy`, `ai_set_patrol`, `ai_tune_senses`, `ai_configure_nav`,
+`ai_configure_difficulty`); `ai_validate_reachability` is read-only. Diff
+reports enemies/nav/difficulty changes in fa/en human summaries.

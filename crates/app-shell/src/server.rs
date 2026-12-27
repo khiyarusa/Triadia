@@ -246,6 +246,11 @@ fn handle(mut request: Request, state: &AppState) {
         return;
     }
 
+    if method == Method::Get && path == "/api/ai/library" {
+        respond_json(request, 200, &ir::ai::ai_library());
+        return;
+    }
+
     if method == Method::Get && path == "/api/state/library" {
         respond_json(
             request,
@@ -740,6 +745,144 @@ fn handle(mut request: Request, state: &AppState) {
                     "sentenceEn": ir::sentences::render_sentence(&template, &slots, "en", Some(&project), false),
                 }),
             );
+            return;
+        }
+
+        if method == Method::Get && action == "ai" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let issues: Vec<_> = ir::validate_project(&project)
+                        .into_iter()
+                        .filter(|i| i.code.starts_with("AI_") || i.code == "OVER_BUDGET_ENEMIES")
+                        .collect();
+                    let want_debug = url.contains("debug=1");
+                    let grid = project.scenes.first().map(|sc| {
+                        let g = ir::ai::bake_walk_grid(&project, sc, &project.ai.nav);
+                        let mut obj = json!({
+                            "sceneId": sc.id,
+                            "width": g.width,
+                            "height": g.height,
+                            "walkableCells": g.walkable_cells(),
+                            "signature": g.signature,
+                        });
+                        if want_debug {
+                            let ground: Vec<f64> = g
+                                .ground_y
+                                .iter()
+                                .map(|v| (v * 1000.0).round() / 1000.0)
+                                .collect();
+                            let walk: Vec<u8> =
+                                g.walkable.iter().map(|w| if *w { 1 } else { 0 }).collect();
+                            obj["gridDebug"] = json!({
+                                "minX": g.min_x,
+                                "minZ": g.min_z,
+                                "cell": g.cell,
+                                "width": g.width,
+                                "height": g.height,
+                                "groundY": ground,
+                                "walkable": walk,
+                            });
+                        }
+                        obj
+                    });
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "config": project.ai,
+                            "library": ir::ai::ai_library(),
+                            "issues": issues,
+                            "grid": grid,
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "ai/reachability" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let scene_id = body.get("sceneId").and_then(|v| v.as_str());
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let scene = match scene_id {
+                        Some(sid) => project.scenes.iter().find(|s| s.id == sid),
+                        None => project.scenes.first(),
+                    };
+                    let Some(scene) = scene else {
+                        respond_json(
+                            request,
+                            422,
+                            &json!({"error": {"code": "AI_SCENE_MISSING", "messageFa": "صحنه‌ای برای بررسی مسیر نیست.", "messageEn": "There is no scene to check reachability for."}}),
+                        );
+                        return;
+                    };
+                    let grid = ir::ai::bake_walk_grid(&project, scene, &project.ai.nav);
+                    let enemies: Vec<Value> = project
+                        .ai
+                        .enemies
+                        .iter()
+                        .map(|e| {
+                            let pts: Vec<Value> = e
+                                .patrol_points
+                                .iter()
+                                .enumerate()
+                                .map(|(i, p)| {
+                                    json!({
+                                        "index": i,
+                                        "onNavmesh": grid.point_on_navmesh(*p),
+                                    })
+                                })
+                                .collect();
+                            let goal_ok = e
+                                .goal_point
+                                .map(|g| grid.point_on_navmesh(g))
+                                .unwrap_or(true);
+                            json!({
+                                "enemyId": e.id,
+                                "nodeId": e.node_id,
+                                "archetype": e.archetype,
+                                "patrolPoints": pts,
+                                "goalOnNavmesh": goal_ok,
+                            })
+                        })
+                        .collect();
+                    let issues: Vec<_> = ir::ai::validate_ai(&project)
+                        .into_iter()
+                        .filter(|i| i.code.starts_with("AI_") || i.code == "OVER_BUDGET_ENEMIES")
+                        .collect();
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "sceneId": scene.id,
+                            "signature": grid.signature,
+                            "bakedSignature": project.ai.nav.baked_signature,
+                            "stale": !project.ai.nav.baked_signature.is_empty() && project.ai.nav.baked_signature != grid.signature,
+                            "width": grid.width,
+                            "height": grid.height,
+                            "cell": grid.cell,
+                            "walkableCells": grid.walkable_cells(),
+                            "enemies": enemies,
+                            "issues": issues,
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
             return;
         }
 
@@ -2275,6 +2418,10 @@ fn handle(mut request: Request, state: &AppState) {
                 .get("perfOverlay")
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
+            let ai_debug = body
+                .get("aiDebug")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
             let record_replay = body
                 .get("recordReplay")
                 .and_then(|v| v.as_bool())
@@ -2314,7 +2461,10 @@ fn handle(mut request: Request, state: &AppState) {
             if let Some(prev) = previous {
                 crate::play::stop_play(&prev);
             }
-            let user_args = vec![format!("--live-tweak-file={}", tweaks_path.display())];
+            let mut user_args = vec![format!("--live-tweak-file={}", tweaks_path.display())];
+            if ai_debug {
+                user_args.push("--ai-debug=1".into());
+            }
             let replay_path = project_dir.join(".triadia/play/replay.jsonl");
             match crate::play::spawn_play(
                 &crate::play::godot_binary_path(),

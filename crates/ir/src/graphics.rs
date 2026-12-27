@@ -258,6 +258,7 @@ pub fn effective_budget(preset: Preset, a: &AdvancedGraphics) -> PresetBudget {
         max_particles: ((base.max_particles as f64 * a.particle_multiplier).round() as u32),
         max_texture_maps: base.max_texture_maps,
         max_cards: base.max_cards,
+        max_enemies: base.max_enemies,
         shadows: a.shadow_quality != "blob",
         shadow_quality: match a.shadow_quality.as_str() {
             "blob" => "blob",

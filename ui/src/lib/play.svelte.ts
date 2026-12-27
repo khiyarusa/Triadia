@@ -18,6 +18,7 @@ export async function startPlay(): Promise<boolean> {
       weakSimulation: editor.playWeakSimulation,
       perfOverlay: editor.playPerfOverlay,
       recordReplay: editor.playRecordReplay,
+      aiDebug: editor.aiDebug,
       actor: { kind: 'user' }
     });
     editor.playRunning = true;

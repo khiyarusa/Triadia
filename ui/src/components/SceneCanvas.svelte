@@ -38,6 +38,8 @@
   let webglOk = $state(true);
   let webglError = $state('');
   let lastAppliedMode: ViewMode = 'persp';
+  let aiNavGrid = $state<Record<string, unknown> | null>(null);
+  let aiGridKey = '';
 
   let stats = $state<ViewportStats>({ fps: 0, drawCalls: 0, renderedTriangles: 0, instances: 0 });
   let sceneStats = $state({ triangles: 0, lights: 0, meshes: 0, entities: 0 });
@@ -430,6 +432,51 @@
     const key = terrainLoadKey(scene, activePreset);
     if (d && key && editor.terrainLoadedKey === key) vp.setTerrain(d);
     else if (!scene?.terrain) vp.setTerrain(null);
+  });
+
+  $effect(() => {
+    if (!vp || !ready) return;
+    const cfg = project?.ai;
+    const sc = scene;
+    if (!editor.aiDebug || !cfg || !cfg.enemies?.length || !sc) {
+      vp.setAiDebug([], []);
+      return;
+    }
+    void editor.hash;
+    const key = `${editor.projectId ?? ''}:${editor.hash}`;
+    if (editor.projectId && key !== aiGridKey) {
+      aiGridKey = key;
+      void fetch(`/api/projects/${editor.projectId}/ai?debug=1`)
+        .then((r) => r.json())
+        .then((d) => {
+          aiNavGrid = d?.grid?.gridDebug ?? null;
+        })
+        .catch(() => {
+          aiNavGrid = null;
+        });
+    }
+    const map = new Map(sc.nodes.map((n) => [n.id, n.transform.position]));
+    const enabled = cfg.enemies.filter((e) => e.enabled);
+    const list = enabled.map((e) => ({
+      id: e.id,
+      archetype: e.archetype,
+      position: map.get(e.nodeId) ?? [0, 0, 0],
+      yawDeg: sc.nodes.find((n) => n.id === e.nodeId)?.transform.rotationEulerDeg[1] ?? 0,
+      sightRadius: e.senses.sightRadius,
+      sightConeDeg: e.senses.sightConeDeg,
+      hearingRadius: e.senses.hearingRadius,
+      alert: 'idle',
+      patrolPoints: e.patrolPoints ?? [],
+      patrolLoop: e.patrolLoop !== false
+    }));
+    const extras: unknown[] = [];
+    if (aiNavGrid) extras.push({ kind: 'nav', grid: aiNavGrid });
+    for (const e of enabled) {
+      if ((e.patrolPoints?.length ?? 0) >= 2) {
+        extras.push({ kind: 'patrol', points: e.patrolPoints, loop: e.patrolLoop !== false });
+      }
+    }
+    vp.setAiDebug(list, extras);
   });
 
   $effect(() => {

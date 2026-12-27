@@ -942,6 +942,52 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
         human_fa.push("تنظیمات ذخیره و بارگذاری عوض می‌شه".into());
         human_en.push("Save/load settings change".into());
     }
+
+    if old.ai.enemies != new.ai.enemies {
+        changed_fields.push(FieldChange {
+            target_id: "ai".into(),
+            target_name: "enemies".into(),
+            field: "ai.enemies".into(),
+            old: json_val(&old.ai.enemies),
+            new: json_val(&new.ai.enemies),
+            label_fa: "دشمن‌های بازی".into(),
+            label_en: "Enemy AI".into(),
+        });
+        human_fa.push(format!(
+            "دشمن‌های بازی عوض می‌شن ({} دشمن)",
+            fa_number(new.ai.enemies.len())
+        ));
+        human_en.push(format!(
+            "Enemy AI changes ({} enemies)",
+            new.ai.enemies.len()
+        ));
+    }
+    if old.ai.difficulty != new.ai.difficulty {
+        changed_fields.push(FieldChange {
+            target_id: "ai".into(),
+            target_name: "difficulty".into(),
+            field: "ai.difficulty".into(),
+            old: json_val(&old.ai.difficulty),
+            new: json_val(&new.ai.difficulty),
+            label_fa: "سختی هوش مصنوعی".into(),
+            label_en: "AI difficulty".into(),
+        });
+        human_fa.push("سختی هوش مصنوعی (زمان واکنش، دقت و آسیب) عوض می‌شه".into());
+        human_en.push("AI difficulty (reaction time, accuracy and damage) changes".into());
+    }
+    if old.ai.nav != new.ai.nav {
+        changed_fields.push(FieldChange {
+            target_id: "ai".into(),
+            target_name: "navmesh".into(),
+            field: "ai.nav".into(),
+            old: json_val(&old.ai.nav),
+            new: json_val(&new.ai.nav),
+            label_fa: "نقشهٔ مسیر".into(),
+            label_en: "Navigation mesh".into(),
+        });
+        human_fa.push("نقشهٔ مسیر و ناوبری عوض می‌شه".into());
+        human_en.push("Navigation mesh and AI sensing settings change".into());
+    }
     if old.name_fa != new.name_fa || old.name_en != new.name_en {
         changed_fields.push(FieldChange {
             target_id: "project".into(),

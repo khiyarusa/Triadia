@@ -476,6 +476,11 @@ pub fn validate_state_ui(project: &Project) -> Vec<ValidationIssue> {
             }
         }
     }
+    if project.ai.has_ai() {
+        for (name, _, _, _) in crate::ai::difficulty_variables(project) {
+            var_names.insert(name);
+        }
+    }
     let mut widget_ids = BTreeSet::new();
     for (i, w) in cfg.hud.widgets.iter().enumerate() {
         let path = format!("stateUi.hud.widgets[{i}]");

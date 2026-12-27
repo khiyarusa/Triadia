@@ -803,3 +803,21 @@ Every tool states, in order:
   (`12-roadmap.md`) and are unavailable — not stubbed — before then.
 - Every tool ships with fa/en user text, history naming and error
   sentences at the stage it lands; a tool without localisation is not done.
+
+
+## Stage 18 amendment — enemy AI and navigation tools
+
+| Tool id | fa / en name | Inputs | Outputs | Cost | Confirmation | Commands |
+|---|---|---|---|---|---|---|
+| `ai_place_enemy` | گذاشتن دشمن / Place enemy | nodeId, archetype, enemyId? | enemyId, diff, undo | 10 | Broad | addEnemyAgent (plus createNode by caller) |
+| `ai_set_patrol` | تنظیم مسیر گشت دشمن / Set enemy patrol route | enemyId, points[], loop?, waitSecs?, goal? | enemyId, diff, undo | 10 | Broad | updateEnemyAgent |
+| `ai_tune_senses` | تنظیم حس و سختی دشمن / Tune enemy senses | enemyId, senses?, difficulty?, archetype? | enemy, diff, undo | 8 | Broad | updateEnemyAgent |
+| `ai_configure_nav` | تنظیم و پخت نقشهٔ مسیر / Configure and bake navmesh | nav?, rebake? | config, signature, diff, undo | 8 | Broad | setNavConfig, rebakeNav |
+| `ai_configure_difficulty` | تنظیم سختی کلی دشمن‌ها / Configure AI difficulty | reactionSecs, accuracy, damageMultiplier | difficulty, variables, diff, undo | 6 | Broad | setAiDifficulty |
+| `ai_validate_reachability` | بررسی دسترسی‌پذیری مسیرها / Validate reachability | sceneId? | signature, walkableCells, enemies, issues | 4 | None | — (read-only) |
+
+Caps: enemy budget weak 12 / balanced 32 / ultra 64; at most 16 patrol
+points per enemy; off-navmesh points rejected with `AI_PATROL_OFF_NAV` /
+`AI_UNREACHABLE` fa/en errors. Every mutating tool previews Diff, requires
+Broad confirmation for agent actors, writes the audit log with tool + token
+cost, and undo/cancel restores the exact pre-transaction hash.

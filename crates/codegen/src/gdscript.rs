@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 /// line by line instead of ad-hoc concatenated strings.
 pub struct GdScript {
     lines: Vec<String>,
-    indent: usize,
+    pub(crate) indent: usize,
 }
 
 impl Default for GdScript {
@@ -1347,6 +1347,21 @@ pub fn card_stacks_script(
                     let name = param_str(c, "signal_name", "custom");
                     push(2, &format!("card_signal.emit(\"{}\")", escape_gd(&name)));
                 }
+                "enemy_ai_brain" => {
+                    let path = card_entity_path(b, c, entity_paths);
+                    let mut parts: Vec<String> = Vec::new();
+                    for (k, v) in &c.params {
+                        parts.push(format!("\"{}\": {}", escape_gd(k), gd_value(v)));
+                    }
+                    push(
+                        2,
+                        &format!(
+                            "_card_ai_brain(\"{}\", {{{}}})",
+                            escape_gd(&path),
+                            parts.join(", ")
+                        ),
+                    );
+                }
                 _ => {}
             }
             push(
@@ -1557,6 +1572,18 @@ func _card_patrol(bid: String, cid: String, path: String, travel: Vector3, speed
 		"forward": true,
 		"wait": 0.0
 	}
+
+func _card_ai_brain(path: String, params: Dictionary) -> void:
+	var target: Node = get_node_or_null(path)
+	if target != null and target.has_method("apply_tuning"):
+		target.apply_tuning(params)
+		print("TRIADIA_CARD_AI_TUNED:%s" % path)
+		return
+	for n in get_tree().get_nodes_in_group("enemy_ai"):
+		if n is Node and (str(n.get("enemy_id")) == path or str(n.get_path()) == path) and n.has_method("apply_tuning"):
+			n.apply_tuning(params)
+			print("TRIADIA_CARD_AI_TUNED:%s" % path)
+			return
 
 func _card_play_sound(path: String) -> void:
 	if not ResourceLoader.exists(path):
@@ -2072,6 +2099,7 @@ pub fn needs_game_state(project: &Project) -> bool {
     !project.state_ui.variables.is_empty()
         || !project.state_ui.hud.widgets.is_empty()
         || ir::cards::has_card_stacks(project)
+        || project.ai.has_ai()
 }
 
 pub fn game_state_script(project: &Project) -> String {
@@ -2081,12 +2109,25 @@ pub fn game_state_script(project: &Project) -> String {
     g.blank();
     g.line("const DEFAULTS: Dictionary = {");
     g.indent += 1;
+    let mut declared: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     for v in &project.state_ui.variables {
+        declared.insert(v.name.clone());
         g.line(format!(
             "\"{}\": {},",
             escape_gd(&v.name),
             gd_value(&v.default)
         ));
+    }
+    if project.ai.has_ai() {
+        for (name, default, _fa, _en) in ir::ai::difficulty_variables(project) {
+            if !declared.contains(name) {
+                g.line(format!(
+                    "\"{}\": {},",
+                    escape_gd(name),
+                    gd_value(&serde_json::json!(default))
+                ));
+            }
+        }
     }
     g.indent -= 1;
     g.line("}");

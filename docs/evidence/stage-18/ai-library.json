@@ -1,0 +1,245 @@
+{
+  "alertStates": [
+    "idle",
+    "suspicious",
+    "combat"
+  ],
+  "archetypes": [
+    {
+      "archetype": "patroller",
+      "defaults": {
+        "archetype": "patroller",
+        "brain": [
+          "patrol",
+          "search"
+        ],
+        "chaseSpeed": 3.6,
+        "difficulty": {
+          "accuracy": 0.8,
+          "attackCooldown": 1.4,
+          "attackRange": 1.7,
+          "damage": 10
+        },
+        "enabled": true,
+        "id": "",
+        "lodDistance": 35,
+        "nodeId": "",
+        "patrolLoop": true,
+        "patrolWaitSecs": 1,
+        "senses": {
+          "hearingRadius": 6,
+          "memorySecs": 4,
+          "reactionSecs": 0.45,
+          "sightConeDeg": 70,
+          "sightRadius": 12
+        },
+        "separationRadius": 1.4,
+        "speed": 2
+      },
+      "icon": "⇄",
+      "nameEn": "Patroller",
+      "nameFa": "گشتی",
+      "summaryEn": "Patrols between points and stays calm until it sees the player.",
+      "summaryFa": "بین دو نقطه گشت می‌زنه و تا دشمن رو ببینه آرومه."
+    },
+    {
+      "archetype": "chaser",
+      "defaults": {
+        "archetype": "chaser",
+        "brain": [
+          "patrol",
+          "chase",
+          "attack"
+        ],
+        "chaseSpeed": 4.2,
+        "difficulty": {
+          "accuracy": 0.8,
+          "attackCooldown": 1.4,
+          "attackRange": 1.7,
+          "damage": 10
+        },
+        "enabled": true,
+        "id": "",
+        "lodDistance": 35,
+        "nodeId": "",
+        "patrolLoop": true,
+        "patrolWaitSecs": 1,
+        "senses": {
+          "hearingRadius": 8,
+          "memorySecs": 5,
+          "reactionSecs": 0.45,
+          "sightConeDeg": 90,
+          "sightRadius": 15
+        },
+        "separationRadius": 1.4,
+        "speed": 2.4
+      },
+      "icon": "➤",
+      "nameEn": "Chaser",
+      "nameFa": "تعقیب‌کننده",
+      "summaryEn": "Chases the player as soon as it sees them and attacks up close.",
+      "summaryFa": "به‌محض دیدن بازیکن تعقیب می‌کنه و نزدیک شد حمله می‌کنه."
+    },
+    {
+      "archetype": "guard",
+      "defaults": {
+        "archetype": "guard",
+        "brain": [
+          "search",
+          "chase",
+          "attack"
+        ],
+        "chaseSpeed": 3.2,
+        "difficulty": {
+          "accuracy": 0.8,
+          "attackCooldown": 1.4,
+          "attackRange": 2,
+          "damage": 10
+        },
+        "enabled": true,
+        "id": "",
+        "lodDistance": 35,
+        "nodeId": "",
+        "patrolLoop": true,
+        "patrolWaitSecs": 1,
+        "senses": {
+          "hearingRadius": 7,
+          "memorySecs": 6,
+          "reactionSecs": 0.45,
+          "sightConeDeg": 110,
+          "sightRadius": 13
+        },
+        "separationRadius": 1.4,
+        "speed": 1.7
+      },
+      "icon": "🛡",
+      "nameEn": "Guard",
+      "nameFa": "نگهبان",
+      "summaryEn": "Holds its post with a wider sight cone and longer memory.",
+      "summaryFa": "دور پستش می‌مونه، زاویهٔ دید بازتر داره و حافظهٔ بیشتری نگه می‌داره."
+    },
+    {
+      "archetype": "ranged",
+      "defaults": {
+        "archetype": "ranged",
+        "brain": [
+          "search",
+          "chase",
+          "ranged_attack"
+        ],
+        "chaseSpeed": 2.8,
+        "difficulty": {
+          "accuracy": 0.72,
+          "attackCooldown": 2,
+          "attackRange": 10,
+          "damage": 8
+        },
+        "enabled": true,
+        "id": "",
+        "lodDistance": 35,
+        "nodeId": "",
+        "patrolLoop": true,
+        "patrolWaitSecs": 1,
+        "senses": {
+          "hearingRadius": 7,
+          "memorySecs": 5,
+          "reactionSecs": 0.6,
+          "sightConeDeg": 75,
+          "sightRadius": 18
+        },
+        "separationRadius": 1.4,
+        "speed": 1.6
+      },
+      "icon": "➶",
+      "nameEn": "Ranged (stub)",
+      "nameFa": "تیرانداز (نمایشی)",
+      "summaryEn": "Attacks from a distance with a stub projectile and keeps spacing.",
+      "summaryFa": "از دور با گلولهٔ نمایشی حمله می‌کنه و از نزدیک فاصله می‌گیره."
+    }
+  ],
+  "brainPrimitives": [
+    "patrol",
+    "search",
+    "chase",
+    "attack",
+    "ranged_attack"
+  ],
+  "difficultyDefaults": {
+    "accuracy": 0.8,
+    "damageMultiplier": 1,
+    "reactionSecs": 0.45
+  },
+  "difficultyVariables": [
+    {
+      "default": 0.45,
+      "labelEn": "Enemy reaction time (seconds)",
+      "labelFa": "زمان واکنش دشمن (ثانیه)",
+      "name": "ai_reaction_time"
+    },
+    {
+      "default": 0.8,
+      "labelEn": "Enemy accuracy (0 to 1)",
+      "labelFa": "دقت دشمن (۰ تا ۱)",
+      "name": "ai_accuracy"
+    },
+    {
+      "default": 1,
+      "labelEn": "Enemy damage multiplier",
+      "labelFa": "ضریب آسیب دشمن",
+      "name": "ai_damage"
+    }
+  ],
+  "maxPerPreset": {
+    "balanced": 32,
+    "ultra": 64,
+    "weak": 12
+  },
+  "navDefaults": {
+    "agentHeight": 1.8,
+    "agentRadius": 0.45,
+    "bakeOnStart": true,
+    "cellHeight": 0.25,
+    "cellSize": 0.5,
+    "enabled": true,
+    "maxClimb": 0.5,
+    "timeSliceSecs": 0.35
+  },
+  "ranges": {
+    "agentHeight": [
+      0.5,
+      6
+    ],
+    "agentRadius": [
+      0.1,
+      5
+    ],
+    "cellSize": [
+      0.1,
+      2
+    ],
+    "hearingRadius": [
+      0,
+      50
+    ],
+    "maxClimb": [
+      0,
+      2
+    ],
+    "memorySecs": [
+      0,
+      60
+    ],
+    "reactionSecs": [
+      0,
+      10
+    ],
+    "sightConeDeg": [
+      10,
+      180
+    ],
+    "sightRadius": [
+      1,
+      100
+    ]
+  }
+}

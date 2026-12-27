@@ -7,6 +7,7 @@
 //! keyed by scene hash; deleting the generated folder and regenerating
 //! reproduces the exact same project.
 
+pub mod ai_script;
 pub mod gdscript;
 pub mod godot;
 
@@ -178,6 +179,9 @@ fn build_project_godot(
     }
     out.push_str("SaveSystem=\"*res://scripts/save_system.gd\"\n");
     out.push_str("MenuSystem=\"*res://scripts/menu_system.gd\"\n");
+    if project.ai.has_ai() {
+        out.push_str("NavBaker=\"*res://scripts/nav_baker.gd\"\n");
+    }
     out.push('\n');
     out.push_str("[display]\n\n");
     out.push_str("window/size/viewport_width=1280\n");
@@ -628,6 +632,16 @@ pub fn generate_project(
         "scripts/menu_system.gd".into(),
         crate::gdscript::menu_system_script(project).into_bytes(),
     );
+    if project.ai.has_ai() {
+        files.insert(
+            "scripts/enemy_ai.gd".into(),
+            crate::ai_script::enemy_ai_script().into_bytes(),
+        );
+        files.insert(
+            "scripts/nav_baker.gd".into(),
+            crate::ai_script::nav_baker_script(project).into_bytes(),
+        );
+    }
 
     // Clean stale scene/asset files so regenerating from scratch matches.
     let scenes_dir = out_dir.join("scenes");
@@ -750,6 +764,32 @@ pub fn generate_project(
         if !cards_json.is_empty() {
             mapping_json["cards"] = serde_json::Value::Array(cards_json);
         }
+    }
+    if project.ai.has_ai() {
+        let enemies: Vec<serde_json::Value> = project
+            .ai
+            .enemies
+            .iter()
+            .map(|e| {
+                serde_json::json!({
+                    "id": e.id,
+                    "nodeId": e.node_id,
+                    "nodePath": entity_paths.get(&e.node_id),
+                    "archetype": e.archetype,
+                    "enabled": e.enabled,
+                })
+            })
+            .collect();
+        let sig = project
+            .scenes
+            .first()
+            .map(|s| ir::ai::navmesh_signature(project, s, &project.ai.nav))
+            .unwrap_or_default();
+        mapping_json["ai"] = serde_json::json!({
+            "navSignature": sig,
+            "bakedSignature": project.ai.nav.baked_signature,
+            "enemies": enemies,
+        });
     }
     let mapping_text = format!(
         "{}\n",

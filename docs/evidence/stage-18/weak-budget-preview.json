@@ -1,0 +1,1265 @@
+{
+  "afterHash": "421a82111a4de9777920d19f16859e05eeb55db66c260bd672b7318e708fb9a2",
+  "beforeHash": "9ca4569ba7086bbce2d51a231f6d7e95785da79821af0261cb4488007767f040",
+  "confirmation": {
+    "messageEn": null,
+    "messageFa": null,
+    "required": false
+  },
+  "diff": {
+    "addedAssets": [],
+    "addedBehaviors": [],
+    "addedNodes": [
+      {
+        "id": "soak-enemy-12",
+        "kind": "enemy",
+        "name": "Agent enemy soak-enemy-12"
+      }
+    ],
+    "afterHash": "421a82111a4de9777920d19f16859e05eeb55db66c260bd672b7318e708fb9a2",
+    "beforeHash": "9ca4569ba7086bbce2d51a231f6d7e95785da79821af0261cb4488007767f040",
+    "budgetDelta": {
+      "lightsDelta": 0,
+      "new": {
+        "lights": 1,
+        "nodes": 29,
+        "particles": 0,
+        "terrainTriangles": 0,
+        "triangles": 7596
+      },
+      "nodesDelta": 1,
+      "old": {
+        "lights": 1,
+        "nodes": 28,
+        "particles": 0,
+        "terrainTriangles": 0,
+        "triangles": 7276
+      },
+      "particlesDelta": 0,
+      "terrainTrianglesDelta": 0,
+      "trianglesDelta": 320
+    },
+    "changed": true,
+    "changedFields": [
+      {
+        "field": "ai.enemies",
+        "labelEn": "Enemy AI",
+        "labelFa": "دشمن‌های بازی",
+        "new": [
+          {
+            "archetype": "guard",
+            "brain": [
+              "search",
+              "chase",
+              "attack"
+            ],
+            "chaseSpeed": 3.2,
+            "difficulty": {
+              "accuracy": 0.8,
+              "attackCooldown": 1.4,
+              "attackRange": 1.7,
+              "damage": 10
+            },
+            "enabled": true,
+            "id": "agent-0",
+            "lodDistance": 35,
+            "nodeId": "soak-enemy-00",
+            "patrolLoop": true,
+            "patrolPoints": [
+              [
+                -14,
+                0,
+                -8
+              ],
+              [
+                -10,
+                0,
+                -8
+              ]
+            ],
+            "patrolWaitSecs": 1,
+            "senses": {
+              "hearingRadius": 6,
+              "memorySecs": 4,
+              "reactionSecs": 0.45,
+              "sightConeDeg": 70,
+              "sightRadius": 12
+            },
+            "separationRadius": 1.4,
+            "speed": 1.7
+          },
+          {
+            "archetype": "patroller",
+            "brain": [
+              "patrol",
+              "search"
+            ],
+            "chaseSpeed": 3.6,
+            "difficulty": {
+              "accuracy": 0.8,
+              "attackCooldown": 1.4,
+              "attackRange": 1.7,
+              "damage": 10
+            },
+            "enabled": true,
+            "id": "agent-1",
+            "lodDistance": 35,
+            "nodeId": "soak-enemy-01",
+            "patrolLoop": true,
+            "patrolPoints": [
+              [
+                -8,
+                0,
+                -8
+              ],
+              [
+                -4,
+                0,
+                -8
+              ]
+            ],
+            "patrolWaitSecs": 1,
+            "senses": {
+              "hearingRadius": 6,
+              "memorySecs": 4,
+              "reactionSecs": 0.45,
+              "sightConeDeg": 70,
+              "sightRadius": 12
+            },
+            "separationRadius": 1.4,
+            "speed": 2
+          },
+          {
+            "archetype": "patroller",
+            "brain": [
+              "patrol",
+              "search"
+            ],
+            "chaseSpeed": 3.6,
+            "difficulty": {
+              "accuracy": 0.8,
+              "attackCooldown": 1.4,
+              "attackRange": 1.7,
+              "damage": 10
+            },
+            "enabled": true,
+            "id": "agent-2",
+            "lodDistance": 35,
+            "nodeId": "soak-enemy-02",
+            "patrolLoop": true,
+            "patrolPoints": [
+              [
+                -2,
+                0,
+                -8
+              ],
+              [
+                2,
+                0,
+                -8
+              ]
+            ],
+            "patrolWaitSecs": 1,
+            "senses": {
+              "hearingRadius": 6,
+              "memorySecs": 4,
+              "reactionSecs": 0.45,
+              "sightConeDeg": 70,
+              "sightRadius": 12
+            },
+            "separationRadius": 1.4,
+            "speed": 2
+          },
+          {
+            "archetype": "patroller",
+            "brain": [
+              "patrol",
+              "search"
+            ],
+            "chaseSpeed": 3.6,
+            "difficulty": {
+              "accuracy": 0.8,
+              "attackCooldown": 1.4,
+              "attackRange": 1.7,
+              "damage": 10
+            },
+            "enabled": true,
+            "id": "agent-3",
+            "lodDistance": 35,
+            "nodeId": "soak-enemy-03",
+            "patrolLoop": true,
+            "patrolPoints": [
+              [
+                4,
+                0,
+                -8
+              ],
+              [
+                8,
+                0,
+                -8
+              ]
+            ],
+            "patrolWaitSecs": 1,
+            "senses": {
+              "hearingRadius": 6,
+              "memorySecs": 4,
+              "reactionSecs": 0.45,
+              "sightConeDeg": 70,
+              "sightRadius": 12
+            },
+            "separationRadius": 1.4,
+            "speed": 2
+          },
+          {
+            "archetype": "guard",
+            "brain": [
+              "search",
+              "chase",
+              "attack"
+            ],
+            "chaseSpeed": 3.2,
+            "difficulty": {
+              "accuracy": 0.8,
+              "attackCooldown": 1.4,
+              "attackRange": 1.7,
+              "damage": 10
+            },
+            "enabled": true,
+            "id": "agent-4",
+            "lodDistance": 35,
+            "nodeId": "soak-enemy-04",
+            "patrolLoop": true,
+            "patrolPoints": [
+              [
+                10,
+                0,
+                -8
+              ],
+              [
+                14,
+                0,
+                -8
+              ]
+            ],
+            "patrolWaitSecs": 1,
+            "senses": {
+              "hearingRadius": 6,
+              "memorySecs": 4,
+              "reactionSecs": 0.45,
+              "sightConeDeg": 70,
+              "sightRadius": 12
+            },
+            "separationRadius": 1.4,
+            "speed": 1.7
+          },
+          {
+            "archetype": "patroller",
+            "brain": [
+              "patrol",
+              "search"
+            ],
+            "chaseSpeed": 3.6,
+            "difficulty": {
+              "accuracy": 0.8,
+              "attackCooldown": 1.4,
+              "attackRange": 1.7,
+              "damage": 10
+            },
+            "enabled": true,
+            "id": "agent-5",
+            "lodDistance": 35,
+            "nodeId": "soak-enemy-05",
+            "patrolLoop": true,
+            "patrolPoints": [
+              [
+                -14,
+                0,
+                -4
+              ],
+              [
+                -10,
+                0,
+                -4
+              ]
+            ],
+            "patrolWaitSecs": 1,
+            "senses": {
+              "hearingRadius": 6,
+              "memorySecs": 4,
+              "reactionSecs": 0.45,
+              "sightConeDeg": 70,
+              "sightRadius": 12
+            },
+            "separationRadius": 1.4,
+            "speed": 2
+          },
+          {
+            "archetype": "patroller",
+            "brain": [
+              "patrol",
+              "search"
+            ],
+            "chaseSpeed": 3.6,
+            "difficulty": {
+              "accuracy": 0.8,
+              "attackCooldown": 1.4,
+              "attackRange": 1.7,
+              "damage": 10
+            },
+            "enabled": true,
+            "id": "agent-6",
+            "lodDistance": 35,
+            "nodeId": "soak-enemy-06",
+            "patrolLoop": true,
+            "patrolPoints": [
+              [
+                -8,
+                0,
+                -4
+              ],
+              [
+                -4,
+                0,
+                -4
+              ]
+            ],
+            "patrolWaitSecs": 1,
+            "senses": {
+              "hearingRadius": 6,
+              "memorySecs": 4,
+              "reactionSecs": 0.45,
+              "sightConeDeg": 70,
+              "sightRadius": 12
+            },
+            "separationRadius": 1.4,
+            "speed": 2
+          },
+          {
+            "archetype": "patroller",
+            "brain": [
+              "patrol",
+              "search"
+            ],
+            "chaseSpeed": 3.6,
+            "difficulty": {
+              "accuracy": 0.8,
+              "attackCooldown": 1.4,
+              "attackRange": 1.7,
+              "damage": 10
+            },
+            "enabled": true,
+            "id": "agent-7",
+            "lodDistance": 35,
+            "nodeId": "soak-enemy-07",
+            "patrolLoop": true,
+            "patrolPoints": [
+              [
+                -2,
+                0,
+                -4
+              ],
+              [
+                2,
+                0,
+                -4
+              ]
+            ],
+            "patrolWaitSecs": 1,
+            "senses": {
+              "hearingRadius": 6,
+              "memorySecs": 4,
+              "reactionSecs": 0.45,
+              "sightConeDeg": 70,
+              "sightRadius": 12
+            },
+            "separationRadius": 1.4,
+            "speed": 2
+          },
+          {
+            "archetype": "guard",
+            "brain": [
+              "search",
+              "chase",
+              "attack"
+            ],
+            "chaseSpeed": 3.2,
+            "difficulty": {
+              "accuracy": 0.8,
+              "attackCooldown": 1.4,
+              "attackRange": 1.7,
+              "damage": 10
+            },
+            "enabled": true,
+            "id": "agent-8",
+            "lodDistance": 35,
+            "nodeId": "soak-enemy-08",
+            "patrolLoop": true,
+            "patrolPoints": [
+              [
+                4,
+                0,
+                -4
+              ],
+              [
+                8,
+                0,
+                -4
+              ]
+            ],
+            "patrolWaitSecs": 1,
+            "senses": {
+              "hearingRadius": 6,
+              "memorySecs": 4,
+              "reactionSecs": 0.45,
+              "sightConeDeg": 70,
+              "sightRadius": 12
+            },
+            "separationRadius": 1.4,
+            "speed": 1.7
+          },
+          {
+            "archetype": "patroller",
+            "brain": [
+              "patrol",
+              "search"
+            ],
+            "chaseSpeed": 3.6,
+            "difficulty": {
+              "accuracy": 0.8,
+              "attackCooldown": 1.4,
+              "attackRange": 1.7,
+              "damage": 10
+            },
+            "enabled": true,
+            "id": "agent-9",
+            "lodDistance": 35,
+            "nodeId": "soak-enemy-09",
+            "patrolLoop": true,
+            "patrolPoints": [
+              [
+                10,
+                0,
+                -4
+              ],
+              [
+                14,
+                0,
+                -4
+              ]
+            ],
+            "patrolWaitSecs": 1,
+            "senses": {
+              "hearingRadius": 6,
+              "memorySecs": 4,
+              "reactionSecs": 0.45,
+              "sightConeDeg": 70,
+              "sightRadius": 12
+            },
+            "separationRadius": 1.4,
+            "speed": 2
+          },
+          {
+            "archetype": "patroller",
+            "brain": [
+              "patrol",
+              "search"
+            ],
+            "chaseSpeed": 3.6,
+            "difficulty": {
+              "accuracy": 0.8,
+              "attackCooldown": 1.4,
+              "attackRange": 1.7,
+              "damage": 10
+            },
+            "enabled": true,
+            "id": "agent-10",
+            "lodDistance": 35,
+            "nodeId": "soak-enemy-10",
+            "patrolLoop": true,
+            "patrolPoints": [
+              [
+                -14,
+                0,
+                0
+              ],
+              [
+                -10,
+                0,
+                0
+              ]
+            ],
+            "patrolWaitSecs": 1,
+            "senses": {
+              "hearingRadius": 6,
+              "memorySecs": 4,
+              "reactionSecs": 0.45,
+              "sightConeDeg": 70,
+              "sightRadius": 12
+            },
+            "separationRadius": 1.4,
+            "speed": 2
+          },
+          {
+            "archetype": "patroller",
+            "brain": [
+              "patrol",
+              "search"
+            ],
+            "chaseSpeed": 3.6,
+            "difficulty": {
+              "accuracy": 0.8,
+              "attackCooldown": 1.4,
+              "attackRange": 1.7,
+              "damage": 10
+            },
+            "enabled": true,
+            "id": "agent-11",
+            "lodDistance": 35,
+            "nodeId": "soak-enemy-11",
+            "patrolLoop": true,
+            "patrolPoints": [
+              [
+                -8,
+                0,
+                0
+              ],
+              [
+                -4,
+                0,
+                0
+              ]
+            ],
+            "patrolWaitSecs": 1,
+            "senses": {
+              "hearingRadius": 6,
+              "memorySecs": 4,
+              "reactionSecs": 0.45,
+              "sightConeDeg": 70,
+              "sightRadius": 12
+            },
+            "separationRadius": 1.4,
+            "speed": 2
+          },
+          {
+            "archetype": "patroller",
+            "brain": [
+              "patrol",
+              "search"
+            ],
+            "chaseSpeed": 3.6,
+            "difficulty": {
+              "accuracy": 0.8,
+              "attackCooldown": 1.4,
+              "attackRange": 1.7,
+              "damage": 10
+            },
+            "enabled": true,
+            "id": "agent-12",
+            "lodDistance": 35,
+            "nodeId": "soak-enemy-12",
+            "patrolLoop": true,
+            "patrolPoints": [
+              [
+                13,
+                0,
+                4
+              ],
+              [
+                17,
+                0,
+                4
+              ]
+            ],
+            "patrolWaitSecs": 1,
+            "senses": {
+              "hearingRadius": 6,
+              "memorySecs": 4,
+              "reactionSecs": 0.45,
+              "sightConeDeg": 70,
+              "sightRadius": 12
+            },
+            "separationRadius": 1.4,
+            "speed": 2
+          }
+        ],
+        "old": [
+          {
+            "archetype": "guard",
+            "brain": [
+              "search",
+              "chase",
+              "attack"
+            ],
+            "chaseSpeed": 3.2,
+            "difficulty": {
+              "accuracy": 0.8,
+              "attackCooldown": 1.4,
+              "attackRange": 1.7,
+              "damage": 10
+            },
+            "enabled": true,
+            "id": "agent-0",
+            "lodDistance": 35,
+            "nodeId": "soak-enemy-00",
+            "patrolLoop": true,
+            "patrolPoints": [
+              [
+                -14,
+                0,
+                -8
+              ],
+              [
+                -10,
+                0,
+                -8
+              ]
+            ],
+            "patrolWaitSecs": 1,
+            "senses": {
+              "hearingRadius": 6,
+              "memorySecs": 4,
+              "reactionSecs": 0.45,
+              "sightConeDeg": 70,
+              "sightRadius": 12
+            },
+            "separationRadius": 1.4,
+            "speed": 1.7
+          },
+          {
+            "archetype": "patroller",
+            "brain": [
+              "patrol",
+              "search"
+            ],
+            "chaseSpeed": 3.6,
+            "difficulty": {
+              "accuracy": 0.8,
+              "attackCooldown": 1.4,
+              "attackRange": 1.7,
+              "damage": 10
+            },
+            "enabled": true,
+            "id": "agent-1",
+            "lodDistance": 35,
+            "nodeId": "soak-enemy-01",
+            "patrolLoop": true,
+            "patrolPoints": [
+              [
+                -8,
+                0,
+                -8
+              ],
+              [
+                -4,
+                0,
+                -8
+              ]
+            ],
+            "patrolWaitSecs": 1,
+            "senses": {
+              "hearingRadius": 6,
+              "memorySecs": 4,
+              "reactionSecs": 0.45,
+              "sightConeDeg": 70,
+              "sightRadius": 12
+            },
+            "separationRadius": 1.4,
+            "speed": 2
+          },
+          {
+            "archetype": "patroller",
+            "brain": [
+              "patrol",
+              "search"
+            ],
+            "chaseSpeed": 3.6,
+            "difficulty": {
+              "accuracy": 0.8,
+              "attackCooldown": 1.4,
+              "attackRange": 1.7,
+              "damage": 10
+            },
+            "enabled": true,
+            "id": "agent-2",
+            "lodDistance": 35,
+            "nodeId": "soak-enemy-02",
+            "patrolLoop": true,
+            "patrolPoints": [
+              [
+                -2,
+                0,
+                -8
+              ],
+              [
+                2,
+                0,
+                -8
+              ]
+            ],
+            "patrolWaitSecs": 1,
+            "senses": {
+              "hearingRadius": 6,
+              "memorySecs": 4,
+              "reactionSecs": 0.45,
+              "sightConeDeg": 70,
+              "sightRadius": 12
+            },
+            "separationRadius": 1.4,
+            "speed": 2
+          },
+          {
+            "archetype": "patroller",
+            "brain": [
+              "patrol",
+              "search"
+            ],
+            "chaseSpeed": 3.6,
+            "difficulty": {
+              "accuracy": 0.8,
+              "attackCooldown": 1.4,
+              "attackRange": 1.7,
+              "damage": 10
+            },
+            "enabled": true,
+            "id": "agent-3",
+            "lodDistance": 35,
+            "nodeId": "soak-enemy-03",
+            "patrolLoop": true,
+            "patrolPoints": [
+              [
+                4,
+                0,
+                -8
+              ],
+              [
+                8,
+                0,
+                -8
+              ]
+            ],
+            "patrolWaitSecs": 1,
+            "senses": {
+              "hearingRadius": 6,
+              "memorySecs": 4,
+              "reactionSecs": 0.45,
+              "sightConeDeg": 70,
+              "sightRadius": 12
+            },
+            "separationRadius": 1.4,
+            "speed": 2
+          },
+          {
+            "archetype": "guard",
+            "brain": [
+              "search",
+              "chase",
+              "attack"
+            ],
+            "chaseSpeed": 3.2,
+            "difficulty": {
+              "accuracy": 0.8,
+              "attackCooldown": 1.4,
+              "attackRange": 1.7,
+              "damage": 10
+            },
+            "enabled": true,
+            "id": "agent-4",
+            "lodDistance": 35,
+            "nodeId": "soak-enemy-04",
+            "patrolLoop": true,
+            "patrolPoints": [
+              [
+                10,
+                0,
+                -8
+              ],
+              [
+                14,
+                0,
+                -8
+              ]
+            ],
+            "patrolWaitSecs": 1,
+            "senses": {
+              "hearingRadius": 6,
+              "memorySecs": 4,
+              "reactionSecs": 0.45,
+              "sightConeDeg": 70,
+              "sightRadius": 12
+            },
+            "separationRadius": 1.4,
+            "speed": 1.7
+          },
+          {
+            "archetype": "patroller",
+            "brain": [
+              "patrol",
+              "search"
+            ],
+            "chaseSpeed": 3.6,
+            "difficulty": {
+              "accuracy": 0.8,
+              "attackCooldown": 1.4,
+              "attackRange": 1.7,
+              "damage": 10
+            },
+            "enabled": true,
+            "id": "agent-5",
+            "lodDistance": 35,
+            "nodeId": "soak-enemy-05",
+            "patrolLoop": true,
+            "patrolPoints": [
+              [
+                -14,
+                0,
+                -4
+              ],
+              [
+                -10,
+                0,
+                -4
+              ]
+            ],
+            "patrolWaitSecs": 1,
+            "senses": {
+              "hearingRadius": 6,
+              "memorySecs": 4,
+              "reactionSecs": 0.45,
+              "sightConeDeg": 70,
+              "sightRadius": 12
+            },
+            "separationRadius": 1.4,
+            "speed": 2
+          },
+          {
+            "archetype": "patroller",
+            "brain": [
+              "patrol",
+              "search"
+            ],
+            "chaseSpeed": 3.6,
+            "difficulty": {
+              "accuracy": 0.8,
+              "attackCooldown": 1.4,
+              "attackRange": 1.7,
+              "damage": 10
+            },
+            "enabled": true,
+            "id": "agent-6",
+            "lodDistance": 35,
+            "nodeId": "soak-enemy-06",
+            "patrolLoop": true,
+            "patrolPoints": [
+              [
+                -8,
+                0,
+                -4
+              ],
+              [
+                -4,
+                0,
+                -4
+              ]
+            ],
+            "patrolWaitSecs": 1,
+            "senses": {
+              "hearingRadius": 6,
+              "memorySecs": 4,
+              "reactionSecs": 0.45,
+              "sightConeDeg": 70,
+              "sightRadius": 12
+            },
+            "separationRadius": 1.4,
+            "speed": 2
+          },
+          {
+            "archetype": "patroller",
+            "brain": [
+              "patrol",
+              "search"
+            ],
+            "chaseSpeed": 3.6,
+            "difficulty": {
+              "accuracy": 0.8,
+              "attackCooldown": 1.4,
+              "attackRange": 1.7,
+              "damage": 10
+            },
+            "enabled": true,
+            "id": "agent-7",
+            "lodDistance": 35,
+            "nodeId": "soak-enemy-07",
+            "patrolLoop": true,
+            "patrolPoints": [
+              [
+                -2,
+                0,
+                -4
+              ],
+              [
+                2,
+                0,
+                -4
+              ]
+            ],
+            "patrolWaitSecs": 1,
+            "senses": {
+              "hearingRadius": 6,
+              "memorySecs": 4,
+              "reactionSecs": 0.45,
+              "sightConeDeg": 70,
+              "sightRadius": 12
+            },
+            "separationRadius": 1.4,
+            "speed": 2
+          },
+          {
+            "archetype": "guard",
+            "brain": [
+              "search",
+              "chase",
+              "attack"
+            ],
+            "chaseSpeed": 3.2,
+            "difficulty": {
+              "accuracy": 0.8,
+              "attackCooldown": 1.4,
+              "attackRange": 1.7,
+              "damage": 10
+            },
+            "enabled": true,
+            "id": "agent-8",
+            "lodDistance": 35,
+            "nodeId": "soak-enemy-08",
+            "patrolLoop": true,
+            "patrolPoints": [
+              [
+                4,
+                0,
+                -4
+              ],
+              [
+                8,
+                0,
+                -4
+              ]
+            ],
+            "patrolWaitSecs": 1,
+            "senses": {
+              "hearingRadius": 6,
+              "memorySecs": 4,
+              "reactionSecs": 0.45,
+              "sightConeDeg": 70,
+              "sightRadius": 12
+            },
+            "separationRadius": 1.4,
+            "speed": 1.7
+          },
+          {
+            "archetype": "patroller",
+            "brain": [
+              "patrol",
+              "search"
+            ],
+            "chaseSpeed": 3.6,
+            "difficulty": {
+              "accuracy": 0.8,
+              "attackCooldown": 1.4,
+              "attackRange": 1.7,
+              "damage": 10
+            },
+            "enabled": true,
+            "id": "agent-9",
+            "lodDistance": 35,
+            "nodeId": "soak-enemy-09",
+            "patrolLoop": true,
+            "patrolPoints": [
+              [
+                10,
+                0,
+                -4
+              ],
+              [
+                14,
+                0,
+                -4
+              ]
+            ],
+            "patrolWaitSecs": 1,
+            "senses": {
+              "hearingRadius": 6,
+              "memorySecs": 4,
+              "reactionSecs": 0.45,
+              "sightConeDeg": 70,
+              "sightRadius": 12
+            },
+            "separationRadius": 1.4,
+            "speed": 2
+          },
+          {
+            "archetype": "patroller",
+            "brain": [
+              "patrol",
+              "search"
+            ],
+            "chaseSpeed": 3.6,
+            "difficulty": {
+              "accuracy": 0.8,
+              "attackCooldown": 1.4,
+              "attackRange": 1.7,
+              "damage": 10
+            },
+            "enabled": true,
+            "id": "agent-10",
+            "lodDistance": 35,
+            "nodeId": "soak-enemy-10",
+            "patrolLoop": true,
+            "patrolPoints": [
+              [
+                -14,
+                0,
+                0
+              ],
+              [
+                -10,
+                0,
+                0
+              ]
+            ],
+            "patrolWaitSecs": 1,
+            "senses": {
+              "hearingRadius": 6,
+              "memorySecs": 4,
+              "reactionSecs": 0.45,
+              "sightConeDeg": 70,
+              "sightRadius": 12
+            },
+            "separationRadius": 1.4,
+            "speed": 2
+          },
+          {
+            "archetype": "patroller",
+            "brain": [
+              "patrol",
+              "search"
+            ],
+            "chaseSpeed": 3.6,
+            "difficulty": {
+              "accuracy": 0.8,
+              "attackCooldown": 1.4,
+              "attackRange": 1.7,
+              "damage": 10
+            },
+            "enabled": true,
+            "id": "agent-11",
+            "lodDistance": 35,
+            "nodeId": "soak-enemy-11",
+            "patrolLoop": true,
+            "patrolPoints": [
+              [
+                -8,
+                0,
+                0
+              ],
+              [
+                -4,
+                0,
+                0
+              ]
+            ],
+            "patrolWaitSecs": 1,
+            "senses": {
+              "hearingRadius": 6,
+              "memorySecs": 4,
+              "reactionSecs": 0.45,
+              "sightConeDeg": 70,
+              "sightRadius": 12
+            },
+            "separationRadius": 1.4,
+            "speed": 2
+          }
+        ],
+        "targetId": "ai",
+        "targetName": "enemies"
+      }
+    ],
+    "humanEn": [
+      "1 entity added: Agent enemy soak-enemy-12",
+      "Enemy AI changes (13 enemies)"
+    ],
+    "humanFa": [
+      "۱ جسم اضافه می‌شه: Agent enemy soak-enemy-12",
+      "دشمن‌های بازی عوض می‌شن (۱۳ دشمن)"
+    ],
+    "removedAssets": [],
+    "removedBehaviors": [],
+    "removedNodes": [],
+    "summaryEn": "1 entity added: Agent enemy soak-enemy-12; Enemy AI changes (13 enemies)",
+    "summaryFa": "۱ جسم اضافه می‌شه: Agent enemy soak-enemy-12؛ دشمن‌های بازی عوض می‌شن (۱۳ دشمن)",
+    "warnings": [
+      {
+        "code": "OVER_BUDGET_SHADOW_LIGHTS",
+        "messageEn": "1 shadow-casting light(s) used but weak mode allows 0; reduce shadows or pick a lighter preset.",
+        "messageFa": "1 نور سایه‌دار داری ولی حالت سبک حداکثر 0 تا اجازه می‌ده؛ سایه‌ها رو کم کن یا حالت سبک‌تر رو انتخاب کن.",
+        "nodeId": null,
+        "path": "scenes[271062de-be83-5563-aac0-bd030a4a2e80].shadowLights",
+        "severity": "warning"
+      },
+      {
+        "code": "OVERLAPPING_COLLIDERS",
+        "messageEn": "Colliders on \"Ground\" and \"Agent enemy soak-enemy-00\" overlap; characters may get stuck.",
+        "messageFa": "برخورد «Ground» و «Agent enemy soak-enemy-00» روی هم افتاده؛ ممکنه بازیکن گیر کنه.",
+        "nodeId": "9b9cdd5e-8d68-5af9-ad04-3563ad809726",
+        "path": "scenes[271062de-be83-5563-aac0-bd030a4a2e80].colliders[9b9cdd5e-8d68-5af9-ad04-3563ad809726]",
+        "severity": "warning"
+      },
+      {
+        "code": "OVERLAPPING_COLLIDERS",
+        "messageEn": "Colliders on \"Ground\" and \"Agent enemy soak-enemy-05\" overlap; characters may get stuck.",
+        "messageFa": "برخورد «Ground» و «Agent enemy soak-enemy-05» روی هم افتاده؛ ممکنه بازیکن گیر کنه.",
+        "nodeId": "9b9cdd5e-8d68-5af9-ad04-3563ad809726",
+        "path": "scenes[271062de-be83-5563-aac0-bd030a4a2e80].colliders[9b9cdd5e-8d68-5af9-ad04-3563ad809726]",
+        "severity": "warning"
+      },
+      {
+        "code": "OVERLAPPING_COLLIDERS",
+        "messageEn": "Colliders on \"Ground\" and \"Agent enemy soak-enemy-10\" overlap; characters may get stuck.",
+        "messageFa": "برخورد «Ground» و «Agent enemy soak-enemy-10» روی هم افتاده؛ ممکنه بازیکن گیر کنه.",
+        "nodeId": "9b9cdd5e-8d68-5af9-ad04-3563ad809726",
+        "path": "scenes[271062de-be83-5563-aac0-bd030a4a2e80].colliders[9b9cdd5e-8d68-5af9-ad04-3563ad809726]",
+        "severity": "warning"
+      },
+      {
+        "code": "OVERLAPPING_COLLIDERS",
+        "messageEn": "Colliders on \"Ground\" and \"Agent enemy soak-enemy-01\" overlap; characters may get stuck.",
+        "messageFa": "برخورد «Ground» و «Agent enemy soak-enemy-01» روی هم افتاده؛ ممکنه بازیکن گیر کنه.",
+        "nodeId": "9b9cdd5e-8d68-5af9-ad04-3563ad809726",
+        "path": "scenes[271062de-be83-5563-aac0-bd030a4a2e80].colliders[9b9cdd5e-8d68-5af9-ad04-3563ad809726]",
+        "severity": "warning"
+      },
+      {
+        "code": "OVERLAPPING_COLLIDERS",
+        "messageEn": "Colliders on \"Ground\" and \"Agent enemy soak-enemy-06\" overlap; characters may get stuck.",
+        "messageFa": "برخورد «Ground» و «Agent enemy soak-enemy-06» روی هم افتاده؛ ممکنه بازیکن گیر کنه.",
+        "nodeId": "9b9cdd5e-8d68-5af9-ad04-3563ad809726",
+        "path": "scenes[271062de-be83-5563-aac0-bd030a4a2e80].colliders[9b9cdd5e-8d68-5af9-ad04-3563ad809726]",
+        "severity": "warning"
+      },
+      {
+        "code": "OVERLAPPING_COLLIDERS",
+        "messageEn": "Colliders on \"Ground\" and \"Agent enemy soak-enemy-11\" overlap; characters may get stuck.",
+        "messageFa": "برخورد «Ground» و «Agent enemy soak-enemy-11» روی هم افتاده؛ ممکنه بازیکن گیر کنه.",
+        "nodeId": "9b9cdd5e-8d68-5af9-ad04-3563ad809726",
+        "path": "scenes[271062de-be83-5563-aac0-bd030a4a2e80].colliders[9b9cdd5e-8d68-5af9-ad04-3563ad809726]",
+        "severity": "warning"
+      },
+      {
+        "code": "OVERLAPPING_COLLIDERS",
+        "messageEn": "Colliders on \"Ground\" and \"Agent enemy soak-enemy-02\" overlap; characters may get stuck.",
+        "messageFa": "برخورد «Ground» و «Agent enemy soak-enemy-02» روی هم افتاده؛ ممکنه بازیکن گیر کنه.",
+        "nodeId": "9b9cdd5e-8d68-5af9-ad04-3563ad809726",
+        "path": "scenes[271062de-be83-5563-aac0-bd030a4a2e80].colliders[9b9cdd5e-8d68-5af9-ad04-3563ad809726]",
+        "severity": "warning"
+      },
+      {
+        "code": "OVERLAPPING_COLLIDERS",
+        "messageEn": "Colliders on \"Ground\" and \"Agent enemy soak-enemy-07\" overlap; characters may get stuck.",
+        "messageFa": "برخورد «Ground» و «Agent enemy soak-enemy-07» روی هم افتاده؛ ممکنه بازیکن گیر کنه.",
+        "nodeId": "9b9cdd5e-8d68-5af9-ad04-3563ad809726",
+        "path": "scenes[271062de-be83-5563-aac0-bd030a4a2e80].colliders[9b9cdd5e-8d68-5af9-ad04-3563ad809726]",
+        "severity": "warning"
+      },
+      {
+        "code": "OVER_BUDGET_ENEMIES",
+        "messageEn": "This scene has 13 enemies, over the 12 enemy budget for weak mode; reduce the enemy count.",
+        "messageFa": "این صحنه 13 دشمن داره و از سقف 12 دشمن برای حالت سبک بیشتره؛ تعداد دشمن‌ها رو کم کن.",
+        "nodeId": null,
+        "path": "ai.enemies",
+        "severity": "warning"
+      }
+    ]
+  },
+  "warnings": [
+    {
+      "code": "OVER_BUDGET_SHADOW_LIGHTS",
+      "messageEn": "1 shadow-casting light(s) used but weak mode allows 0; reduce shadows or pick a lighter preset.",
+      "messageFa": "1 نور سایه‌دار داری ولی حالت سبک حداکثر 0 تا اجازه می‌ده؛ سایه‌ها رو کم کن یا حالت سبک‌تر رو انتخاب کن.",
+      "nodeId": null,
+      "path": "scenes[271062de-be83-5563-aac0-bd030a4a2e80].shadowLights",
+      "severity": "warning"
+    },
+    {
+      "code": "OVERLAPPING_COLLIDERS",
+      "messageEn": "Colliders on \"Ground\" and \"Agent enemy soak-enemy-00\" overlap; characters may get stuck.",
+      "messageFa": "برخورد «Ground» و «Agent enemy soak-enemy-00» روی هم افتاده؛ ممکنه بازیکن گیر کنه.",
+      "nodeId": "9b9cdd5e-8d68-5af9-ad04-3563ad809726",
+      "path": "scenes[271062de-be83-5563-aac0-bd030a4a2e80].colliders[9b9cdd5e-8d68-5af9-ad04-3563ad809726]",
+      "severity": "warning"
+    },
+    {
+      "code": "OVERLAPPING_COLLIDERS",
+      "messageEn": "Colliders on \"Ground\" and \"Agent enemy soak-enemy-05\" overlap; characters may get stuck.",
+      "messageFa": "برخورد «Ground» و «Agent enemy soak-enemy-05» روی هم افتاده؛ ممکنه بازیکن گیر کنه.",
+      "nodeId": "9b9cdd5e-8d68-5af9-ad04-3563ad809726",
+      "path": "scenes[271062de-be83-5563-aac0-bd030a4a2e80].colliders[9b9cdd5e-8d68-5af9-ad04-3563ad809726]",
+      "severity": "warning"
+    },
+    {
+      "code": "OVERLAPPING_COLLIDERS",
+      "messageEn": "Colliders on \"Ground\" and \"Agent enemy soak-enemy-10\" overlap; characters may get stuck.",
+      "messageFa": "برخورد «Ground» و «Agent enemy soak-enemy-10» روی هم افتاده؛ ممکنه بازیکن گیر کنه.",
+      "nodeId": "9b9cdd5e-8d68-5af9-ad04-3563ad809726",
+      "path": "scenes[271062de-be83-5563-aac0-bd030a4a2e80].colliders[9b9cdd5e-8d68-5af9-ad04-3563ad809726]",
+      "severity": "warning"
+    },
+    {
+      "code": "OVERLAPPING_COLLIDERS",
+      "messageEn": "Colliders on \"Ground\" and \"Agent enemy soak-enemy-01\" overlap; characters may get stuck.",
+      "messageFa": "برخورد «Ground» و «Agent enemy soak-enemy-01» روی هم افتاده؛ ممکنه بازیکن گیر کنه.",
+      "nodeId": "9b9cdd5e-8d68-5af9-ad04-3563ad809726",
+      "path": "scenes[271062de-be83-5563-aac0-bd030a4a2e80].colliders[9b9cdd5e-8d68-5af9-ad04-3563ad809726]",
+      "severity": "warning"
+    },
+    {
+      "code": "OVERLAPPING_COLLIDERS",
+      "messageEn": "Colliders on \"Ground\" and \"Agent enemy soak-enemy-06\" overlap; characters may get stuck.",
+      "messageFa": "برخورد «Ground» و «Agent enemy soak-enemy-06» روی هم افتاده؛ ممکنه بازیکن گیر کنه.",
+      "nodeId": "9b9cdd5e-8d68-5af9-ad04-3563ad809726",
+      "path": "scenes[271062de-be83-5563-aac0-bd030a4a2e80].colliders[9b9cdd5e-8d68-5af9-ad04-3563ad809726]",
+      "severity": "warning"
+    },
+    {
+      "code": "OVERLAPPING_COLLIDERS",
+      "messageEn": "Colliders on \"Ground\" and \"Agent enemy soak-enemy-11\" overlap; characters may get stuck.",
+      "messageFa": "برخورد «Ground» و «Agent enemy soak-enemy-11» روی هم افتاده؛ ممکنه بازیکن گیر کنه.",
+      "nodeId": "9b9cdd5e-8d68-5af9-ad04-3563ad809726",
+      "path": "scenes[271062de-be83-5563-aac0-bd030a4a2e80].colliders[9b9cdd5e-8d68-5af9-ad04-3563ad809726]",
+      "severity": "warning"
+    },
+    {
+      "code": "OVERLAPPING_COLLIDERS",
+      "messageEn": "Colliders on \"Ground\" and \"Agent enemy soak-enemy-02\" overlap; characters may get stuck.",
+      "messageFa": "برخورد «Ground» و «Agent enemy soak-enemy-02» روی هم افتاده؛ ممکنه بازیکن گیر کنه.",
+      "nodeId": "9b9cdd5e-8d68-5af9-ad04-3563ad809726",
+      "path": "scenes[271062de-be83-5563-aac0-bd030a4a2e80].colliders[9b9cdd5e-8d68-5af9-ad04-3563ad809726]",
+      "severity": "warning"
+    },
+    {
+      "code": "OVERLAPPING_COLLIDERS",
+      "messageEn": "Colliders on \"Ground\" and \"Agent enemy soak-enemy-07\" overlap; characters may get stuck.",
+      "messageFa": "برخورد «Ground» و «Agent enemy soak-enemy-07» روی هم افتاده؛ ممکنه بازیکن گیر کنه.",
+      "nodeId": "9b9cdd5e-8d68-5af9-ad04-3563ad809726",
+      "path": "scenes[271062de-be83-5563-aac0-bd030a4a2e80].colliders[9b9cdd5e-8d68-5af9-ad04-3563ad809726]",
+      "severity": "warning"
+    },
+    {
+      "code": "OVER_BUDGET_ENEMIES",
+      "messageEn": "This scene has 13 enemies, over the 12 enemy budget for weak mode; reduce the enemy count.",
+      "messageFa": "این صحنه 13 دشمن داره و از سقف 12 دشمن برای حالت سبک بیشتره؛ تعداد دشمن‌ها رو کم کن.",
+      "nodeId": null,
+      "path": "ai.enemies",
+      "severity": "warning"
+    }
+  ]
+}
