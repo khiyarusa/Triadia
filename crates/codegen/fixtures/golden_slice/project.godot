@@ -6,10 +6,12 @@ config_version=5
 config/name="Sample city"
 run/main_scene="res://scenes/scene_e1afb89e_646f_5014_9df6_42e98df968bf.tscn"
 config/features=PackedStringArray("4.8")
+run/max_fps=60
 
 [autoload]
 
 PlayTweaks="*res://scripts/live_tweaks.gd"
+SettingsMenu="*res://scripts/settings_menu.gd"
 
 [display]
 
@@ -51,6 +53,7 @@ run={
 [physics]
 
 3d/default_gravity=9.8
+common/physics_ticks_per_second=60
 
 [layer_names]
 
@@ -64,4 +67,12 @@ run={
 
 renderer/rendering_method="mobile"
 textures/vram_compression/import_etc2_astc=true
+scaling_3d/scale=1
+anti_aliasing/quality/msaa_3d=0
+anti_aliasing/quality/screen_space_aa=1
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+lights_and_shadows/directional_shadow/max_distance=45
+textures/default_filters/anisotropic_filtering_level=2
+textures/default_filters/use_nearest_mipmap_filter=false
 environment/defaults/default_clear_color=Color(0.278431, 0.54902, 0.85098, 1)

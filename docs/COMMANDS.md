@@ -147,3 +147,21 @@ are rejected from outside. `POST /api/snap` exposes the shared Rust snap engine.
 `applyMaterialDef`; internal `restoreNodeComponents`/`removeMaterialDef`/
 `restoreMaterialDef` rejected from outside. HTTP:`GET /api/materials/presets`,
 `POST /api/projects/:id/materials/extract`, `POST /api/projects/:id/materials/downscale`.
+
+
+## Stage 14 commands — graphics presets and hidden advanced knobs
+
+- `setPreset { preset }` — switches preset and syncs `settings.advanced` to
+  that preset's defaults; inverse restores both preset and advanced exactly.
+  Scene IR hash is invariant.
+- `setPresetKeepAdvanced { preset }` — switches preset without discarding
+  custom advanced knobs (used by the explicit keep-or-reset dialog); inverse
+  restores prior preset.
+- `setAdvancedGraphics { advanced }` — full replace of advanced knobs;
+  validated by `ADVANCED_GRAPHICS_RANGE` (atomic rejection), exact inverse.
+- `resetAdvancedGraphics {}` — resets advanced knobs to the active preset
+  defaults; exact inverse.
+
+Agent actors need explicit confirmation (`CONFIRMATION_REQUIRED` fa/en) for
+these global graphics transactions; human edits remain one Undo step. Diff
+shows preset + advanced field changes and human fa/en summaries.

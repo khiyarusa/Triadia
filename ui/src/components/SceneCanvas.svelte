@@ -122,7 +122,16 @@
   }
 
   const activePreset = $derived((project?.settings.preset ?? 'balanced') as PresetName);
-  const budget = $derived(GRAPHICS_BUDGETS[activePreset]);
+  const budget = $derived.by(() => {
+    const base = GRAPHICS_BUDGETS[activePreset];
+    const adv = (project?.settings.advanced ?? {}) as Record<string, unknown>;
+    return {
+      ...base,
+      maxLights: Number.isFinite(Number(adv.maxLights)) ? Number(adv.maxLights) : base.maxLights,
+      maxTexture: Number.isFinite(Number(adv.textureMax)) ? Number(adv.textureMax) : base.maxTexture,
+      maxParticles: Math.round(base.maxParticles * (Number.isFinite(Number(adv.particleMultiplier)) ? Number(adv.particleMultiplier) : 1))
+    };
+  });
   const drawCalls = $derived(stats.drawCalls);
   const overBudget = $derived.by(() => {
     const out: string[] = [];

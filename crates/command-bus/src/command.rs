@@ -119,9 +119,15 @@ pub enum Command {
     SetPreset {
         preset: Preset,
     },
+    /// Switch preset while keeping the user's custom advanced knobs.
+    SetPresetKeepAdvanced {
+        preset: Preset,
+    },
     SetAdvancedGraphics {
         advanced: AdvancedGraphics,
     },
+    /// Internal-safe reset of advanced knobs to the active preset defaults.
+    ResetAdvancedGraphics {},
     SetProjectName {
         name_fa: String,
         name_en: String,
@@ -505,7 +511,9 @@ impl Command {
             Command::SetTexture { .. } => "setTexture",
             Command::SetEnvironment { .. } => "setEnvironment",
             Command::SetPreset { .. } => "setPreset",
+            Command::SetPresetKeepAdvanced { .. } => "setPresetKeepAdvanced",
             Command::SetAdvancedGraphics { .. } => "setAdvancedGraphics",
+            Command::ResetAdvancedGraphics { .. } => "resetAdvancedGraphics",
             Command::SetProjectName { .. } => "setProjectName",
             Command::SetStrings { .. } => "setStrings",
             Command::SetExportSettings { .. } => "setExportSettings",
@@ -722,6 +730,30 @@ impl Command {
                     "This will change terrain resolution to {} and resample heights and paint. Are you sure?",
                     resolution
                 ),
+            )),
+                        Command::SetPreset { preset } => Some((
+                format!(
+                    "قراره کیفیت گرافیک کل بازی به حالت «{}» عوض بشه و تنظیمات پیشرفته هم با همون حالت هماهنگ بشن. مطمئنی؟",
+                    crate::diff::preset_name_fa(*preset)
+                ),
+                format!(
+                    "This changes the graphics preset for the whole game to \"{}\" and aligns the advanced knobs with it. Are you sure?",
+                    crate::diff::preset_name_en(*preset)
+                ),
+            )),
+            Command::SetPresetKeepAdvanced { preset } => Some((
+                format!(
+                    "قراره کیفیت گرافیک کل بازی به حالت «{}» عوض بشه و تنظیمات پیشرفتهٔ خودت دست‌نخورده بمونه. مطمئنی؟",
+                    crate::diff::preset_name_fa(*preset)
+                ),
+                format!(
+                    "This changes the graphics preset to \"{}\" for the whole game while keeping your custom advanced knobs. Are you sure?",
+                    crate::diff::preset_name_en(*preset)
+                ),
+            )),
+            Command::SetAdvancedGraphics { .. } | Command::ResetAdvancedGraphics {} => Some((
+                "قراره تنظیمات پیشرفتهٔ گرافیک کل پروژه عوض بشه. مطمئنی؟".into(),
+                "This changes the advanced graphics settings for the whole project. Are you sure?".into(),
             )),
             _ => None,
         }

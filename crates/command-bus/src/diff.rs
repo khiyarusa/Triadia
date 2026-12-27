@@ -132,7 +132,7 @@ fn node_field_label(field: &str) -> (String, String) {
     }
 }
 
-fn preset_fa(preset: Preset) -> &'static str {
+pub fn preset_name_fa(preset: Preset) -> &'static str {
     match preset {
         Preset::Weak => "سبک",
         Preset::Balanced => "متعادل",
@@ -140,7 +140,7 @@ fn preset_fa(preset: Preset) -> &'static str {
     }
 }
 
-fn preset_en(preset: Preset) -> &'static str {
+pub fn preset_name_en(preset: Preset) -> &'static str {
     match preset {
         Preset::Weak => "weak",
         Preset::Balanced => "balanced",
@@ -801,14 +801,14 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
             label_en: "Graphics preset".into(),
         });
         human_fa.push(format!(
-            "کیفیت گرافیک از {} به {} عوض می‌شه",
-            preset_fa(old.settings.preset),
-            preset_fa(new.settings.preset)
+            "کیفیت گرافیک از {} به {} عوض می‌شه؛ نور، سایه، بافت و فیزیک هم با این حالت هماهنگ می‌شن",
+            preset_name_fa(old.settings.preset),
+            preset_name_fa(new.settings.preset)
         ));
         human_en.push(format!(
-            "Graphics preset changes from {} to {}",
-            preset_en(old.settings.preset),
-            preset_en(new.settings.preset)
+            "Graphics preset changes from {} to {}; lights, shadows, textures and physics follow the preset",
+            preset_name_en(old.settings.preset),
+            preset_name_en(new.settings.preset)
         ));
     }
     if old.settings.advanced != new.settings.advanced {

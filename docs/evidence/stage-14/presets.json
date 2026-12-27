@@ -1,0 +1,80 @@
+{
+  "device": {
+    "cpuCores": 2,
+    "gpuClass": "unknown",
+    "gpuRenderer": "simple-framebuffer",
+    "mobile": false,
+    "os": "linux",
+    "ramMb": 1911
+  },
+  "presets": [
+    {
+      "aaMode": "none",
+      "dynamicResolution": true,
+      "effects": "cheap",
+      "fpsTarget": 30,
+      "key": "weak",
+      "lodFar": 60,
+      "maxLights": 4,
+      "maxShadowLights": 0,
+      "nameEn": "Weak",
+      "nameFa": "سبک",
+      "particleMultiplier": 0.5,
+      "physicsTickHz": 60,
+      "renderScale": 0.85,
+      "renderer": "gl_compatibility",
+      "rendererRestartRequired": true,
+      "shadowDistance": 20,
+      "shadowQuality": "low",
+      "textureMax": 512
+    },
+    {
+      "aaMode": "fxaa",
+      "dynamicResolution": false,
+      "effects": "standard",
+      "fpsTarget": 60,
+      "key": "balanced",
+      "lodFar": 100,
+      "maxLights": 8,
+      "maxShadowLights": 2,
+      "nameEn": "Balanced",
+      "nameFa": "متعادل",
+      "particleMultiplier": 1,
+      "physicsTickHz": 60,
+      "renderScale": 1,
+      "renderer": "mobile",
+      "rendererRestartRequired": true,
+      "shadowDistance": 45,
+      "shadowQuality": "medium",
+      "textureMax": 1024
+    },
+    {
+      "aaMode": "msaa4x",
+      "dynamicResolution": false,
+      "effects": "full",
+      "fpsTarget": 60,
+      "key": "ultra",
+      "lodFar": 180,
+      "maxLights": 16,
+      "maxShadowLights": 4,
+      "nameEn": "Ultra",
+      "nameFa": "فوق‌العاده",
+      "particleMultiplier": 2,
+      "physicsTickHz": 60,
+      "renderScale": 1,
+      "renderer": "forward_plus",
+      "rendererRestartRequired": true,
+      "shadowDistance": 80,
+      "shadowQuality": "high",
+      "textureMax": 2048
+    }
+  ],
+  "suggestion": {
+    "batteryNoteEn": "On Android the default is Balanced; if the phone has 3 GB RAM or less choose Weak to save battery and avoid heat.",
+    "batteryNoteFa": "روی اندروید پیش‌فرض «متعادل» است؛ اگه گوشی ۳ گیگ حافظه یا کمتر داره «سبک» رو انتخاب کن تا باتری کم‌تر خرج بشه و گرم نشه.",
+    "reasonEn": "this device has 2 GB of memory; the Weak preset is suggested so the game runs smoothly.",
+    "reasonFa": "این دستگاه 2 گیگ حافظه داره؛ حالت سبک پیشنهاد می‌شه تا بازی روون اجرا بشه.",
+    "suggested": "weak",
+    "suggestedKey": "weak"
+  }
+}

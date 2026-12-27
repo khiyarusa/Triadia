@@ -97,3 +97,18 @@ toneMappingExposure and fog via FogExp2; Godot adds bloom, volumetric fog,
 cloud/star stubs, VoxelGI/LightmapGI and probes. Documented tolerance: sun
 direction ±0.05°, energy ±0.05, colour/lighting mean difference from
 screenshots (no GPU on moz1).
+
+
+## Stage 14 notes — graphics presets in preview / Play / export
+
+The Three.js editor preview already scales shadows, shadow map size, render
+scale, light cap and target FPS by the active preset (`qualityForPreset`),
+showing weak truth early. Godot Play and export consume the same
+`settings.preset` + `settings.advanced` through deterministic codegen
+(`project.godot` rendering settings and the generated bilingual
+`settings_menu.gd`). Runtime quality switching in Play updates render scale,
+AA, shadow atlas, physics tick, max FPS and audio live; the renderer backend
+(class compatibility/mobile/forward_plus) needs a restart and the game menu
+says so in fa/en. Stage 14 evidence includes identical-scene weak / balanced /
+ultra Godot Play captures and settings-menu captures from the generated
+project and a real exported Linux build.

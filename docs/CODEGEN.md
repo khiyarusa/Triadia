@@ -158,3 +158,27 @@ roughness/metallic/AO/height textures, UV scale/offset, triplanar, toon
 diffuse_mode, outline next_pass); every slot texture is collected as an
 ExtResource with missing-file warnings. Colour space: albedo sRGB, other slots
 linear.
+
+
+## Stage 14 additions — graphics presets and settings menu
+
+`project.godot` now also emits the active preset's rendering settings:
+`renderer/rendering_method` (weak `gl_compatibility`, balanced `mobile`,
+ultra `forward_plus`), `scaling_3d/scale`,
+`anti_aliasing/quality/msaa_3d`, `anti_aliasing/quality/screen_space_aa`,
+`lights_and_shadows/directional_shadow/size`,
+`lights_and_shadows/directional_shadow/soft_shadow_filter_quality`,
+`lights_and_shadows/directional_shadow/max_distance`,
+`textures/default_filters/anisotropic_filtering_level`,
+`application/run/max_fps` and `physics/common/physics_ticks_per_second`.
+
+Generated `scripts/settings_menu.gd` is added as the `SettingsMenu` autoload:
+a bilingual fa/en CanvasLayer settings menu (Esc) generated from the same
+Rust preset table with quality buttons (weak/balanced/ultra), dynamic
+resolution toggle, fullscreen toggle, audio sliders, live runtime apply and a
+restart note for renderer backend changes. Output remains deterministic with
+LF endings and the generated header; golden fixtures were updated in stage 14.
+For headless/capture testing the menu prints `TRIADIA_SETTINGS_READY`,
+`TRIADIA_SETTINGS_OPEN`, `TRIADIA_SETTINGS:` and `TRIADIA_DYN_RES:` lines and
+accepts `--open-settings`, `--settings-switch-to=<preset>` and
+`--settings-dynamic=1` user arguments.

@@ -186,6 +186,32 @@ fn handle(mut request: Request, state: &AppState) {
         return;
     }
 
+    if method == Method::Get && path == "/api/graphics/presets" {
+        let device = ir::graphics::probe_device();
+        let suggestion = ir::graphics::suggest_preset(&device);
+        respond_json(
+            request,
+            200,
+            &json!({
+                "presets": ir::graphics::all_profiles(),
+                "device": device,
+                "suggestion": suggestion,
+            }),
+        );
+        return;
+    }
+
+    if method == Method::Get && path == "/api/graphics/detect" {
+        let device = ir::graphics::probe_device();
+        let suggestion = ir::graphics::suggest_preset(&device);
+        respond_json(
+            request,
+            200,
+            &json!({ "device": device, "suggestion": suggestion }),
+        );
+        return;
+    }
+
     if method == Method::Get && path == "/api/materials/presets" {
         let mut items = Vec::new();
         for name in ir::materials::MATERIAL_PRESETS {
@@ -343,6 +369,258 @@ fn handle(mut request: Request, state: &AppState) {
             return;
         }
         let action = tail.join("/");
+
+        if method == Method::Get && action == "graphics" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let profile = ir::graphics::effective_profile(
+                        project.settings.preset,
+                        &project.settings.advanced,
+                    );
+                    let effective = ir::graphics::effective_graphics(
+                        project.settings.preset,
+                        &project.settings.advanced,
+                    );
+                    let custom = !project
+                        .settings
+                        .advanced
+                        .is_preset_default(project.settings.preset);
+                    let audit = ir::graphics::analyze_scene_budget(&project, None, None).ok();
+                    let preset_defs = ir::graphics::all_profiles();
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "preset": project.settings.preset,
+                            "advanced": project.settings.advanced,
+                            "profile": profile,
+                            "effective": effective,
+                            "custom": custom,
+                            "audit": audit,
+                            "presets": preset_defs,
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && (action == "graphics/audit" || action == "graphics/optimize") {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let scene_id = body.get("sceneId").and_then(|v| v.as_str());
+            let target = match body.get("targetPreset").and_then(|v| v.as_str()) {
+                Some(key) => match ir::graphics::preset_from_key(key) {
+                    Some(p) => Some(p),
+                    None => {
+                        respond_json(
+                            request,
+                            400,
+                            &json!({"error": {"code": "GRAPHICS_PRESET_INVALID", "messageFa": "حالت گرافیک فقط می‌تونه سبک، متعادل یا فوق‌العاده باشه.", "messageEn": "Graphics preset must be weak, balanced or ultra."}}),
+                        );
+                        return;
+                    }
+                },
+                None => None,
+            };
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let audit = match ir::graphics::analyze_scene_budget(&project, scene_id, target)
+                    {
+                        Ok(a) => a,
+                        Err(msg) => {
+                            respond_json(
+                                request,
+                                404,
+                                &json!({"error": {"code": "GRAPHICS_SCENE_NOT_FOUND", "messageFa": format!("صحنهٔ خواسته‌شده پیدا نشد: {msg}"), "messageEn": format!("The requested scene was not found: {msg}")}}),
+                            );
+                            return;
+                        }
+                    };
+                    if action == "graphics/audit" {
+                        respond_json(request, 200, &json!({ "audit": audit }));
+                    } else {
+                        let commands: Vec<Value> =
+                            audit.fixes.iter().map(graphics_fix_command).collect();
+                        let preview = if commands.is_empty() {
+                            None
+                        } else {
+                            match parse_commands(&json!({"commands": commands})) {
+                                Ok(cmds) => match bus.preview_transaction(&cmds) {
+                                    Ok(p) => Some(p),
+                                    Err(err) => {
+                                        respond_bus_error(request, &err);
+                                        return;
+                                    }
+                                },
+                                Err(e) => {
+                                    respond_json(request, 500, &json!({"error": e}));
+                                    return;
+                                }
+                            }
+                        };
+                        respond_json(
+                            request,
+                            200,
+                            &json!({ "audit": audit, "commands": commands, "preview": preview }),
+                        );
+                    }
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "graphics/optimize/apply" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let confirmed = body
+                .get("confirmed")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let actor: Actor = body
+                .get("actor")
+                .cloned()
+                .and_then(|v| serde_json::from_value(v).ok())
+                .unwrap_or_else(Actor::user);
+            let scene_id = body
+                .get("sceneId")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string());
+            let target = match body.get("targetPreset").and_then(|v| v.as_str()) {
+                Some(key) => match ir::graphics::preset_from_key(key) {
+                    Some(p) => Some(p),
+                    None => {
+                        respond_json(
+                            request,
+                            400,
+                            &json!({"error": {"code": "GRAPHICS_PRESET_INVALID", "messageFa": "حالت گرافیک فقط می‌تونه سبک، متعادل یا فوق‌العاده باشه.", "messageEn": "Graphics preset must be weak, balanced or ultra."}}),
+                        );
+                        return;
+                    }
+                },
+                None => None,
+            };
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let audit = match ir::graphics::analyze_scene_budget(
+                        &project,
+                        scene_id.as_deref(),
+                        target,
+                    ) {
+                        Ok(a) => a,
+                        Err(msg) => {
+                            respond_json(
+                                request,
+                                404,
+                                &json!({"error": {"code": "GRAPHICS_SCENE_NOT_FOUND", "messageFa": format!("صحنهٔ خواسته‌شده پیدا نشد: {msg}"), "messageEn": format!("The requested scene was not found: {msg}")}}),
+                            );
+                            return;
+                        }
+                    };
+                    let commands_json: Vec<Value> =
+                        audit.fixes.iter().map(graphics_fix_command).collect();
+                    if commands_json.is_empty() {
+                        respond_json(
+                            request,
+                            400,
+                            &json!({"error": {"code": "NO_FIXES", "messageFa": "این صحنه از قبل داخل بودجهٔ این حالته؛ چیزی برای بهینه‌سازی نیست.", "messageEn": "This scene is already within this preset's budget; there is nothing to optimize."}}),
+                        );
+                        return;
+                    }
+                    let commands = match parse_commands(&json!({"commands": commands_json})) {
+                        Ok(c) => c,
+                        Err(e) => {
+                            respond_json(request, 500, &json!({"error": e}));
+                            return;
+                        }
+                    };
+                    if actor.kind == "agent" && !confirmed {
+                        let preview = bus.preview_transaction(&commands).ok();
+                        let summary_fa = preview
+                            .as_ref()
+                            .map(|p| p.diff.summary_fa.clone())
+                            .unwrap_or_default();
+                        let summary_en = preview
+                            .as_ref()
+                            .map(|p| p.diff.summary_en.clone())
+                            .unwrap_or_default();
+                        respond_json(
+                            request,
+                            409,
+                            &json!({
+                                "error": {
+                                    "code": "CONFIRMATION_REQUIRED",
+                                    "messageFa": format!("بهینه‌سازی {} قطعه از صحنه با بودجهٔ حالت {} رو عوض می‌کنه ({}). اول تأییدش کن.", audit.fixes.len(), ir::graphics::preset_key(audit.preset), summary_fa),
+                                    "messageEn": format!("Optimizing changes {} scene element(s) toward the {} budget ({}). Confirm it first.", audit.fixes.len(), ir::graphics::preset_key(audit.preset), summary_en),
+                                    "suggestionFa": "پیش‌نمایش Diff رو نشون بده و از کاربر تأیید بگیر.",
+                                    "suggestionEn": "Show the preview Diff and ask the user to confirm.",
+                                    "details": {
+                                        "fixCount": audit.fixes.len(),
+                                        "fixes": audit.fixes,
+                                        "preview": preview,
+                                    }
+                                }
+                            }),
+                        );
+                        return;
+                    }
+                    let mut txn = bus.begin(actor);
+                    let result = txn.stage_batch(commands).and_then(|_| {
+                        let bus_ref: &mut CommandBus = bus;
+                        txn.commit(bus_ref, confirmed)
+                    });
+                    match result {
+                        Ok(outcome) => {
+                            if let Err(e) = state.store.save(bus.project()) {
+                                respond_json(request, 500, &json!({"error": e}));
+                                return;
+                            }
+                            log_event(
+                                "info",
+                                "project.graphics_optimize",
+                                &[("id", &id), ("hash", &outcome.hash)],
+                            );
+                            let issues = ir::validate_project(bus.project());
+                            respond_json(
+                                request,
+                                200,
+                                &json!({
+                                    "outcome": outcome,
+                                    "issues": issues,
+                                    "history": bus.history_summary(),
+                                    "hash": bus.project_hash(),
+                                    "applied": audit.fixes,
+                                }),
+                            );
+                        }
+                        Err(err) => respond_bus_error(request, &err),
+                    }
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
 
         if method == Method::Get && action == "assets" {
             let mut buses = state.buses.lock().unwrap();
@@ -2554,6 +2832,39 @@ fn ensure_bus<'a>(
         buses.insert(id.to_string(), bus);
     }
     Ok(buses.get_mut(id).unwrap())
+}
+
+fn graphics_fix_command(fix: &ir::graphics::GraphicsFix) -> Value {
+    use ir::graphics::GraphicsFixAction;
+    match &fix.action {
+        GraphicsFixAction::SetParticleAmount { node_id, amount } => json!({
+            "type": "setComponentField",
+            "nodeId": node_id,
+            "componentType": "particle",
+            "field": "amount",
+            "value": amount
+        }),
+        GraphicsFixAction::SetLightShadows { node_id, shadows } => json!({
+            "type": "setComponentField",
+            "nodeId": node_id,
+            "componentType": "light",
+            "field": "shadows",
+            "value": shadows
+        }),
+        GraphicsFixAction::SetNodeVisible { node_id, visible } => json!({
+            "type": "setVisible",
+            "nodeId": node_id,
+            "visible": visible
+        }),
+        GraphicsFixAction::SetTerrainResolution {
+            scene_id,
+            resolution,
+        } => json!({
+            "type": "terrainSetResolution",
+            "sceneId": scene_id,
+            "resolution": resolution
+        }),
+    }
 }
 
 fn parse_commands(body: &Value) -> Result<Vec<Command>, String> {

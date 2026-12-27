@@ -783,6 +783,45 @@ pub struct AdvancedGraphics {
     pub particle_multiplier: f64,
     #[serde(default = "default_aa_mode")]
     pub aa_mode: String,
+    /// Stage 14 advanced knobs are skip-default so legacy canonical hashes
+    /// stay byte-identical for projects on the balanced defaults.
+    #[serde(
+        default = "default_shadow_distance",
+        skip_serializing_if = "is_default_shadow_distance"
+    )]
+    pub shadow_distance: f64,
+    #[serde(
+        default = "default_lod_far",
+        skip_serializing_if = "is_default_lod_far"
+    )]
+    pub lod_far: f64,
+    #[serde(
+        default = "default_physics_tick_hz",
+        skip_serializing_if = "is_default_physics_tick_hz"
+    )]
+    pub physics_tick_hz: u32,
+    #[serde(
+        default = "default_effects_mode",
+        skip_serializing_if = "is_default_effects_mode"
+    )]
+    pub effects: String,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub dynamic_resolution: bool,
+    #[serde(
+        default = "default_fps_target",
+        skip_serializing_if = "is_default_fps_target"
+    )]
+    pub fps_target: u32,
+}
+
+impl AdvancedGraphics {
+    pub fn from_preset(preset: Preset) -> Self {
+        crate::graphics::advanced_for_preset(preset)
+    }
+
+    pub fn is_preset_default(&self, preset: Preset) -> bool {
+        *self == crate::graphics::advanced_for_preset(preset)
+    }
 }
 
 impl Default for AdvancedGraphics {
@@ -794,6 +833,12 @@ impl Default for AdvancedGraphics {
             texture_max: default_texture_max(),
             particle_multiplier: default_particle_multiplier(),
             aa_mode: default_aa_mode(),
+            shadow_distance: default_shadow_distance(),
+            lod_far: default_lod_far(),
+            physics_tick_hz: default_physics_tick_hz(),
+            effects: default_effects_mode(),
+            dynamic_resolution: false,
+            fps_target: default_fps_target(),
         }
     }
 }
@@ -1095,6 +1140,39 @@ fn default_particle_multiplier() -> f64 {
 fn default_aa_mode() -> String {
     "fxaa".into()
 }
+fn default_shadow_distance() -> f64 {
+    45.0
+}
+fn is_default_shadow_distance(v: &f64) -> bool {
+    (*v - 45.0).abs() < 1e-9
+}
+fn default_lod_far() -> f64 {
+    100.0
+}
+fn is_default_lod_far(v: &f64) -> bool {
+    (*v - 100.0).abs() < 1e-9
+}
+fn default_physics_tick_hz() -> u32 {
+    60
+}
+fn is_default_physics_tick_hz(v: &u32) -> bool {
+    *v == 60
+}
+fn default_effects_mode() -> String {
+    "standard".into()
+}
+fn is_default_effects_mode(v: &String) -> bool {
+    v == "standard"
+}
+fn is_false(v: &bool) -> bool {
+    !*v
+}
+fn default_fps_target() -> u32 {
+    60
+}
+fn is_default_fps_target(v: &u32) -> bool {
+    *v == 60
+}
 fn default_master_volume() -> f64 {
     1.0
 }
@@ -1132,6 +1210,7 @@ pub struct PresetBudget {
     pub max_triangles: u32,
     pub max_draw_calls: u32,
     pub max_particles: u32,
+    pub max_texture_maps: u32,
     pub shadows: bool,
     pub shadow_quality: &'static str,
     pub render_scale: f64,
@@ -1146,6 +1225,7 @@ pub fn budget_for(preset: Preset) -> PresetBudget {
             max_triangles: 250_000,
             max_draw_calls: 120,
             max_particles: 500,
+            max_texture_maps: 24,
             shadows: false,
             shadow_quality: "low",
             render_scale: 0.85,
@@ -1157,6 +1237,7 @@ pub fn budget_for(preset: Preset) -> PresetBudget {
             max_triangles: 750_000,
             max_draw_calls: 300,
             max_particles: 2_000,
+            max_texture_maps: 48,
             shadows: true,
             shadow_quality: "medium",
             render_scale: 1.0,
@@ -1168,6 +1249,7 @@ pub fn budget_for(preset: Preset) -> PresetBudget {
             max_triangles: 2_500_000,
             max_draw_calls: 800,
             max_particles: 8_000,
+            max_texture_maps: 96,
             shadows: true,
             shadow_quality: "high",
             render_scale: 1.0,

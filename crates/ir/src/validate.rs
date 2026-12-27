@@ -1,4 +1,4 @@
-use crate::types::{budget_for, estimate_triangles, Component, Node, Project, Scene};
+use crate::types::{estimate_triangles, Component, Node, Project, Scene};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -243,6 +243,8 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
             "Project id is empty.".into(),
         ));
     }
+
+    validate_advanced_graphics(project, &mut issues);
 
     let mut asset_ids: BTreeSet<&str> = BTreeSet::new();
     let mut asset_map: BTreeMap<&str, &crate::types::AssetRef> = BTreeMap::new();
@@ -643,7 +645,8 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
             }
         }
 
-        let budget = budget_for(project.settings.preset);
+        let budget =
+            crate::graphics::effective_budget(project.settings.preset, &project.settings.advanced);
         let expanded_nodes = match crate::level::expand_scene_nodes(project, scene) {
             Ok(nodes) => nodes,
             Err(e) => {
@@ -744,6 +747,33 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
                 ),
             ));
         }
+        let meshes_count = expanded_nodes
+            .iter()
+            .flat_map(|n| n.components.iter())
+            .filter(|c| matches!(c, Component::Mesh { .. }))
+            .count() as u32;
+        let terrain_draw = if scene.terrain.is_some() { 2 } else { 0 };
+        let draw_calls = meshes_count * 2 + terrain_draw;
+        if draw_calls > budget.max_draw_calls {
+            issues.push(issue(
+                IssueSeverity::Warning,
+                "OVER_BUDGET_DRAW_CALLS",
+                None,
+                format!("{scene_path}.drawCalls"),
+                format!(
+                    "تخمین تعداد draw callهای صحنه {} تاست و از سقف {} در حالت {} بیشتره؛ اجسام تکراری رو با پیش‌ساز یکی کن.",
+                    draw_calls,
+                    budget.max_draw_calls,
+                    preset_name_fa(project.settings.preset)
+                ),
+                format!(
+                    "Estimated draw calls for this scene are {}, over the {} limit for the {} preset; merge repeated objects with prefabs.",
+                    draw_calls,
+                    budget.max_draw_calls,
+                    preset_name_en(project.settings.preset)
+                ),
+            ));
+        }
         validate_level_layout(
             scene,
             &scene_path,
@@ -751,6 +781,30 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
             project.settings.preset,
             &mut issues,
         );
+    }
+
+    let texture_maps = crate::graphics::texture_map_count(project);
+    let global_budget =
+        crate::graphics::effective_budget(project.settings.preset, &project.settings.advanced);
+    if texture_maps > global_budget.max_texture_maps as usize {
+        issues.push(issue(
+            IssueSeverity::Warning,
+            "OVER_BUDGET_TEXTURES",
+            None,
+            "project.textures".into(),
+            format!(
+                "تعداد نقشه‌های بافت {} تاست و از سقف {} در حالت {} بیشتره؛ بافت‌های اضافه یا تکراری رو کم کن.",
+                texture_maps,
+                global_budget.max_texture_maps,
+                preset_name_fa(project.settings.preset)
+            ),
+            format!(
+                "Texture map count is {}, over the {} limit for the {} preset; remove or deduplicate extra textures.",
+                texture_maps,
+                global_budget.max_texture_maps,
+                preset_name_en(project.settings.preset)
+            ),
+        ));
     }
 
     validate_prefab_defs(project, &mut issues);
@@ -1142,6 +1196,64 @@ fn validate_component(
             }
         }
         _ => {}
+    }
+}
+
+fn validate_advanced_graphics(project: &Project, issues: &mut Vec<ValidationIssue>) {
+    let a = &project.settings.advanced;
+    let budget = crate::types::budget_for(project.settings.preset);
+    let shadow_ok = ["blob", "low", "medium", "high"].contains(&a.shadow_quality.as_str());
+    let aa_ok = ["none", "fxaa", "msaa2x", "msaa4x"].contains(&a.aa_mode.as_str());
+    let effects_ok = ["cheap", "standard", "full"].contains(&a.effects.as_str());
+    let tex_pow2 = a.texture_max >= 256 && a.texture_max <= 4096 && a.texture_max.is_power_of_two();
+    if !a.render_scale.is_finite()
+        || !(0.5..=1.5).contains(&a.render_scale)
+        || !shadow_ok
+        || !(1..=32).contains(&a.max_lights)
+        || !tex_pow2
+        || !a.particle_multiplier.is_finite()
+        || !(0.1..=4.0).contains(&a.particle_multiplier)
+        || !aa_ok
+        || !a.shadow_distance.is_finite()
+        || !(5.0..=200.0).contains(&a.shadow_distance)
+        || !a.lod_far.is_finite()
+        || !(10.0..=1000.0).contains(&a.lod_far)
+        || !(30..=240).contains(&a.physics_tick_hz)
+        || !effects_ok
+        || !(15..=240).contains(&a.fps_target)
+    {
+        issues.push(issue(
+            IssueSeverity::Error,
+            "ADVANCED_GRAPHICS_RANGE",
+            None,
+            "settings.advanced".into(),
+            "یکی از تنظیمات پیشرفتهٔ گرافیک خارج از محدودهٔ مجازه.".into(),
+            "One of the advanced graphics settings is outside its valid range.".into(),
+        ));
+    }
+    if a.max_lights > budget.max_lights || a.texture_max > budget.max_texture {
+        issues.push(issue(
+            IssueSeverity::Warning,
+            "ADVANCED_OVER_PRESET_BUDGET",
+            None,
+            "settings.advanced".into(),
+            format!(
+                "تنظیمات پیشرفته از سقف حالت {} بیشتره (نور {} از {}، بافت {} از {}). اگه سیستم ضعیفه به حالت پیش‌فرض برگردون.",
+                preset_name_fa(project.settings.preset),
+                a.max_lights,
+                budget.max_lights,
+                a.texture_max,
+                budget.max_texture
+            ),
+            format!(
+                "Advanced settings exceed the {} preset budget (lights {} of {}, texture {} of {}). Reset to preset on weaker systems.",
+                preset_name_en(project.settings.preset),
+                a.max_lights,
+                budget.max_lights,
+                a.texture_max,
+                budget.max_texture
+            ),
+        ));
     }
 }
 

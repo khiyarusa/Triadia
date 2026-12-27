@@ -33,6 +33,7 @@
   import LevelPanel from './LevelPanel.svelte';
   import MaterialPanel from './MaterialPanel.svelte';
   import LightingPanel from './LightingPanel.svelte';
+  import GraphicsPanel from './GraphicsPanel.svelte';
   import { togglePlay } from '../lib/play.svelte';
   import { viewportBridge } from '../lib/viewport-bridge';
 
@@ -80,7 +81,14 @@
     }
     const drawCalls = Math.min(meshes * 2, 9999);
     const preset = project?.settings.preset ?? 'balanced';
-    const b = budgets[preset] ?? budgets.balanced;
+    const adv = (project?.settings.advanced ?? {}) as Record<string, unknown>;
+    const base = budgets[preset] ?? budgets.balanced;
+    const b = {
+      ...base,
+      maxLights: Number.isFinite(Number(adv.maxLights)) ? Number(adv.maxLights) : base.maxLights,
+      maxTexture: Number.isFinite(Number(adv.textureMax)) ? Number(adv.textureMax) : base.maxTexture,
+      maxParticles: Math.round(base.maxParticles * (Number.isFinite(Number(adv.particleMultiplier)) ? Number(adv.particleMultiplier) : 1))
+    };
     const over: string[] = [];
     if (triangles > b.maxTriangles) over.push(`${t('editor.triangles')}: ${localizedNumber(triangles)} / ${localizedNumber(b.maxTriangles)}`);
     if (lights > b.maxLights) over.push(`${t('editor.lights')}: ${localizedNumber(lights)} / ${localizedNumber(b.maxLights)}`);
@@ -205,6 +213,7 @@
     level: 'level.panel',
     materials: 'materials.panel',
     lighting: 'lighting.panel',
+    graphics: 'graphics.panel',
     play: 'play.panel',
     export: 'export.panel'
   };
@@ -216,6 +225,7 @@
     { id: 'level', glyph: '▦', label: 'level.panel' },
     { id: 'materials', glyph: '◐', label: 'materials.panel' },
     { id: 'lighting', glyph: '☀', label: 'lighting.panel' },
+    { id: 'graphics', glyph: '◫', label: 'graphics.panel' },
     { id: 'play', glyph: '▶', label: 'play.panel' },
     { id: 'export', glyph: '⇩', label: 'export.panel' }
   ] as const;
@@ -324,6 +334,8 @@
             <MaterialPanel />
           {:else if editor.layout.rightTab === 'lighting'}
             <LightingPanel />
+          {:else if editor.layout.rightTab === 'graphics'}
+            <GraphicsPanel />
           {:else if editor.layout.rightTab === 'play'}
             <PlayPanel />
           {:else}

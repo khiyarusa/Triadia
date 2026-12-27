@@ -530,3 +530,61 @@ pub fn blank_project(id: &str, name_fa: &str, name_en: &str) -> Project {
         meta: Meta::default(),
     }
 }
+
+/// Bilingual strings for the generated in-game graphics settings menu.
+pub fn graphics_menu_strings() -> BTreeMap<String, BTreeMap<String, String>> {
+    let mut fa = BTreeMap::new();
+    fa.insert("hud.settingsHint".into(), "Esc برای تنظیمات گرافیک".into());
+    fa.insert("settings.title".into(), "تنظیمات بازی".into());
+    fa.insert("settings.graphics".into(), "کیفیت گرافیک".into());
+    fa.insert("settings.quality.weak".into(), "سبک".into());
+    fa.insert("settings.quality.balanced".into(), "متعادل".into());
+    fa.insert("settings.quality.ultra".into(), "فوق‌العاده".into());
+    fa.insert(
+        "settings.qualityNote".into(),
+        "روی گوشی ضعیف حالت سبک رو انتخاب کن تا بازی روون بمونه.".into(),
+    );
+    fa.insert(
+        "settings.dynamic".into(),
+        "رزولوشن پویا برای رسیدن به ۳۰ فریم".into(),
+    );
+    fa.insert("settings.fullscreen".into(), "تمام‌صفحه".into());
+    fa.insert("settings.master".into(), "صدای کل".into());
+    fa.insert("settings.music".into(), "موسیقی".into());
+    fa.insert("settings.sfx".into(), "صدای افکت‌ها".into());
+    fa.insert("settings.close".into(), "بستن".into());
+    fa.insert("settings.restartNote".into(), "عوض کردن موتور رندر کامل بعد از بستن و باز کردن دوبارهٔ بازی اعمال می‌شه؛ بقیهٔ تغییرها همین‌جا اعمال می‌شن.".into());
+    fa.insert(
+        "settings.openHint".into(),
+        "Esc برای باز کردن تنظیمات".into(),
+    );
+    let mut en = BTreeMap::new();
+    en.insert(
+        "hud.settingsHint".into(),
+        "Esc for graphics settings".into(),
+    );
+    en.insert("settings.title".into(), "Game settings".into());
+    en.insert("settings.graphics".into(), "Graphics quality".into());
+    en.insert("settings.quality.weak".into(), "Weak".into());
+    en.insert("settings.quality.balanced".into(), "Balanced".into());
+    en.insert("settings.quality.ultra".into(), "Ultra".into());
+    en.insert(
+        "settings.qualityNote".into(),
+        "On a weak phone pick Weak so the game stays smooth.".into(),
+    );
+    en.insert(
+        "settings.dynamic".into(),
+        "Dynamic resolution (target 30 fps)".into(),
+    );
+    en.insert("settings.fullscreen".into(), "Fullscreen".into());
+    en.insert("settings.master".into(), "Master volume".into());
+    en.insert("settings.music".into(), "Music".into());
+    en.insert("settings.sfx".into(), "Sound effects".into());
+    en.insert("settings.close".into(), "Close".into());
+    en.insert("settings.restartNote".into(), "Changing the full renderer takes effect after you close and reopen the game; the rest applies right away.".into());
+    en.insert("settings.openHint".into(), "Esc opens settings".into());
+    let mut strings = BTreeMap::new();
+    strings.insert("fa".to_string(), fa);
+    strings.insert("en".to_string(), en);
+    strings
+}

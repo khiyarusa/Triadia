@@ -169,9 +169,25 @@ impl Transaction {
     }
 
     pub fn requires_confirmation(&self) -> bool {
-        self.commands
+        if self
+            .commands
             .iter()
             .any(|c| c.is_confirmation_worthy(&self.base))
+        {
+            return true;
+        }
+        // Agent changes to global graphics settings are broad-scope and need
+        // an explicit user confirmation; human edits stay one-step undoable.
+        self.actor.kind == "agent"
+            && self.commands.iter().any(|c| {
+                matches!(
+                    c,
+                    Command::SetPreset { .. }
+                        | Command::SetPresetKeepAdvanced { .. }
+                        | Command::SetAdvancedGraphics { .. }
+                        | Command::ResetAdvancedGraphics {}
+                )
+            })
     }
 
     pub fn confirmation(&self) -> Confirmation {
@@ -1350,10 +1366,28 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
         }
         Command::SetPreset { preset } => {
             let old = std::mem::replace(&mut project.settings.preset, *preset);
-            Ok(vec![Command::SetPreset { preset: old }])
+            let old_adv = std::mem::replace(
+                &mut project.settings.advanced,
+                ir::graphics::advanced_for_preset(*preset),
+            );
+            Ok(vec![
+                Command::SetAdvancedGraphics { advanced: old_adv },
+                Command::SetPreset { preset: old },
+            ])
+        }
+        Command::SetPresetKeepAdvanced { preset } => {
+            let old = std::mem::replace(&mut project.settings.preset, *preset);
+            Ok(vec![Command::SetPresetKeepAdvanced { preset: old }])
         }
         Command::SetAdvancedGraphics { advanced } => {
             let old = std::mem::replace(&mut project.settings.advanced, advanced.clone());
+            Ok(vec![Command::SetAdvancedGraphics { advanced: old }])
+        }
+        Command::ResetAdvancedGraphics {} => {
+            let old = std::mem::replace(
+                &mut project.settings.advanced,
+                ir::graphics::advanced_for_preset(project.settings.preset),
+            );
             Ok(vec![Command::SetAdvancedGraphics { advanced: old }])
         }
         Command::SetProjectName { name_fa, name_en } => {
