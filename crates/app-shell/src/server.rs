@@ -146,6 +146,46 @@ fn handle(mut request: Request, state: &AppState) {
         return;
     }
 
+    if method == Method::Get && path == "/api/lighting/moods" {
+        let mut items = Vec::new();
+        for name in ir::lighting::MOOD_PRESETS {
+            if let Ok(env) = ir::lighting::mood_environment(name) {
+                items.push(json!({"name": name, "environment": env}));
+            }
+        }
+        respond_json(request, 200, &json!({ "moods": items }));
+        return;
+    }
+
+    if method == Method::Get && path == "/api/lighting/sun" {
+        let q = parse_query(&url);
+        let hour: f64 = q.get("hour").and_then(|v| v.parse().ok()).unwrap_or(12.0);
+        if !hour.is_finite() || !(0.0..=24.0).contains(&hour) {
+            respond_json(
+                request,
+                400,
+                &json!({"error": {"code": "TIME_OF_DAY", "messageFa": "ساعت روز باید بین ۰ تا ۲۴ باشه.", "messageEn": "Time of day must be between 0 and 24."}}),
+            );
+            return;
+        }
+        let angles = ir::lighting::sun_angles(hour);
+        respond_json(
+            request,
+            200,
+            &json!({
+                "hour": hour,
+                "sun": {
+                    "elevationDeg": angles.elevation_deg,
+                    "azimuthDeg": angles.azimuth_deg,
+                    "rotationDeg": angles.rotation_deg,
+                    "energyScale": ir::lighting::energy_scale(hour),
+                    "ambientScale": ir::lighting::ambient_scale(hour),
+                }
+            }),
+        );
+        return;
+    }
+
     if method == Method::Get && path == "/api/materials/presets" {
         let mut items = Vec::new();
         for name in ir::materials::MATERIAL_PRESETS {

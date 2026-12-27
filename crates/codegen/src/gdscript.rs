@@ -1118,3 +1118,175 @@ void fragment() {
     );
     g.finish()
 }
+
+pub fn sky_cycle_script() -> String {
+    let mut g = GdScript::new();
+    g.line("extends WorldEnvironment");
+    g.blank();
+    for d in [
+        "@export var time_of_day: float = 12.0",
+        "@export var cycle_enabled: bool = false",
+        "@export var cycle_duration: float = 120.0",
+        "@export var cycle_start: float = 12.0",
+        "@export var dawn_hour: float = 6.0",
+        "@export var dusk_hour: float = 18.0",
+        "@export var cycle_loops: bool = true",
+        "@export var sun_energy_peak: float = 1.2",
+        "@export var ambient_energy_peak: float = 0.45",
+        "@export var clouds: bool = false",
+        "@export var stars: bool = false",
+        "@export var fog_volumetric: bool = false",
+        "@export var hook_dawn: bool = false",
+        "@export var hook_dusk: bool = false",
+    ] {
+        g.line(d);
+    }
+    g.blank();
+    g.line("signal dawn");
+    g.line("signal dusk");
+    g.line("var _hour: float = 12.0");
+    g.line("var _sun: DirectionalLight3D = null");
+    g.line("var _was_day: bool = true");
+    g.blank();
+    g.block("func sun_angles_at(hour: float) -> Vector3:", |g| {
+        g.line("var h: float = fposmod(hour, 24.0)");
+        g.line("var phase: float = (h - 6.0) / 12.0 * PI");
+        g.line("var day: float = sin(phase)");
+        g.line("var elev: float = day * 70.0 if day >= 0.0 else 28.0 + (-day) * 38.0");
+        g.line("var azim: float = (h / 24.0) * 360.0 - 180.0");
+        g.line("return Vector3(-elev, azim, 0.0)");
+    });
+    g.blank();
+    g.block("func energy_scale_at(hour: float) -> float:", |g| {
+        g.line("var h: float = fposmod(hour, 24.0)");
+        g.line("var day: float = sin((h - 6.0) / 12.0 * PI)");
+        g.block("if day > 0.05:", |g| {
+            g.line("return clampf(0.35 + 0.65 * day, 0.35, 1.0)");
+        });
+        g.line("return 0.28 + 0.12 * maxf(day, 0.0)");
+    });
+    g.blank();
+    g.block("func ambient_scale_at(hour: float) -> float:", |g| {
+        g.line("var h: float = fposmod(hour, 24.0)");
+        g.line("var day: float = maxf(sin((h - 6.0) / 12.0 * PI), 0.0)");
+        g.line("return 0.55 + 0.45 * day");
+    });
+    g.blank();
+    g.block("func _find_sun(node: Node) -> DirectionalLight3D:", |g| {
+        g.block("if node is DirectionalLight3D:", |g| {
+            g.line("return node as DirectionalLight3D");
+        });
+        g.block("for child in node.get_children():", |g| {
+            g.line("var found: DirectionalLight3D = _find_sun(child)");
+            g.block("if found != null:", |g| {
+                g.line("return found");
+            });
+        });
+        g.line("return null");
+    });
+    g.blank();
+    g.block("func _ready() -> void:", |g| {
+        g.line("_hour = cycle_start if cycle_enabled else time_of_day");
+        g.line("var root: Node = get_tree().current_scene if get_tree().current_scene != null else get_parent()");
+        g.line("if root != null:");
+        g.line("\t_sun = _find_sun(root)");
+        g.block("if _sun == null:", |g| {
+            g.line("_sun = DirectionalLight3D.new()");
+            g.line("_sun.name = \"CycleSun\"");
+            g.line("if root != null:");
+            g.line("\troot.add_child(_sun)");
+        });
+        g.block("if stars:", |g| {
+            g.line("var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()");
+            g.line("mmi.name = \"NightStarsStub\"");
+            g.line("var mm: MultiMesh = MultiMesh.new()");
+            g.line("mm.transform_format = MultiMesh.TRANSFORM_3D");
+            g.line("var star_mesh: SphereMesh = SphereMesh.new()");
+            g.line("star_mesh.radius = 0.35");
+            g.line("star_mesh.height = 0.7");
+            g.line("mm.mesh = star_mesh");
+            g.line("mm.instance_count = 120");
+            g.block("for i in range(120):", |g| {
+                g.line("var a: float = float(i) * 2.399963");
+                g.line("var b: float = float(i % 37) / 37.0 * 0.9 + 0.05");
+                g.line("var dir: Vector3 = Vector3(cos(a) * sqrt(1.0 - b * b), b, sin(a) * sqrt(1.0 - b * b))");
+                g.line("mm.set_instance_transform(i, Transform3D(Basis(), dir * 180.0))");
+            });
+            g.line("var smat: StandardMaterial3D = StandardMaterial3D.new()");
+            g.line("smat.shading_mode = 0");
+            g.line("smat.albedo_color = Color(1, 1, 1, 1)");
+            g.line("smat.emission_enabled = true");
+            g.line("smat.emission = Color(0.9, 0.95, 1.0, 1)");
+            g.line("mmi.material_override = smat");
+            g.line("mmi.multimesh = mm");
+            g.line("add_child(mmi)");
+        });
+        g.block("if clouds:", |g| {
+            g.line("var clouds_root: Node3D = Node3D.new()");
+            g.line("clouds_root.name = \"CloudsStub\"");
+            g.block("for i in range(6):", |g| {
+                g.line("var cm: MeshInstance3D = MeshInstance3D.new()");
+                g.line("var box: BoxMesh = BoxMesh.new()");
+                g.line("box.size = Vector3(18.0, 1.2, 10.0)");
+                g.line("cm.mesh = box");
+                g.line("cm.position = Vector3(-70.0 + float(i) * 28.0, 42.0 + float(i % 3) * 4.0, -50.0 + float((i * 17) % 90))");
+                g.line("var cmat: StandardMaterial3D = StandardMaterial3D.new()");
+                g.line("cmat.albedo_color = Color(1, 1, 1, 0.55)");
+                g.line("cmat.transparency = 1");
+                g.line("cm.material_override = cmat");
+                g.line("clouds_root.add_child(cm)");
+            });
+            g.line("add_child(clouds_root)");
+        });
+        g.line("_was_day = _is_day(_hour)");
+        g.line("_apply_hour()");
+    });
+    g.blank();
+    g.block("func _is_day(hour: float) -> bool:", |g| {
+        g.line("var h: float = fposmod(hour, 24.0)");
+        g.line("return h >= dawn_hour and h < dusk_hour");
+    });
+    g.blank();
+    g.block("func _apply_hour() -> void:", |g| {
+        g.block("if _sun != null:", |g| {
+            g.line("_sun.rotation_degrees = sun_angles_at(_hour)");
+            g.line("_sun.light_energy = sun_energy_peak * energy_scale_at(_hour)");
+        });
+        g.block("if environment != null:", |g| {
+            g.line(
+                "environment.ambient_light_energy = ambient_energy_peak * ambient_scale_at(_hour)",
+            );
+            g.block("if fog_volumetric:", |g| {
+                g.line("environment.volumetric_fog_enabled = true");
+            });
+        });
+    });
+    g.blank();
+    g.block("func _process(delta: float) -> void:", |g| {
+        g.block("if not cycle_enabled:", |g| {
+            g.line("return");
+        });
+        g.line("var next_hour: float = _hour + delta * 24.0 / maxf(cycle_duration, 1.0)");
+        g.block("if not cycle_loops and next_hour >= 24.0:", |g| {
+            g.line("next_hour = 24.0");
+            g.line("cycle_enabled = false");
+        });
+        g.line("_hour = fposmod(next_hour, 24.0)");
+        g.line("var now_day: bool = _is_day(_hour)");
+        g.block("if _was_day and not now_day:", |g| {
+            g.line("dusk.emit()");
+            g.block("if hook_dusk:", |g| {
+                g.line("print(\"TRIADIA_EVENT:dusk\")");
+            });
+        });
+        g.block("if not _was_day and now_day:", |g| {
+            g.line("dawn.emit()");
+            g.block("if hook_dawn:", |g| {
+                g.line("print(\"TRIADIA_EVENT:dawn\")");
+            });
+        });
+        g.line("_was_day = now_day");
+        g.line("_apply_hour()");
+    });
+    g.finish()
+}

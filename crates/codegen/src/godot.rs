@@ -852,7 +852,14 @@ fn make_shape_resource(
     }
 }
 
-fn emit_environment(t: &mut Tscn, env: &Environment, font_script_id: &str) -> String {
+fn emit_environment(
+    t: &mut Tscn,
+    env: &Environment,
+    font_script_id: &str,
+    extended: bool,
+    preset: Preset,
+    hooks: (bool, bool),
+) -> String {
     let top = env.sky_top_color;
     let bottom = env.sky_bottom_color;
     let horizon = [
@@ -887,8 +894,23 @@ fn emit_environment(t: &mut Tscn, env: &Environment, font_script_id: &str) -> St
             color_expr(env.ambient_color, 1.0)
         ),
         format!("ambient_light_energy = {}", fmt_num(env.ambient_energy)),
-        "tonemap_mode = 2".into(),
+        format!(
+            "tonemap_mode = {}",
+            match env.tonemap.as_str() {
+                "linear" => 0,
+                "reinhard" => 1,
+                "aces" => 3,
+                _ => 2,
+            }
+        ),
     ];
+    if extended || env.tonemap != "filmic" {
+        env_body.push(format!("tonemap_exposure = {}", fmt_num(env.exposure)));
+    }
+    if extended && env.glow_enabled {
+        env_body.push("glow_enabled = true".into());
+        env_body.push(format!("glow_intensity = {}", fmt_num(env.glow_strength)));
+    }
     if env.fog_enabled {
         env_body.push("fog_enabled = true".into());
         env_body.push(format!(
@@ -896,15 +918,55 @@ fn emit_environment(t: &mut Tscn, env: &Environment, font_script_id: &str) -> St
             color_expr(env.fog_color, 1.0)
         ));
         env_body.push(format!("fog_density = {}", fmt_num(env.fog_density)));
+        if extended {
+            if env.fog_height != 0.0 {
+                env_body.push(format!("fog_height = {}", fmt_num(env.fog_height)));
+                env_body.push("fog_height_density = 0.2".into());
+            }
+            if env.fog_volumetric {
+                env_body.push("volumetric_fog_enabled = true".into());
+                env_body.push(format!(
+                    "volumetric_fog_density = {}",
+                    fmt_num(env.fog_density)
+                ));
+            }
+        }
+    }
+    if extended && env.lightmap_mode == "voxelgi" {
+        env_body.push("sdfgi_enabled = true".into());
     }
     let environment = t.add_sub("Environment", "Environment", &env_body);
+    let mut we_props: Vec<(String, String)> = vec![(
+        "environment".into(),
+        format!("SubResource(\"{environment}\")"),
+    )];
+    if extended {
+        we_props.push(("script".into(), "ExtResource(\"script_sky_cycle\")".into()));
+        we_props.push(("time_of_day".into(), fmt_num(env.time_of_day)));
+        if let Some(d) = &env.day_night {
+            we_props.push(("cycle_enabled".into(), d.enabled.to_string()));
+            we_props.push(("cycle_duration".into(), fmt_num(d.duration_secs)));
+            we_props.push(("cycle_start".into(), fmt_num(d.start_hour)));
+            we_props.push(("dawn_hour".into(), fmt_num(d.dawn_hour)));
+            we_props.push(("dusk_hour".into(), fmt_num(d.dusk_hour)));
+            we_props.push(("cycle_loops".into(), d.loops.to_string()));
+        }
+        we_props.push(("sun_energy_peak".into(), fmt_num(env.sun_energy)));
+        we_props.push(("ambient_energy_peak".into(), fmt_num(env.ambient_energy)));
+        we_props.push(("clouds".into(), env.clouds.to_string()));
+        we_props.push(("stars".into(), env.stars.to_string()));
+        we_props.push((
+            "fog_volumetric".into(),
+            (env.fog_enabled && env.fog_volumetric).to_string(),
+        ));
+        we_props.push(("hook_dawn".into(), hooks.0.to_string()));
+        we_props.push(("hook_dusk".into(), hooks.1.to_string()));
+    }
     t.add_node(
         "name=\"WorldEnvironment\" type=\"WorldEnvironment\" parent=\".\"",
-        &[(
-            "environment".into(),
-            format!("SubResource(\"{environment}\")"),
-        )],
+        &we_props,
     );
+    let _ = preset;
     t.add_node(
         "name=\"HUD\" type=\"CanvasLayer\" parent=\".\"",
         &[(
@@ -912,6 +974,38 @@ fn emit_environment(t: &mut Tscn, env: &Environment, font_script_id: &str) -> St
             format!("ExtResource(\"{font_script_id}\")"),
         )],
     );
+    if extended {
+        if env.lightmap_mode == "lightmapgi" {
+            t.add_node("name=\"LightmapGI\" type=\"LightmapGI\" parent=\".\"", &[]);
+        } else if env.lightmap_mode == "voxelgi" {
+            t.add_node("name=\"VoxelGI\" type=\"VoxelGI\" parent=\".\"", &[]);
+        }
+        for (i, probe) in env.probes.iter().enumerate() {
+            let safe: String = probe
+                .id
+                .chars()
+                .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+                .collect();
+            t.add_node(
+                &format!("name=\"LightProbe_{safe}_{i}\" type=\"Marker3D\" parent=\".\""),
+                &[
+                    (
+                        "transform".into(),
+                        transform_expr(&Transform::at(
+                            probe.position[0],
+                            probe.position[1],
+                            probe.position[2],
+                        )),
+                    ),
+                    (
+                        "probe_kind".into(),
+                        format!("\"{}\"", escape_gd(&probe.kind)),
+                    ),
+                    ("probe_range".into(), fmt_num(probe.range)),
+                ],
+            );
+        }
+    }
     env.sky_preset.clone()
 }
 
@@ -1154,6 +1248,10 @@ pub fn build_scene(
     if scene.terrain.is_some() {
         scripts_used.insert("scripts/terrain.gd");
     }
+    let env_extended = ir::lighting::env_uses_stage13(&scene.environment);
+    if env_extended {
+        scripts_used.insert("scripts/sky_cycle.gd");
+    }
     let mut ext_script_ids: BTreeMap<&'static str, String> = BTreeMap::new();
     let mut t = Tscn::new();
     for rel in &scripts_used {
@@ -1256,7 +1354,22 @@ pub fn build_scene(
         .get("scripts/hud.gd")
         .cloned()
         .unwrap_or_else(|| "script_hud".into());
-    let _ = emit_environment(&mut t, &scene.environment, &hud_script_id);
+    let has_dawn_hook = project.behaviors.iter().any(|b| {
+        b.card_kind == "day_night_hook"
+            && b.params.get("event").and_then(|v| v.as_str()) == Some("dawn")
+    });
+    let has_dusk_hook = project.behaviors.iter().any(|b| {
+        b.card_kind == "day_night_hook"
+            && b.params.get("event").and_then(|v| v.as_str()) == Some("dusk")
+    });
+    let _ = emit_environment(
+        &mut t,
+        &scene.environment,
+        &hud_script_id,
+        env_extended,
+        project.settings.preset,
+        (has_dawn_hook, has_dusk_hook),
+    );
 
     // Node names: unique among siblings.
     let mut children_of: BTreeMap<Option<String>, Vec<String>> = BTreeMap::new();
@@ -1288,6 +1401,8 @@ pub fn build_scene(
         ext_asset_ids: &BTreeMap<String, String>,
         assets: &BTreeMap<String, GeneratedAsset>,
         warnings: &mut Vec<CodegenWarning>,
+        env_extended: bool,
+        preset: Preset,
     ) {
         let Some(ids) = children_of.get(&parent_key) else {
             return;
@@ -1316,14 +1431,17 @@ pub fn build_scene(
             let spatial = !matches!(plan.godot_type, "AudioStreamPlayer");
             if spatial {
                 let transform = if plan.godot_type == "DirectionalLight3D" {
-                    let dir = node
-                        .components
-                        .iter()
-                        .find_map(|c| match c {
-                            Component::Light { direction, .. } => Some(*direction),
-                            _ => None,
-                        })
-                        .unwrap_or(env_sun_dir(&scene.environment));
+                    let dir = if env_extended {
+                        env_sun_dir(&scene.environment)
+                    } else {
+                        node.components
+                            .iter()
+                            .find_map(|c| match c {
+                                Component::Light { direction, .. } => Some(*direction),
+                                _ => None,
+                            })
+                            .unwrap_or(env_sun_dir(&scene.environment))
+                    };
                     Transform {
                         position: node.transform.position,
                         rotation_euler_deg: dir,
@@ -1379,7 +1497,32 @@ pub fn build_scene(
                 if plan.godot_type == "AudioStreamPlayer" && (k == "autoplay" || k == "volume_db") {
                     continue;
                 }
-                props.push((k.clone(), v.clone()));
+                let mut val = v.clone();
+                if k == "light_energy" && plan.godot_type == "DirectionalLight3D" && env_extended {
+                    val = fmt_num(
+                        scene.environment.sun_energy.max(0.0)
+                            * ir::lighting::energy_scale(scene.environment.time_of_day),
+                    );
+                }
+                if k == "shadow_enabled" && preset == Preset::Weak {
+                    val = "false".into();
+                }
+                props.push((k.clone(), val));
+            }
+            if plan.godot_type == "DirectionalLight3D" && env_extended {
+                props.retain(|(k, _)| k != "shadow_enabled");
+                props.push((
+                    "shadow_enabled".into(),
+                    if preset == Preset::Weak {
+                        "false".into()
+                    } else if scene.environment.time_of_day >= 6.0
+                        && scene.environment.time_of_day < 18.0
+                    {
+                        "true".into()
+                    } else {
+                        "false".into()
+                    },
+                ));
             }
             if plan.godot_type == "RigidBody3D" {
                 if let Some((_, _, friction, _, _)) = node.components.iter().find_map(|c| match c {
@@ -1460,6 +1603,21 @@ pub fn build_scene(
                 _ => None,
             });
 
+            // LightExt: light layer mask (cookie/gobo is an IR stub documented in LIGHTING.md).
+            if plan.godot_type.contains("Light3D") {
+                if let Some(Component::LightExt { light_layer, .. }) = node
+                    .components
+                    .iter()
+                    .find(|c| matches!(c, Component::LightExt { .. }))
+                {
+                    let mask: u32 = 1u32 << light_layer.saturating_sub(1).min(19);
+                    if let Some((_, v)) = props.iter_mut().find(|(k, _)| k == "light_cull_mask") {
+                        *v = mask.to_string();
+                    } else {
+                        props.push(("light_cull_mask".into(), mask.to_string()));
+                    }
+                }
+            }
             t.add_node(
                 &format!(
                     "name=\"{}\" type=\"{}\" parent=\"{}\"",
@@ -1523,6 +1681,50 @@ pub fn build_scene(
                 }
             }
 
+            if preset == Preset::Weak
+                && node
+                    .components
+                    .iter()
+                    .any(|c| matches!(c, Component::Character { .. }))
+            {
+                let blob_mesh = t.add_sub(
+                    "CylinderMesh",
+                    "BlobMesh",
+                    &[
+                        "top_radius = 0.42".into(),
+                        "bottom_radius = 0.42".into(),
+                        "height = 0.02".into(),
+                        "radial_segments = 16".into(),
+                    ],
+                );
+                let blob_mat = t.add_sub(
+                    "StandardMaterial3D",
+                    "BlobMat",
+                    &[
+                        "albedo_color = Color(0, 0, 0, 0.45)".into(),
+                        "shading_mode = 0".into(),
+                        "transparency = 1".into(),
+                    ],
+                );
+                t.add_node(
+                    &format!(
+                        "name=\"BlobShadow\" type=\"MeshInstance3D\" parent=\"{}\"",
+                        escape_gd(&path)
+                    ),
+                    &[
+                        (
+                            "transform".into(),
+                            transform_expr(&Transform::at(0.0, -0.8, 0.0)),
+                        ),
+                        ("mesh".into(), format!("SubResource(\"{blob_mesh}\")")),
+                        (
+                            "material_override".into(),
+                            format!("SubResource(\"{blob_mat}\")"),
+                        ),
+                        ("cast_shadow".into(), "0".into()),
+                    ],
+                );
+            }
             let mut behavior_kinds = plan.behaviors.clone();
             behavior_kinds.sort();
             mapping_nodes.push(NodeMapping {
@@ -1550,6 +1752,8 @@ pub fn build_scene(
                 ext_asset_ids,
                 assets,
                 warnings,
+                env_extended,
+                preset,
             );
         }
     }
@@ -1573,6 +1777,8 @@ pub fn build_scene(
         &ext_asset_ids,
         assets,
         &mut warnings,
+        env_extended,
+        project.settings.preset,
     );
 
     // Deduplicate identical warnings (e.g. missing asset reported per material).

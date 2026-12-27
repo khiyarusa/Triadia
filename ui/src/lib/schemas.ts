@@ -180,6 +180,16 @@ export const componentSchemas: Record<string, ComponentSchema> = {
     label: 'component.prefabInstance',
     fields: [{ key: 'prefabId', kind: 'string', label: 'field.prefabId' }]
   },
+  lightExt: {
+    type: 'lightExt',
+    label: 'component.lightExt',
+    fields: [
+      { key: 'cookieAssetId', kind: 'assetRef', label: 'field.cookieAssetId' },
+      { key: 'lightLayer', kind: 'number', label: 'field.lightLayer', min: 1, max: 5, step: 1 },
+      { key: 'shadowQuality', kind: 'string', label: 'field.shadowQuality' },
+      { key: 'bakeMode', kind: 'string', label: 'field.bakeMode' }
+    ]
+  },
   materialExt: {
     type: 'materialExt',
     label: 'component.materialExt',
@@ -205,7 +215,8 @@ export const componentOrder = [
   'audio',
   'particle',
   'prefabInstance',
-  'materialExt'
+  'materialExt',
+  'lightExt'
 ];
 
 export function defaultComponent(type: string, behaviorId = ''): Component {
@@ -283,6 +294,8 @@ export function defaultComponent(type: string, behaviorId = ''): Component {
       return { type: 'audio', assetId: null, autoplay: false, looped: false, volumeDb: -6 };
     case 'prefabInstance':
       return { type: 'prefabInstance', prefabId: '', overrides: [] };
+    case 'lightExt':
+      return { type: 'lightExt', cookieAssetId: null, lightLayer: 1, shadowQuality: 'auto', bakeMode: '' };
     case 'materialExt':
       return {
         type: 'materialExt',

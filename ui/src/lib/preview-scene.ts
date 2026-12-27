@@ -70,6 +70,9 @@ export interface PreviewEnvironment {
   sunColor: Vec3;
   sunEnergy: number;
   sunDirectionDeg: Vec3;
+  exposure: number;
+  clouds: boolean;
+  stars: boolean;
 }
 
 export interface PreviewDescriptor {
@@ -272,7 +275,10 @@ export function environmentToPreview(env: Environment | undefined): PreviewEnvir
     fogDensity: Number.isFinite(Number(e.fogDensity)) ? Number(e.fogDensity) : 0.008,
     sunColor: vec3(e.sunColor, [1, 0.94, 0.82]),
     sunEnergy: Number.isFinite(Number(e.sunEnergy)) ? Number(e.sunEnergy) : 1.15,
-    sunDirectionDeg: vec3(e.sunDirectionDeg, [-50, -35, 0])
+    sunDirectionDeg: vec3(e.sunDirectionDeg, [-50, -35, 0]),
+    exposure: Number.isFinite(Number(e.exposure)) ? Number(e.exposure) : 1,
+    clouds: Boolean(e.clouds),
+    stars: Boolean(e.stars)
   };
 }
 

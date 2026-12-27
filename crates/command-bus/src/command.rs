@@ -435,6 +435,34 @@ pub enum Command {
     RestoreMaterialDef {
         material: MaterialDef,
     },
+    // ---- Stage 13 lighting commands ----
+    ApplyMoodPreset {
+        #[serde(default)]
+        scene_id: Option<String>,
+        /// clear_day|sunset|night|horror|underwater
+        preset: String,
+    },
+    SetTimeOfDay {
+        #[serde(default)]
+        scene_id: Option<String>,
+        hour: f64,
+    },
+    SetDayNight {
+        #[serde(default)]
+        scene_id: Option<String>,
+        #[serde(default)]
+        day_night: Option<DayNightCycle>,
+    },
+    AddLightProbe {
+        #[serde(default)]
+        scene_id: Option<String>,
+        probe: LightProbe,
+    },
+    RemoveLightProbe {
+        #[serde(default)]
+        scene_id: Option<String>,
+        probe_id: String,
+    },
 }
 
 fn default_scale_one() -> f64 {
@@ -528,6 +556,11 @@ impl Command {
             Command::RestoreNodeComponents { .. } => "restoreNodeComponents",
             Command::RemoveMaterialDef { .. } => "removeMaterialDef",
             Command::RestoreMaterialDef { .. } => "restoreMaterialDef",
+            Command::ApplyMoodPreset { .. } => "applyMoodPreset",
+            Command::SetTimeOfDay { .. } => "setTimeOfDay",
+            Command::SetDayNight { .. } => "setDayNight",
+            Command::AddLightProbe { .. } => "addLightProbe",
+            Command::RemoveLightProbe { .. } => "removeLightProbe",
         }
     }
 
@@ -751,6 +784,7 @@ pub fn component_type_name(component: &Component) -> &'static str {
         Component::Particle { .. } => "particle",
         Component::PrefabInstance { .. } => "prefabInstance",
         Component::MaterialExt { .. } => "materialExt",
+        Component::LightExt { .. } => "lightExt",
     }
 }
 
@@ -768,6 +802,7 @@ pub fn component_label_fa(component_type: &str) -> &'static str {
         "particle" => "ذره‌ها",
         "prefabInstance" => "نمونهٔ پیش‌ساز",
         "materialExt" => "جزئیات متریال",
+        "lightExt" => "جزئیات نور",
         _ => "قطعه",
     }
 }
@@ -786,6 +821,7 @@ pub fn component_label_en(component_type: &str) -> &'static str {
         "particle" => "Particles",
         "prefabInstance" => "Prefab instance",
         "materialExt" => "Material details",
+        "lightExt" => "Light details",
         _ => "Component",
     }
 }

@@ -223,7 +223,10 @@ export class ViewportThree {
       fogDensity: 0.008,
       sunColor: [1, 0.94, 0.82],
       sunEnergy: 1.15,
-      sunDirectionDeg: [-50, -35, 0]
+      sunDirectionDeg: [-50, -35, 0],
+      exposure: 1,
+      clouds: false,
+      stars: false
     },
     triangles: 0,
     meshCount: 0,
@@ -479,6 +482,7 @@ export class ViewportThree {
     this.hemi.groundColor.set(env.ground);
     this.hemi.intensity = Math.max(0, env.ambientEnergy) * 1.6;
 
+    this.renderer.toneMappingExposure = Math.max(0.1, env.exposure ?? 1);
     this.sun.color.setRGB(env.sunColor[0], env.sunColor[1], env.sunColor[2]);
     this.sun.intensity = Math.max(0, env.sunEnergy) * 2.2;
     const dir = new THREE.Vector3(0, 0, -1).applyEuler(

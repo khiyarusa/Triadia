@@ -32,6 +32,7 @@
   import TerrainPanel from './TerrainPanel.svelte';
   import LevelPanel from './LevelPanel.svelte';
   import MaterialPanel from './MaterialPanel.svelte';
+  import LightingPanel from './LightingPanel.svelte';
   import { togglePlay } from '../lib/play.svelte';
   import { viewportBridge } from '../lib/viewport-bridge';
 
@@ -203,6 +204,7 @@
     terrain: 'terrain.panel',
     level: 'level.panel',
     materials: 'materials.panel',
+    lighting: 'lighting.panel',
     play: 'play.panel',
     export: 'export.panel'
   };
@@ -213,6 +215,7 @@
     { id: 'terrain', glyph: '⛰', label: 'terrain.panel' },
     { id: 'level', glyph: '▦', label: 'level.panel' },
     { id: 'materials', glyph: '◐', label: 'materials.panel' },
+    { id: 'lighting', glyph: '☀', label: 'lighting.panel' },
     { id: 'play', glyph: '▶', label: 'play.panel' },
     { id: 'export', glyph: '⇩', label: 'export.panel' }
   ] as const;
@@ -319,6 +322,8 @@
             <LevelPanel />
           {:else if editor.layout.rightTab === 'materials'}
             <MaterialPanel />
+          {:else if editor.layout.rightTab === 'lighting'}
+            <LightingPanel />
           {:else if editor.layout.rightTab === 'play'}
             <PlayPanel />
           {:else}

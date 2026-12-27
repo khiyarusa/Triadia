@@ -417,6 +417,7 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
             &mut issues,
         );
 
+        validate_lighting(scene, &scene_path, project.settings.preset, &mut issues);
         let mut seen_nodes: BTreeSet<&str> = BTreeSet::new();
         let mut node_map: BTreeMap<&str, &Node> = BTreeMap::new();
         for node in &scene.nodes {
@@ -757,6 +758,23 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
 
     // Behaviors must target an existing node.
     for behavior in &project.behaviors {
+        if behavior.card_kind == "day_night_hook" {
+            let event = behavior
+                .params
+                .get("event")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            if event != "dawn" && event != "dusk" {
+                issues.push(issue(
+                    IssueSeverity::Error,
+                    "DAY_NIGHT_HOOK_EVENT",
+                    Some(behavior.target_node_id.clone()),
+                    format!("behaviors[{}].params.event", behavior.id),
+                    "رخداد کارت شبانه‌روز باید dawn یا dusk باشه.".into(),
+                    "A day/night hook card event must be dawn or dusk.".into(),
+                ));
+            }
+        }
         if !node_owner.contains_key(behavior.target_node_id.as_str()) {
             issues.push(issue(
                 IssueSeverity::Error,
@@ -996,6 +1014,42 @@ fn validate_component(
                 }
             }
         }
+        Component::LightExt {
+            cookie_asset_id,
+            light_layer,
+            shadow_quality,
+            bake_mode,
+        } => {
+            if let Some(id) = cookie_asset_id {
+                if !assets.contains_key(id.as_str()) {
+                    issues.push(issue(
+                        IssueSeverity::Error,
+                        "DANGLING_ASSET_REF",
+                        Some(node.id.clone()),
+                        format!("{path}.cookieAssetId"),
+                        format!("بافت کوکی «{id}» برای «{}» در کتابخانه نیست.", node.name),
+                        format!(
+                            "Cookie texture \"{id}\" on \"{}\" is not in the library.",
+                            node.name
+                        ),
+                    ));
+                }
+            }
+            if *light_layer == 0
+                || *light_layer > crate::lighting::LIGHT_LAYERS
+                || !["auto", "pcf", "soft", "blob"].contains(&shadow_quality.as_str())
+                || !["", "dynamic", "baked"].contains(&bake_mode.as_str())
+            {
+                issues.push(issue(
+                    IssueSeverity::Error,
+                    "LIGHT_EXT_RANGE",
+                    Some(node.id.clone()),
+                    path.clone(),
+                    format!("تنظیمات نور «{}» معتبر نیست.", node.name),
+                    format!("Light settings on \"{}\" are invalid.", node.name),
+                ));
+            }
+        }
         Component::MaterialExt {
             normal_texture_asset_id,
             roughness_texture_asset_id,
@@ -1088,6 +1142,98 @@ fn validate_component(
             }
         }
         _ => {}
+    }
+}
+
+fn validate_lighting(
+    scene: &Scene,
+    scene_path: &str,
+    preset: crate::types::Preset,
+    issues: &mut Vec<ValidationIssue>,
+) {
+    let env = &scene.environment;
+    let path = format!("{scene_path}.environment");
+    let day_night_ok = env.day_night.as_ref().is_none_or(|d| {
+        d.enabled
+            && d.duration_secs.is_finite()
+            && d.duration_secs >= 1.0
+            && d.duration_secs <= 86_400.0
+            && d.start_hour.is_finite()
+            && (0.0..=24.0).contains(&d.start_hour)
+            && d.dawn_hour.is_finite()
+            && (0.0..=24.0).contains(&d.dawn_hour)
+            && d.dusk_hour.is_finite()
+            && (0.0..=24.0).contains(&d.dusk_hour)
+    });
+    if !env.time_of_day.is_finite()
+        || !(0.0..=24.0).contains(&env.time_of_day)
+        || !env.exposure.is_finite()
+        || !(0.1..=8.0).contains(&env.exposure)
+        || !crate::lighting::TONEMAPS.contains(&env.tonemap.as_str())
+        || !env.glow_strength.is_finite()
+        || !(0.0..=4.0).contains(&env.glow_strength)
+        || !env.fog_height.is_finite()
+        || (env.fog_height.abs() > 100.0)
+        || !["", "voxelgi", "lightmapgi"].contains(&env.lightmap_mode.as_str())
+        || !day_night_ok
+    {
+        issues.push(issue(
+            IssueSeverity::Error,
+            "LIGHTING_RANGE",
+            None,
+            path.clone(),
+            "یکی از تنظیمات نور، آسمان یا چرخهٔ شبانه‌روز معتبر نیست.".into(),
+            "A lighting, sky or day/night setting is invalid.".into(),
+        ));
+    }
+    let mut probe_ids = BTreeSet::new();
+    for probe in &env.probes {
+        if probe.id.trim().is_empty()
+            || !probe_ids.insert(probe.id.as_str())
+            || !probe.position.iter().all(|v| v.is_finite())
+            || !probe.range.is_finite()
+            || probe.range <= 0.0
+            || !["omni", "reflection"].contains(&probe.kind.as_str())
+        {
+            issues.push(issue(
+                IssueSeverity::Error,
+                "LIGHT_PROBE_INVALID",
+                None,
+                format!("{path}.probes[{}]", probe.id),
+                format!("پروب نور «{}» معتبر نیست.", probe.id),
+                format!("Light probe \"{}\" is invalid.", probe.id),
+            ));
+        }
+    }
+    let shadow_lights = scene
+        .nodes
+        .iter()
+        .filter(|n| {
+            n.components.iter().any(
+                |c| matches!(c, Component::Light { shadows: true, light_type, .. } if light_type != "ambient"),
+            )
+        })
+        .count() as u32;
+    let budget = crate::lighting::shadow_light_budget(preset);
+    if shadow_lights > budget {
+        issues.push(issue(
+            IssueSeverity::Warning,
+            "OVER_BUDGET_SHADOW_LIGHTS",
+            None,
+            format!("{scene_path}.shadowLights"),
+            format!(
+                "{} نور سایه‌دار داری ولی حالت {} حداکثر {} تا اجازه می‌ده؛ سایه‌ها رو کم کن یا حالت سبک‌تر رو انتخاب کن.",
+                shadow_lights,
+                preset_name_fa(preset),
+                budget
+            ),
+            format!(
+                "{} shadow-casting light(s) used but {} mode allows {}; reduce shadows or pick a lighter preset.",
+                shadow_lights,
+                preset_name_en(preset),
+                budget
+            ),
+        ));
     }
 }
 

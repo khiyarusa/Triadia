@@ -289,6 +289,16 @@ fn script_files(project: &Project) -> BTreeMap<String, Vec<u8>> {
             gdscript::terrain_script().into_bytes(),
         );
     }
+    if project
+        .scenes
+        .iter()
+        .any(|s| ir::lighting::env_uses_stage13(&s.environment))
+    {
+        files.insert(
+            "scripts/sky_cycle.gd".into(),
+            gdscript::sky_cycle_script().into_bytes(),
+        );
+    }
     files
 }
 

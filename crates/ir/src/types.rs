@@ -313,6 +313,25 @@ pub enum Component {
         #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
         material_overrides: BTreeMap<String, Value>,
     },
+    /// Stage 13 light detail: cookie/gobo slot stub, light layer, shadow
+    /// quality override and bake mode. Kept separate so earlier fixtures keep
+    /// byte-identical hashes.
+    LightExt {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cookie_asset_id: Option<String>,
+        #[serde(
+            default = "default_light_layer",
+            skip_serializing_if = "is_default_light_layer"
+        )]
+        light_layer: u32,
+        #[serde(
+            default = "default_light_shadow_quality",
+            skip_serializing_if = "is_default_light_shadow_quality"
+        )]
+        shadow_quality: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        bake_mode: String,
+    },
     /// Stage 11 prefab instance: expands to the referenced prefab's nodes with
     /// per-property overrides applied. Instance transform places the group.
     PrefabInstance {
@@ -333,6 +352,19 @@ pub struct PrefabOverride {
     /// light.intensity, light.color, light.energy.
     pub field: String,
     pub value: Value,
+}
+
+fn default_light_layer() -> u32 {
+    1
+}
+fn is_default_light_layer(v: &u32) -> bool {
+    *v == 1
+}
+fn default_light_shadow_quality() -> String {
+    "auto".into()
+}
+fn is_default_light_shadow_quality(v: &String) -> bool {
+    v == "auto"
 }
 
 fn default_outline_color() -> String {
@@ -500,6 +532,115 @@ pub struct Environment {
     pub sun_energy: f64,
     #[serde(default = "default_sun_dir")]
     pub sun_direction_deg: [f64; 3],
+    #[serde(
+        default = "default_time_of_day",
+        skip_serializing_if = "is_default_time"
+    )]
+    pub time_of_day: f64,
+    #[serde(
+        default = "default_exposure",
+        skip_serializing_if = "is_default_exposure"
+    )]
+    pub exposure: f64,
+    #[serde(
+        default = "default_tonemap",
+        skip_serializing_if = "is_default_tonemap"
+    )]
+    pub tonemap: String,
+    #[serde(default, skip_serializing_if = "is_false_bool")]
+    pub glow_enabled: bool,
+    #[serde(
+        default = "default_glow_strength",
+        skip_serializing_if = "is_default_glow"
+    )]
+    pub glow_strength: f64,
+    #[serde(default, skip_serializing_if = "is_false_bool")]
+    pub clouds: bool,
+    #[serde(default, skip_serializing_if = "is_false_bool")]
+    pub stars: bool,
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub fog_height: f64,
+    #[serde(default, skip_serializing_if = "is_false_bool")]
+    pub fog_volumetric: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub lightmap_mode: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub probes: Vec<LightProbe>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub day_night: Option<DayNightCycle>,
+}
+
+fn default_time_of_day() -> f64 {
+    12.0
+}
+fn is_default_time(v: &f64) -> bool {
+    (*v - 12.0).abs() < 1e-9
+}
+fn default_exposure() -> f64 {
+    1.0
+}
+fn is_default_exposure(v: &f64) -> bool {
+    (*v - 1.0).abs() < 1e-9
+}
+fn default_tonemap() -> String {
+    "filmic".into()
+}
+fn is_default_tonemap(v: &String) -> bool {
+    v == "filmic"
+}
+fn is_false_bool(v: &bool) -> bool {
+    !*v
+}
+fn default_glow_strength() -> f64 {
+    0.6
+}
+fn is_default_glow(v: &f64) -> bool {
+    (*v - 0.6).abs() < 1e-9
+}
+fn is_zero_f64(v: &f64) -> bool {
+    v.abs() < 1e-9
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LightProbe {
+    pub id: String,
+    #[serde(default = "default_probe_kind")]
+    pub kind: String,
+    pub position: [f64; 3],
+    #[serde(default = "default_probe_range")]
+    pub range: f64,
+}
+
+fn default_probe_kind() -> String {
+    "omni".into()
+}
+fn default_probe_range() -> f64 {
+    8.0
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DayNightCycle {
+    pub enabled: bool,
+    pub duration_secs: f64,
+    pub start_hour: f64,
+    pub dawn_hour: f64,
+    pub dusk_hour: f64,
+    pub loops: bool,
+}
+
+impl Default for DayNightCycle {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            duration_secs: 120.0,
+            start_hour: 12.0,
+            dawn_hour: 6.0,
+            dusk_hour: 18.0,
+            loops: true,
+        }
+    }
 }
 
 impl Default for Environment {
@@ -517,6 +658,18 @@ impl Default for Environment {
             sun_color: default_sun_color(),
             sun_energy: default_sun_energy(),
             sun_direction_deg: default_sun_dir(),
+            time_of_day: default_time_of_day(),
+            exposure: default_exposure(),
+            tonemap: default_tonemap(),
+            glow_enabled: false,
+            glow_strength: default_glow_strength(),
+            clouds: false,
+            stars: false,
+            fog_height: 0.0,
+            fog_volumetric: false,
+            lightmap_mode: String::new(),
+            probes: Vec::new(),
+            day_night: None,
         }
     }
 }

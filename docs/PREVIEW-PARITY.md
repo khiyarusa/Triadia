@@ -86,3 +86,14 @@ exact via a BVH over world-space AABBs, independent of instancing.
   `parity-editor.png`, `parity-godot.png`, `parity-diff.png`.
 - Balanced/ultra parity captures remain documented gaps for hardware-GPU
   hosts; moz1 uses software OpenGL Compatibility (`gl_compatibility`).
+
+## Stage 13 lighting parity
+
+Sun rotation and effective sun/ambient energy match exactly between Three.js
+preview and Godot Play because both use the documented `sun_angles`/
+`energy_scale`/`ambient_scale` formulas (verified in headless Godot at
+0/6.5/12/18/22 h within 0.01). Three.js approximates exposure via
+toneMappingExposure and fog via FogExp2; Godot adds bloom, volumetric fog,
+cloud/star stubs, VoxelGI/LightmapGI and probes. Documented tolerance: sun
+direction ±0.05°, energy ±0.05, colour/lighting mean difference from
+screenshots (no GPU on moz1).

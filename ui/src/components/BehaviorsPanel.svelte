@@ -18,7 +18,8 @@
     'moving_platform',
     'goal_win',
     'respawn_fall',
-    'checkpoint'
+    'checkpoint',
+    'day_night_hook'
   ];
   let kind = $state('collectible');
   let targetId = $state('');

@@ -7,6 +7,7 @@ pub mod canonical;
 pub mod gen;
 pub mod level;
 pub mod licence;
+pub mod lighting;
 pub mod materials;
 pub mod migrate;
 pub mod templates;
@@ -20,6 +21,7 @@ pub use canonical::{
 };
 pub use level::*;
 pub use licence::{classify_licence, is_blocked_licence, LicenceVerdict};
+pub use lighting::*;
 pub use materials::*;
 pub use migrate::{
     migrate_and_parse_value, migrate_value, parse_and_validate, parse_project_bytes,

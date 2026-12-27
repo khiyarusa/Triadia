@@ -4,6 +4,7 @@ use crate::diff::{compute_diff, Diff};
 use crate::error::{BusError, BusResult};
 use base64::Engine;
 use ir::level;
+use ir::lighting;
 use ir::materials;
 use ir::terrain::*;
 use ir::types::*;
@@ -3146,6 +3147,131 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
                     material_id: material.id.clone(),
                 }])
             }
+        }
+        Command::ApplyMoodPreset { scene_id, preset } => {
+            let si = scene_index(project, scene_id.as_deref())?;
+            let env = lighting::mood_environment(preset).map_err(|e| {
+                BusError::new(
+                    "LIGHTING_MOOD",
+                    format!("پیش‌تنظیم نور و هوا شناخته نشد: {e}"),
+                    format!("Unknown lighting mood preset: {e}"),
+                    "یکی از پیش‌تنظیم‌های mood رو انتخاب کن.",
+                    "Pick one of the mood presets.",
+                )
+            })?;
+            let old = std::mem::replace(&mut project.scenes[si].environment, env);
+            Ok(vec![Command::SetEnvironment {
+                scene_id: Some(project.scenes[si].id.clone()),
+                environment: old,
+            }])
+        }
+        Command::SetTimeOfDay { scene_id, hour } => {
+            if !hour.is_finite() || !(0.0..=24.0).contains(hour) {
+                return Err(BusError::new(
+                    "TIME_OF_DAY",
+                    "ساعت روز باید بین ۰ تا ۲۴ باشه.",
+                    "Time of day must be between 0 and 24.",
+                    "یک ساعت معتبر انتخاب کن.",
+                    "Pick a valid hour.",
+                ));
+            }
+            let si = scene_index(project, scene_id.as_deref())?;
+            let old = project.scenes[si].environment.clone();
+            project.scenes[si].environment.time_of_day = *hour;
+            project.scenes[si].environment.sun_direction_deg =
+                lighting::sun_angles(*hour).rotation_deg;
+            Ok(vec![Command::SetEnvironment {
+                scene_id: Some(project.scenes[si].id.clone()),
+                environment: old,
+            }])
+        }
+        Command::SetDayNight {
+            scene_id,
+            day_night,
+        } => {
+            if let Some(d) = day_night {
+                if !d.duration_secs.is_finite()
+                    || !(1.0..=86_400.0).contains(&d.duration_secs)
+                    || !(0.0..=24.0).contains(&d.start_hour)
+                    || !(0.0..=24.0).contains(&d.dawn_hour)
+                    || !(0.0..=24.0).contains(&d.dusk_hour)
+                {
+                    return Err(BusError::new(
+                        "DAY_NIGHT_RANGE",
+                        "تنظیمات چرخهٔ شبانه‌روز معتبر نیست.",
+                        "Day/night cycle settings are invalid.",
+                        "مدت و ساعت‌ها رو در محدودهٔ درست وارد کن.",
+                        "Enter duration and hours in valid ranges.",
+                    ));
+                }
+            }
+            let si = scene_index(project, scene_id.as_deref())?;
+            let old = std::mem::replace(
+                &mut project.scenes[si].environment.day_night,
+                day_night.clone(),
+            );
+            Ok(vec![Command::SetDayNight {
+                scene_id: Some(project.scenes[si].id.clone()),
+                day_night: old,
+            }])
+        }
+        Command::AddLightProbe { scene_id, probe } => {
+            if probe.id.trim().is_empty()
+                || !probe.position.iter().all(|v| v.is_finite())
+                || !probe.range.is_finite()
+                || probe.range <= 0.0
+                || !["omni", "reflection"].contains(&probe.kind.as_str())
+            {
+                return Err(BusError::new(
+                    "LIGHT_PROBE_INVALID",
+                    "مشخصات پروب نور معتبر نیست.",
+                    "Light probe settings are invalid.",
+                    "شناسه، مکان، نوع و شعاع پروب رو بررسی کن.",
+                    "Check the probe id, position, kind and range.",
+                ));
+            }
+            let si = scene_index(project, scene_id.as_deref())?;
+            if project.scenes[si]
+                .environment
+                .probes
+                .iter()
+                .any(|p| p.id == probe.id)
+            {
+                return Err(BusError::new(
+                    "LIGHT_PROBE_DUPLICATE",
+                    "پروبی با این شناسه از قبل هست.",
+                    "A probe with that id already exists.",
+                    "یک شناسهٔ تازه انتخاب کن.",
+                    "Pick a fresh id.",
+                ));
+            }
+            project.scenes[si].environment.probes.push(probe.clone());
+            Ok(vec![Command::RemoveLightProbe {
+                scene_id: Some(project.scenes[si].id.clone()),
+                probe_id: probe.id.clone(),
+            }])
+        }
+        Command::RemoveLightProbe { scene_id, probe_id } => {
+            let si = scene_index(project, scene_id.as_deref())?;
+            let pos = project.scenes[si]
+                .environment
+                .probes
+                .iter()
+                .position(|p| &p.id == probe_id)
+                .ok_or_else(|| {
+                    BusError::new(
+                        "LIGHT_PROBE_NOT_FOUND",
+                        "این پروب نور پیدا نشد.",
+                        "Light probe was not found.",
+                        "فهرست پروب‌ها رو تازه کن.",
+                        "Refresh the probe list.",
+                    )
+                })?;
+            let old = project.scenes[si].environment.probes.remove(pos);
+            Ok(vec![Command::AddLightProbe {
+                scene_id: Some(project.scenes[si].id.clone()),
+                probe: old,
+            }])
         }
     }
 }
