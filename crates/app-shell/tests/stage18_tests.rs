@@ -205,8 +205,20 @@ fn enemy_ai_http_commands_reachability_agent_and_codegen() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|n| n["kind"] == "platform")
-        .unwrap()["id"]
+        .find(|n| {
+            n["name"]
+                .as_str()
+                .map(|name| name == "Ground" || name.starts_with("Ground_"))
+                .unwrap_or(false)
+        })
+        .unwrap_or_else(|| {
+            nodes_before
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|n| n["kind"] == "platform")
+                .unwrap()
+        })["id"]
         .as_str()
         .unwrap()
         .to_string();
