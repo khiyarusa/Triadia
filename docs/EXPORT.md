@@ -12,8 +12,8 @@ leaves the IR hash unchanged.
 hold: build name, Android package id, version, default graphics preset,
 Android orientation, embed-PCK option, optional icon asset id, licence report
 flag. The Export panel edits them through the Command Bus
-(`setExportSettings`, preview/Diff/Undo). Codegen emits `export_presets.cfg`
-with both presets:
+(`setExportSettings`, preview/Diff/Undo). Export writes `export_presets.cfg`
+with both presets into the per-job copy of the generated project:
 
 - **Windows Desktop** (`x86_64`): `embed_pck` from IR; product/file version
   `x.y.z.0`; product name from project English name; icon from the configured

@@ -10,7 +10,7 @@ IR and codegen version always produce the same files (hash in
 
 ```
 generated/godot/
-  project.godot              application name, main scene, input map, renderer by preset
+  project.godot              application name, main scene, input map, renderer by preset, ETC2/ASTC import for Android
   scenes/scene_<id>.tscn     one scene per IR scene, Main root + WorldEnvironment + HUD + IR nodes
   scripts/player_controller.gd
   scripts/third_person_camera.gd

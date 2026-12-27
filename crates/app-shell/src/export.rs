@@ -1908,7 +1908,7 @@ mod tests {
 
     #[test]
     fn templates_check_rejects_missing_and_mismatched_versions() {
-        let dir = std::env::temp_dir().join(format!("triadia-tpl-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("triadia-tpl-test-1-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let missing = check_templates(&dir, "windows").unwrap_err();
         assert_eq!(missing.code, "TEMPLATES_MISSING");
@@ -2081,7 +2081,7 @@ mod tests_extra {
 
     #[test]
     fn template_check_is_bilingual_and_blocks_mismatch() {
-        let dir = std::env::temp_dir().join(format!("triadia-tpl-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("triadia-tpl-test-2-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let missing = check_templates(&dir, "windows").unwrap_err();
         assert_eq!(missing.code, "TEMPLATES_MISSING");
