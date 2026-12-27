@@ -305,6 +305,32 @@ export const api = {
   createProject: (payload: { nameFa: string; nameEn: string; template?: string }) =>
     post<{ project: Project }>('/api/projects', payload),
   getProject: (id: string) => request<ProjectLoad>(`/api/projects/${id}`),
+  extractMaterial: (id: string, nodeId: string, assetId: string) =>
+    post<{
+      outcome: CommitOutcome;
+      issues: ValidationIssue[];
+      history: HistorySummary;
+      hash: string;
+      extracted: {
+        color: string;
+        metallic: number;
+        roughness: number;
+        emissive: string;
+        emissiveStrength: number;
+        transparency: number;
+        sourceAssetId: string;
+        sourceMaterialName: string;
+      };
+    }>(`/api/projects/${id}/materials/extract`, { nodeId, assetId }),
+  downscaleMaterial: (id: string, nodeId: string) =>
+    post<{
+      outcome: CommitOutcome;
+      issues: ValidationIssue[];
+      history: HistorySummary;
+      hash: string;
+      updatedSlots: string[];
+      resizedAssets: { from: string; to: string }[];
+    }>(`/api/projects/${id}/materials/downscale`, { nodeId }),
   snap: (body: unknown) =>
     post<{ result: { point: [number, number, number]; angleDeg: number; snappedTo: string; guides: string[] } }>(
       '/api/snap',

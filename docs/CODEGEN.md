@@ -149,3 +149,12 @@ ultra keeps up to 128.
 before planning nodes, so a prefab instance generates exactly the same Godot
 scene as the equivalent expanded entities with overrides applied; nested
 prefabs are supported up to depth 8 and cycles fail validation.
+
+## Stage 12 material codegen
+
+`make_material_resource` maps Material + MaterialExt 1:1 onto
+StandardMaterial3D (albedo, roughness, metallic, emission, normal,
+roughness/metallic/AO/height textures, UV scale/offset, triplanar, toon
+diffuse_mode, outline next_pass); every slot texture is collected as an
+ExtResource with missing-file warnings. Colour space: albedo sRGB, other slots
+linear.

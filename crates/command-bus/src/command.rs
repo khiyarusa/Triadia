@@ -385,6 +385,56 @@ pub enum Command {
     RestorePrefabDef {
         prefab: PrefabDef,
     },
+    // ---- Stage 12 PBR material commands ----
+    ApplyMaterialPreset {
+        #[serde(default)]
+        scene_id: Option<String>,
+        node_ids: Vec<String>,
+        /// metal|wood|stone|plastic|glass|emissive|toon
+        preset: String,
+    },
+    CopyMaterial {
+        from_node_id: String,
+        to_node_ids: Vec<String>,
+    },
+    SetMaterialOverride {
+        node_id: String,
+        field: String,
+        value: Value,
+    },
+    ResetMaterialOverrides {
+        node_id: String,
+    },
+    CreateMaterialDef {
+        material: MaterialDef,
+    },
+    /// Broad: edits a shared material base and updates linked instances.
+    UpdateMaterialDef {
+        material: MaterialDef,
+    },
+    /// Broad: deletes a material library entry.
+    DeleteMaterialDef {
+        material_id: String,
+    },
+    ApplyMaterialDef {
+        #[serde(default)]
+        scene_id: Option<String>,
+        node_ids: Vec<String>,
+        material_id: String,
+        #[serde(default)]
+        variant: Option<String>,
+    },
+    // Internal material inverse helpers.
+    RestoreNodeComponents {
+        node_id: String,
+        components: Vec<Component>,
+    },
+    RemoveMaterialDef {
+        material_id: String,
+    },
+    RestoreMaterialDef {
+        material: MaterialDef,
+    },
 }
 
 fn default_scale_one() -> f64 {
@@ -467,6 +517,17 @@ impl Command {
             Command::DistributeNodes { .. } => "distributeNodes",
             Command::RemovePrefabDef { .. } => "removePrefabDef",
             Command::RestorePrefabDef { .. } => "restorePrefabDef",
+            Command::ApplyMaterialPreset { .. } => "applyMaterialPreset",
+            Command::CopyMaterial { .. } => "copyMaterial",
+            Command::SetMaterialOverride { .. } => "setMaterialOverride",
+            Command::ResetMaterialOverrides { .. } => "resetMaterialOverrides",
+            Command::CreateMaterialDef { .. } => "createMaterialDef",
+            Command::UpdateMaterialDef { .. } => "updateMaterialDef",
+            Command::DeleteMaterialDef { .. } => "deleteMaterialDef",
+            Command::ApplyMaterialDef { .. } => "applyMaterialDef",
+            Command::RestoreNodeComponents { .. } => "restoreNodeComponents",
+            Command::RemoveMaterialDef { .. } => "removeMaterialDef",
+            Command::RestoreMaterialDef { .. } => "restoreMaterialDef",
         }
     }
 
@@ -484,6 +545,9 @@ impl Command {
                 | Command::TerrainRestoreGrid { .. }
                 | Command::RemovePrefabDef { .. }
                 | Command::RestorePrefabDef { .. }
+                | Command::RestoreNodeComponents { .. }
+                | Command::RemoveMaterialDef { .. }
+                | Command::RestoreMaterialDef { .. }
         )
     }
 
@@ -531,6 +595,9 @@ impl Command {
                 node_ids, points, ..
             } => points.len() * node_ids.len() > 20,
             Command::MirrorDuplicate { node_ids, .. } => node_ids.len() > 20,
+            Command::UpdateMaterialDef { .. } | Command::DeleteMaterialDef { .. } => true,
+            Command::ApplyMaterialPreset { node_ids, .. } => node_ids.len() > 20,
+            Command::CopyMaterial { to_node_ids, .. } => to_node_ids.len() > 20,
             _ => false,
         }
     }
@@ -594,6 +661,20 @@ impl Command {
                     "This will edit the prefab \"{}\" and update every instance (overrides stay). Are you sure?",
                     prefab.name_en
                 ),
+            )),
+            Command::UpdateMaterialDef { material } => Some((
+                format!(
+                    "قراره متریال مشترک «{}» عوض بشه و نمونه‌های وابسته به‌روز بشن (بازنویسی‌ها می‌مونن). مطمئنی؟",
+                    material.name_fa
+                ),
+                format!(
+                    "This will edit the shared material \"{}\" and update linked instances (overrides stay). Are you sure?",
+                    material.name_en
+                ),
+            )),
+            Command::DeleteMaterialDef { material_id } => Some((
+                format!("قراره متریال کتابخانه «{material_id}» حذف بشه. مطمئنی؟"),
+                format!("This will delete library material \"{material_id}\". Are you sure?"),
             )),
             Command::ScatterPlace { count, .. } => Some((
                 format!("قراره {} نمونه با پراکندگی روی صحنه چیده بشه. مطمئنی؟", count),
@@ -669,6 +750,7 @@ pub fn component_type_name(component: &Component) -> &'static str {
         Component::Audio { .. } => "audio",
         Component::Particle { .. } => "particle",
         Component::PrefabInstance { .. } => "prefabInstance",
+        Component::MaterialExt { .. } => "materialExt",
     }
 }
 
@@ -685,6 +767,7 @@ pub fn component_label_fa(component_type: &str) -> &'static str {
         "audio" => "صدا",
         "particle" => "ذره‌ها",
         "prefabInstance" => "نمونهٔ پیش‌ساز",
+        "materialExt" => "جزئیات متریال",
         _ => "قطعه",
     }
 }
@@ -702,6 +785,7 @@ pub fn component_label_en(component_type: &str) -> &'static str {
         "audio" => "Audio",
         "particle" => "Particles",
         "prefabInstance" => "Prefab instance",
+        "materialExt" => "Material details",
         _ => "Component",
     }
 }

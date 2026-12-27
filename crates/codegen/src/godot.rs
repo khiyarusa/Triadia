@@ -677,9 +677,11 @@ fn make_mesh_resource(t: &mut Tscn, shape: &MeshShape) -> String {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn make_material_resource(
     t: &mut Tscn,
     mat: &Component,
+    ext: Option<&Component>,
     assets: &BTreeMap<String, GeneratedAsset>,
     ext_ids: &BTreeMap<String, String>,
     warnings: &mut Vec<CodegenWarning>,
@@ -728,6 +730,91 @@ fn make_material_resource(
                     Some(entity_id.to_string()),
                 ));
                 let _ = exists;
+            }
+        }
+        let mut slot_tex = |asset_opt: &Option<String>, prop: &str, body: &mut Vec<String>| {
+            if let Some(asset_id) = asset_opt {
+                if let Some(ext_id) = ext_ids.get(asset_id) {
+                    body.push(format!("{prop} = ExtResource(\"{ext_id}\")"));
+                } else {
+                    warnings.push(CodegenWarning::new(
+                        "TEXTURE_ASSET_MISSING",
+                        format!("بافت دارایی «{asset_id}» در کتابخانه پیدا نشد؛ شکاف بافت رد شد."),
+                        format!("Texture asset \"{asset_id}\" was not found in the library; the texture slot was skipped."),
+                        Some(entity_id.to_string()),
+                    ));
+                }
+            }
+        };
+        if let Some(Component::MaterialExt {
+            normal_texture_asset_id,
+            roughness_texture_asset_id,
+            metallic_texture_asset_id,
+            ao_texture_asset_id,
+            height_texture_asset_id,
+            parallax_depth,
+            uv_offset,
+            triplanar,
+            toon,
+            outline,
+            outline_color,
+            ..
+        }) = ext
+        {
+            if uv_offset.iter().any(|v| v.abs() > 1e-9) {
+                body.push(format!(
+                    "uv1_offset = {}",
+                    vec3_expr([uv_offset[0], uv_offset[1], 0.0])
+                ));
+            }
+            if *triplanar {
+                body.push("uv1_triplanar = true".into());
+                body.push("uv1_triplanar_sharpness = 4.0".into());
+            }
+            if *toon {
+                body.push("diffuse_mode = 3".into());
+            }
+            let mut tex_body: Vec<String> = Vec::new();
+            if normal_texture_asset_id.is_some() {
+                tex_body.push("normal_enabled = true".into());
+                slot_tex(normal_texture_asset_id, "normal_texture", &mut tex_body);
+            }
+            slot_tex(
+                roughness_texture_asset_id,
+                "roughness_texture",
+                &mut tex_body,
+            );
+            slot_tex(metallic_texture_asset_id, "metallic_texture", &mut tex_body);
+            if ao_texture_asset_id.is_some() {
+                tex_body.push("ao_enabled = true".into());
+                slot_tex(ao_texture_asset_id, "ao_texture", &mut tex_body);
+            }
+            if height_texture_asset_id.is_some() {
+                tex_body.push("heightmap_enabled = true".into());
+                tex_body.push(format!(
+                    "heightmap_scale = {}",
+                    fmt_num(parallax_depth.clamp(0.0, 0.1))
+                ));
+                if *parallax_depth > 0.002 {
+                    tex_body.push("heightmap_deep_parallax = true".into());
+                }
+                slot_tex(height_texture_asset_id, "heightmap_texture", &mut tex_body);
+            }
+            body.extend(tex_body);
+            if *outline {
+                let rgb_o = hex_to_rgb(outline_color);
+                let outline_id = t.add_sub(
+                    "StandardMaterial3D",
+                    "Outline",
+                    &[
+                        format!("albedo_color = {}", color_expr(rgb_o, 1.0)),
+                        "shading_mode = 0".into(),
+                        "grow = true".into(),
+                        "grow_amount = 0.04".into(),
+                        "cull_mode = 1".into(),
+                    ],
+                );
+                body.push(format!("next_pass = SubResource(\"{outline_id}\")"));
             }
         }
         t.add_sub("StandardMaterial3D", "Material", &body)
@@ -1110,6 +1197,28 @@ pub fn build_scene(
             {
                 referenced_assets.insert(id.clone());
             }
+            if let Component::MaterialExt {
+                normal_texture_asset_id,
+                roughness_texture_asset_id,
+                metallic_texture_asset_id,
+                ao_texture_asset_id,
+                height_texture_asset_id,
+                ..
+            } = comp
+            {
+                for id in [
+                    normal_texture_asset_id,
+                    roughness_texture_asset_id,
+                    metallic_texture_asset_id,
+                    ao_texture_asset_id,
+                    height_texture_asset_id,
+                ]
+                .into_iter()
+                .flatten()
+                {
+                    referenced_assets.insert(id.to_string());
+                }
+            }
         }
     }
     let mut ext_asset_ids: BTreeMap<String, String> = BTreeMap::new();
@@ -1310,8 +1419,17 @@ pub fn build_scene(
                     let mesh_id = make_mesh_resource(t, shape);
                     props.push(("mesh".into(), format!("SubResource(\"{mesh_id}\")")));
                     if let Some(mat) = mat_comp {
-                        let mat_id =
-                            make_material_resource(t, mat, assets, ext_asset_ids, warnings, id);
+                        let mat_id = make_material_resource(
+                            t,
+                            mat,
+                            node.components
+                                .iter()
+                                .find(|c| matches!(c, Component::MaterialExt { .. })),
+                            assets,
+                            ext_asset_ids,
+                            warnings,
+                            id,
+                        );
                         props.push((
                             "material_override".into(),
                             format!("SubResource(\"{mat_id}\")"),
@@ -1360,8 +1478,17 @@ pub fn build_scene(
                     let mut child_props =
                         vec![("mesh".to_string(), format!("SubResource(\"{mesh_id}\")"))];
                     if let Some(mat) = mat_comp {
-                        let mat_id =
-                            make_material_resource(t, mat, assets, ext_asset_ids, warnings, id);
+                        let mat_id = make_material_resource(
+                            t,
+                            mat,
+                            node.components
+                                .iter()
+                                .find(|c| matches!(c, Component::MaterialExt { .. })),
+                            assets,
+                            ext_asset_ids,
+                            warnings,
+                            id,
+                        );
                         child_props.push((
                             "material_override".into(),
                             format!("SubResource(\"{mat_id}\")"),

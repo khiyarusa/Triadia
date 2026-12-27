@@ -138,3 +138,12 @@ running Three.js preview and panel.
 `duplicateAlongPath`, `mirrorDuplicate` (broad over 20 new entities),
 `alignNodes`, `distributeNodes`; internal `removePrefabDef`/`restorePrefabDef`
 are rejected from outside. `POST /api/snap` exposes the shared Rust snap engine.
+
+## Stage 12 material commands
+
+`applyMaterialPreset` (broad >20), `copyMaterial` (broad >20),
+`setMaterialOverride`, `resetMaterialOverrides`, `createMaterialDef`,
+`updateMaterialDef` (broad), `deleteMaterialDef` (broad, `MATERIAL_IN_USE`),
+`applyMaterialDef`; internal `restoreNodeComponents`/`removeMaterialDef`/
+`restoreMaterialDef` rejected from outside. HTTP:`GET /api/materials/presets`,
+`POST /api/projects/:id/materials/extract`, `POST /api/projects/:id/materials/downscale`.

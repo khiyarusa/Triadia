@@ -179,6 +179,17 @@ export const componentSchemas: Record<string, ComponentSchema> = {
     type: 'prefabInstance',
     label: 'component.prefabInstance',
     fields: [{ key: 'prefabId', kind: 'string', label: 'field.prefabId' }]
+  },
+  materialExt: {
+    type: 'materialExt',
+    label: 'component.materialExt',
+    fields: [
+      { key: 'parallaxDepth', kind: 'number', label: 'field.parallaxDepth', min: 0, max: 0.1, step: 0.005 },
+      { key: 'triplanar', kind: 'bool', label: 'field.triplanar' },
+      { key: 'toon', kind: 'bool', label: 'field.toon' },
+      { key: 'outline', kind: 'bool', label: 'field.outline' },
+      { key: 'outlineColor', kind: 'color', label: 'field.outlineColor' }
+    ]
   }
 };
 
@@ -193,7 +204,8 @@ export const componentOrder = [
   'behavior',
   'audio',
   'particle',
-  'prefabInstance'
+  'prefabInstance',
+  'materialExt'
 ];
 
 export function defaultComponent(type: string, behaviorId = ''): Component {
@@ -271,6 +283,25 @@ export function defaultComponent(type: string, behaviorId = ''): Component {
       return { type: 'audio', assetId: null, autoplay: false, looped: false, volumeDb: -6 };
     case 'prefabInstance':
       return { type: 'prefabInstance', prefabId: '', overrides: [] };
+    case 'materialExt':
+      return {
+        type: 'materialExt',
+        normalTextureAssetId: null,
+        roughnessTextureAssetId: null,
+        metallicTextureAssetId: null,
+        aoTextureAssetId: null,
+        heightTextureAssetId: null,
+        parallaxDepth: 0,
+        uvOffset: [0, 0],
+        triplanar: false,
+        toon: false,
+        outline: false,
+        outlineColor: '#1b1b1b',
+        materialPreset: '',
+        materialId: null,
+        materialVariant: null,
+        materialOverrides: {}
+      };
     case 'particle':
       return { type: 'particle', amount: 24, lifetime: 0.8, color: [1, 1, 1], emitting: true };
     default:

@@ -495,6 +495,7 @@ pub fn slice_project(id: &str, name_fa: &str, name_en: &str) -> Project {
         assets: Vec::new(),
         behaviors,
         prefabs: Vec::new(),
+        materials: Vec::new(),
         strings: default_game_strings(),
         meta: Meta::default(),
     }
@@ -524,6 +525,7 @@ pub fn blank_project(id: &str, name_fa: &str, name_en: &str) -> Project {
         assets: Vec::new(),
         behaviors: Vec::new(),
         prefabs: Vec::new(),
+        materials: Vec::new(),
         strings: default_game_strings(),
         meta: Meta::default(),
     }

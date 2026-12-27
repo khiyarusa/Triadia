@@ -473,6 +473,38 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
                 ));
             }
             for comp in &node.components {
+                if matches!(comp, Component::Material { .. }) {
+                    if let Some(params) = crate::materials::params_from_node(node) {
+                        let used = crate::materials::estimated_texture_bytes(
+                            &params,
+                            project.settings.preset,
+                        );
+                        let cap =
+                            crate::materials::material_texture_budget(project.settings.preset);
+                        if used > cap {
+                            issues.push(issue(
+                                IssueSeverity::Warning,
+                                "OVER_BUDGET_MATERIAL_TEXTURE",
+                                Some(node.id.clone()),
+                                format!("{scene_path}.nodes[{}].material", node.id),
+                                format!(
+                                    "بافت‌های متریال «{}» حدود {} مگابایته و از سقف {} مگابایتی حالت {} بیشتره؛ بافت‌ها رو کوچک‌تر کن.",
+                                    node.name,
+                                    used / (1024 * 1024),
+                                    cap / (1024 * 1024),
+                                    preset_name_fa(project.settings.preset)
+                                ),
+                                format!(
+                                    "Textures on material \"{}\" need about {} MB, over the {} MB limit for {} mode; downscale the textures.",
+                                    node.name,
+                                    used / (1024 * 1024),
+                                    cap / (1024 * 1024),
+                                    preset_name_en(project.settings.preset)
+                                ),
+                            ));
+                        }
+                    }
+                }
                 validate_component(
                     comp,
                     node,
@@ -721,6 +753,7 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
     }
 
     validate_prefab_defs(project, &mut issues);
+    validate_material_defs(project, &mut issues);
 
     // Behaviors must target an existing node.
     for behavior in &project.behaviors {
@@ -963,6 +996,80 @@ fn validate_component(
                 }
             }
         }
+        Component::MaterialExt {
+            normal_texture_asset_id,
+            roughness_texture_asset_id,
+            metallic_texture_asset_id,
+            ao_texture_asset_id,
+            height_texture_asset_id,
+            parallax_depth,
+            uv_offset,
+            outline_color,
+            material_preset,
+            material_overrides,
+            ..
+        } => {
+            for (label, opt) in [
+                ("normalTextureAssetId", normal_texture_asset_id),
+                ("roughnessTextureAssetId", roughness_texture_asset_id),
+                ("metallicTextureAssetId", metallic_texture_asset_id),
+                ("aoTextureAssetId", ao_texture_asset_id),
+                ("heightTextureAssetId", height_texture_asset_id),
+            ] {
+                if let Some(id) = opt {
+                    if !assets.contains_key(id.as_str()) {
+                        issues.push(issue(
+                            IssueSeverity::Error,
+                            "DANGLING_ASSET_REF",
+                            Some(node.id.clone()),
+                            format!("{path}.{label}"),
+                            format!("بافت «{id}» برای «{}» در فهرست دارایی‌ها نیست.", node.name),
+                            format!(
+                                "Texture \"{id}\" on \"{}\" is not in the asset list.",
+                                node.name
+                            ),
+                        ));
+                    }
+                }
+            }
+            if !parallax_depth.is_finite()
+                || !(0.0..=0.1).contains(parallax_depth)
+                || !uv_offset.iter().all(|v| v.is_finite())
+                || !valid_hex_color(outline_color)
+                || (!material_preset.is_empty()
+                    && !crate::materials::MATERIAL_PRESETS.contains(&material_preset.as_str()))
+            {
+                issues.push(issue(
+                    IssueSeverity::Error,
+                    "MATERIAL_EXT_RANGE",
+                    Some(node.id.clone()),
+                    path.clone(),
+                    format!("تنظیمات تکمیلی متریال «{}» معتبر نیست.", node.name),
+                    format!(
+                        "Extended material settings on \"{}\" are invalid.",
+                        node.name
+                    ),
+                ));
+            }
+            for key in material_overrides.keys() {
+                if !crate::materials::MATERIAL_PARAM_FIELDS.contains(&key.as_str()) {
+                    issues.push(issue(
+                        IssueSeverity::Error,
+                        "MATERIAL_OVERRIDE_FIELD",
+                        Some(node.id.clone()),
+                        path.clone(),
+                        format!(
+                            "پارامتر بازنویسی «{key}» برای متریال «{}» شناخته نشد.",
+                            node.name
+                        ),
+                        format!(
+                            "Override parameter \"{key}\" on \"{}\" is not recognised.",
+                            node.name
+                        ),
+                    ));
+                }
+            }
+        }
         Component::Particle {
             amount,
             lifetime,
@@ -981,6 +1088,108 @@ fn validate_component(
             }
         }
         _ => {}
+    }
+}
+
+fn validate_material_defs(project: &Project, issues: &mut Vec<ValidationIssue>) {
+    let asset_ids: BTreeSet<&str> = project.assets.iter().map(|a| a.id.as_str()).collect();
+    let mut ids = BTreeSet::new();
+    for def in &project.materials {
+        if def.id.trim().is_empty() || !ids.insert(def.id.as_str()) {
+            issues.push(issue(
+                IssueSeverity::Error,
+                "MATERIAL_ID",
+                None,
+                format!("materials[{}].id", def.id),
+                "شناسهٔ متریال خالی یا تکراریه.".into(),
+                "Material id is empty or duplicated.".into(),
+            ));
+        }
+        if def.name_fa.trim().is_empty() || def.name_en.trim().is_empty() {
+            issues.push(issue(
+                IssueSeverity::Error,
+                "MATERIAL_NAME",
+                None,
+                format!("materials[{}]", def.id),
+                "نام فارسی و انگلیسی متریال لازمه.".into(),
+                "A material needs both Persian and English names.".into(),
+            ));
+        }
+        let p = &def.params;
+        for (label, opt) in [
+            ("textureAssetId", &p.texture_asset_id),
+            ("normalTextureAssetId", &p.normal_texture_asset_id),
+            ("roughnessTextureAssetId", &p.roughness_texture_asset_id),
+            ("metallicTextureAssetId", &p.metallic_texture_asset_id),
+            ("aoTextureAssetId", &p.ao_texture_asset_id),
+            ("heightTextureAssetId", &p.height_texture_asset_id),
+        ] {
+            if let Some(id) = opt {
+                if !asset_ids.contains(id.as_str()) {
+                    issues.push(issue(
+                        IssueSeverity::Error,
+                        "DANGLING_ASSET_REF",
+                        None,
+                        format!("materials[{}].params.{label}", def.id),
+                        format!("بافت «{id}» در متریال «{}» در کتابخانه نیست.", def.name_fa),
+                        format!(
+                            "Texture \"{id}\" on material \"{}\" is not in the library.",
+                            def.name_en
+                        ),
+                    ));
+                }
+            }
+        }
+        if !p.roughness.is_finite()
+            || !p.metalness.is_finite()
+            || !(0.0..=1.0).contains(&p.roughness)
+            || !(0.0..=1.0).contains(&p.metalness)
+            || !(0.0..=1.0).contains(&p.transparency)
+            || !p.emissive_strength.is_finite()
+            || p.emissive_strength < 0.0
+            || !valid_hex_color(&p.color)
+            || !valid_hex_color(&p.emissive)
+            || !valid_hex_color(&p.outline_color)
+            || !p.uv_scale.is_finite()
+            || p.uv_scale <= 0.0
+            || !(0.0..=0.1).contains(&p.parallax_depth)
+            || !p.uv_offset.iter().all(|v| v.is_finite())
+        {
+            issues.push(issue(
+                IssueSeverity::Error,
+                "MATERIAL_PARAMS",
+                None,
+                format!("materials[{}].params", def.id),
+                format!("مقدارهای متریال «{}» معتبر نیست.", def.name_fa),
+                format!(
+                    "Parameter values on material \"{}\" are invalid.",
+                    def.name_en
+                ),
+            ));
+        }
+        let mut variant_ids = BTreeSet::new();
+        for v in &def.variants {
+            if v.id.trim().is_empty() || !variant_ids.insert(v.id.as_str()) {
+                issues.push(issue(
+                    IssueSeverity::Error,
+                    "MATERIAL_VARIANT_ID",
+                    None,
+                    format!("materials[{}].variants[{}]", def.id, v.id),
+                    "شناسهٔ نسخهٔ متریال خالی یا تکراریه.".into(),
+                    "Material variant id is empty or duplicated.".into(),
+                ));
+            }
+            if let Err(e) = crate::materials::apply_param_overrides(&def.params, &v.overrides) {
+                issues.push(issue(
+                    IssueSeverity::Error,
+                    "MATERIAL_VARIANT_VALUE",
+                    None,
+                    format!("materials[{}].variants[{}]", def.id, v.id),
+                    format!("بازنویسی نسخهٔ «{}» معتبر نیست: {e}", v.name_fa),
+                    format!("Variant \"{}\" override is invalid: {e}", v.name_en),
+                ));
+            }
+        }
     }
 }
 

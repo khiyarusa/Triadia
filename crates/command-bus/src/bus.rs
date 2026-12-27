@@ -4,6 +4,7 @@ use crate::diff::{compute_diff, Diff};
 use crate::error::{BusError, BusResult};
 use base64::Engine;
 use ir::level;
+use ir::materials;
 use ir::terrain::*;
 use ir::types::*;
 use ir::validate::{has_errors, validate_project, IssueSeverity, ValidationIssue};
@@ -2736,7 +2737,505 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
                 }])
             }
         }
+        Command::ApplyMaterialPreset {
+            scene_id: _,
+            node_ids,
+            preset,
+        } => {
+            let params = materials::preset_params(preset)
+                .map_err(|e| material_cmd_error("MATERIAL_PRESET", &e))?;
+            if node_ids.is_empty() {
+                return Err(material_cmd_error("NO_NODES", "هیچ جسمی انتخاب نشده."));
+            }
+            let mut inverses = Vec::new();
+            for id in node_ids {
+                let (si, ni) = find_node(project, id)?;
+                let comps = &mut project.scenes[si].nodes[ni].components;
+                if !comps
+                    .iter()
+                    .any(|c| matches!(c, Component::Material { .. }))
+                {
+                    return Err(material_cmd_error(
+                        "MATERIAL_NOT_FOUND",
+                        "این جسم متریال نداره که پیش‌تنظیم بگیره.",
+                    ));
+                }
+                let old = comps.clone();
+                let empty = BTreeMap::new();
+                materials::apply_params_to_node(
+                    &mut project.scenes[si].nodes[ni],
+                    &params,
+                    None,
+                    None,
+                    Some(&empty),
+                )
+                .map_err(|e| material_cmd_error("MATERIAL_PRESET", &e))?;
+                if let Some(Component::MaterialExt {
+                    material_id,
+                    material_variant,
+                    material_overrides,
+                    ..
+                }) = project.scenes[si].nodes[ni]
+                    .components
+                    .iter_mut()
+                    .find(|c| matches!(c, Component::MaterialExt { .. }))
+                {
+                    *material_id = None;
+                    *material_variant = None;
+                    material_overrides.clear();
+                }
+                inverses.push(Command::RestoreNodeComponents {
+                    node_id: id.clone(),
+                    components: old,
+                });
+            }
+            Ok(inverses)
+        }
+        Command::CopyMaterial {
+            from_node_id,
+            to_node_ids,
+        } => {
+            let (ssi, sni) = find_node(project, from_node_id)?;
+            let source = project.scenes[ssi].nodes[sni].clone();
+            let params = materials::params_from_node(&source).ok_or_else(|| {
+                material_cmd_error("MATERIAL_NOT_FOUND", "جسم مبدأ متریال نداره.")
+            })?;
+            let (src_id, src_variant, src_overrides) = source
+                .components
+                .iter()
+                .find_map(|c| match c {
+                    Component::MaterialExt {
+                        material_id,
+                        material_variant,
+                        material_overrides,
+                        ..
+                    } => Some((
+                        material_id.clone(),
+                        material_variant.clone(),
+                        material_overrides.clone(),
+                    )),
+                    _ => None,
+                })
+                .unwrap_or((None, None, BTreeMap::new()));
+            let mut inverses = Vec::new();
+            for id in to_node_ids {
+                if id == from_node_id {
+                    continue;
+                }
+                let (si, ni) = find_node(project, id)?;
+                if !project.scenes[si].nodes[ni]
+                    .components
+                    .iter()
+                    .any(|c| matches!(c, Component::Material { .. }))
+                {
+                    return Err(material_cmd_error(
+                        "MATERIAL_NOT_FOUND",
+                        "یکی از اجسام مقصد متریال نداره.",
+                    ));
+                }
+                let old = project.scenes[si].nodes[ni].components.clone();
+                materials::apply_params_to_node(
+                    &mut project.scenes[si].nodes[ni],
+                    &params,
+                    src_id.as_deref(),
+                    src_variant.as_deref(),
+                    Some(&src_overrides),
+                )
+                .map_err(|e| material_cmd_error("MATERIAL_COPY", &e))?;
+                if let Some(Component::MaterialExt {
+                    material_id,
+                    material_variant,
+                    material_overrides,
+                    ..
+                }) = project.scenes[si].nodes[ni]
+                    .components
+                    .iter_mut()
+                    .find(|c| matches!(c, Component::MaterialExt { .. }))
+                {
+                    *material_id = src_id.clone();
+                    *material_variant = src_variant.clone();
+                    *material_overrides = src_overrides.clone();
+                }
+                inverses.push(Command::RestoreNodeComponents {
+                    node_id: id.clone(),
+                    components: old,
+                });
+            }
+            Ok(inverses)
+        }
+        Command::SetMaterialOverride {
+            node_id,
+            field,
+            value,
+        } => {
+            if !materials::MATERIAL_PARAM_FIELDS.contains(&field.as_str()) {
+                return Err(material_cmd_error(
+                    "MATERIAL_OVERRIDE_FIELD",
+                    "این پارامتر متریال شناخته نشد.",
+                ));
+            }
+            let (si, ni) = find_node(project, node_id)?;
+            let node = &mut project.scenes[si].nodes[ni];
+            let (def_id, variant, mut overrides) = node
+                .components
+                .iter()
+                .find_map(|c| match c {
+                    Component::MaterialExt {
+                        material_id,
+                        material_variant,
+                        material_overrides,
+                        ..
+                    } => Some((
+                        material_id.clone(),
+                        material_variant.clone(),
+                        material_overrides.clone(),
+                    )),
+                    _ => None,
+                })
+                .ok_or_else(|| {
+                    material_cmd_error(
+                        "MATERIAL_NOT_LINKED",
+                        "این جسم به متریال کتابخانه وصل نیست؛ اول یک متریال کتابخانه‌ای اعمال کن.",
+                    )
+                })?;
+            let Some(def_id) = def_id else {
+                return Err(material_cmd_error(
+                    "MATERIAL_NOT_LINKED",
+                    "این جسم به متریال کتابخانه وصل نیست؛ اول یک متریال کتابخانه‌ای اعمال کن.",
+                ));
+            };
+            let def = project
+                .materials
+                .iter()
+                .find(|m| m.id == def_id)
+                .cloned()
+                .ok_or_else(|| {
+                    material_cmd_error("MATERIAL_NOT_FOUND", "متریال کتابخانه پیدا نشد.")
+                })?;
+            overrides.insert(field.clone(), value.clone());
+            let resolved = materials::resolve_material(&def, variant.as_deref(), &overrides)
+                .map_err(|e| material_cmd_error("MATERIAL_OVERRIDE", &e))?;
+            let old = node.components.clone();
+            materials::apply_params_to_node(
+                node,
+                &resolved,
+                Some(&def_id),
+                variant.as_deref(),
+                Some(&overrides),
+            )
+            .map_err(|e| material_cmd_error("MATERIAL_OVERRIDE", &e))?;
+            Ok(vec![Command::RestoreNodeComponents {
+                node_id: node_id.clone(),
+                components: old,
+            }])
+        }
+        Command::ResetMaterialOverrides { node_id } => {
+            let (si, ni) = find_node(project, node_id)?;
+            let node = &mut project.scenes[si].nodes[ni];
+            let (def_id, variant) = node
+                .components
+                .iter()
+                .find_map(|c| match c {
+                    Component::MaterialExt {
+                        material_id,
+                        material_variant,
+                        ..
+                    } => Some((material_id.clone(), material_variant.clone())),
+                    _ => None,
+                })
+                .ok_or_else(|| {
+                    material_cmd_error("MATERIAL_NOT_LINKED", "متریال کتابخانه‌ای وصل نیست.")
+                })?;
+            let Some(def_id) = def_id else {
+                return Err(material_cmd_error(
+                    "MATERIAL_NOT_LINKED",
+                    "متریال کتابخانه‌ای وصل نیست.",
+                ));
+            };
+            let def = project
+                .materials
+                .iter()
+                .find(|m| m.id == def_id)
+                .cloned()
+                .ok_or_else(|| {
+                    material_cmd_error("MATERIAL_NOT_FOUND", "متریال کتابخانه پیدا نشد.")
+                })?;
+            let empty = BTreeMap::new();
+            let resolved = materials::resolve_material(&def, variant.as_deref(), &empty)
+                .map_err(|e| material_cmd_error("MATERIAL_OVERRIDE", &e))?;
+            let old = node.components.clone();
+            materials::apply_params_to_node(
+                node,
+                &resolved,
+                Some(&def_id),
+                variant.as_deref(),
+                Some(&empty),
+            )
+            .map_err(|e| material_cmd_error("MATERIAL_OVERRIDE", &e))?;
+            Ok(vec![Command::RestoreNodeComponents {
+                node_id: node_id.clone(),
+                components: old,
+            }])
+        }
+        Command::CreateMaterialDef { material } => {
+            validate_material_def(material)?;
+            if project.materials.iter().any(|m| m.id == material.id) {
+                return Err(material_cmd_error(
+                    "MATERIAL_EXISTS",
+                    "متریالی با این شناسه در کتابخانه هست.",
+                ));
+            }
+            project.materials.push(material.clone());
+            Ok(vec![Command::RemoveMaterialDef {
+                material_id: material.id.clone(),
+            }])
+        }
+        Command::UpdateMaterialDef { material } => {
+            validate_material_def(material)?;
+            let Some(pos) = project.materials.iter().position(|m| m.id == material.id) else {
+                return Err(material_cmd_error(
+                    "MATERIAL_NOT_FOUND",
+                    "متریال کتابخانه پیدا نشد.",
+                ));
+            };
+            let old_def = std::mem::replace(&mut project.materials[pos], material.clone());
+            let mut inverses = Vec::new();
+            for si in 0..project.scenes.len() {
+                for ni in 0..project.scenes[si].nodes.len() {
+                    let linked =
+                        project.scenes[si].nodes[ni]
+                            .components
+                            .iter()
+                            .find_map(|c| match c {
+                                Component::MaterialExt {
+                                    material_id,
+                                    material_variant,
+                                    material_overrides,
+                                    ..
+                                } if material_id.as_deref() == Some(material.id.as_str()) => {
+                                    Some((material_variant.clone(), material_overrides.clone()))
+                                }
+                                _ => None,
+                            });
+                    let Some((variant, overrides)) = linked else {
+                        continue;
+                    };
+                    let resolved =
+                        materials::resolve_material(material, variant.as_deref(), &overrides)
+                            .map_err(|e| material_cmd_error("MATERIAL_OVERRIDE", &e))?;
+                    let node_id = project.scenes[si].nodes[ni].id.clone();
+                    let old_components = project.scenes[si].nodes[ni].components.clone();
+                    materials::apply_params_to_node(
+                        &mut project.scenes[si].nodes[ni],
+                        &resolved,
+                        Some(&material.id),
+                        variant.as_deref(),
+                        Some(&overrides),
+                    )
+                    .map_err(|e| material_cmd_error("MATERIAL_UPDATE", &e))?;
+                    inverses.push(Command::RestoreNodeComponents {
+                        node_id,
+                        components: old_components,
+                    });
+                }
+            }
+            inverses.push(Command::RestoreMaterialDef { material: old_def });
+            Ok(inverses)
+        }
+        Command::DeleteMaterialDef { material_id } => {
+            let Some(pos) = project.materials.iter().position(|m| &m.id == material_id) else {
+                return Err(material_cmd_error(
+                    "MATERIAL_NOT_FOUND",
+                    "متریال کتابخانه پیدا نشد.",
+                ));
+            };
+            let uses = project
+                .scenes
+                .iter()
+                .flat_map(|s| s.nodes.iter())
+                .filter(|n| {
+                    n.components.iter().any(|c| {
+                        matches!(c, Component::MaterialExt { material_id: Some(id), .. } if id == material_id)
+                    })
+                })
+                .count();
+            if uses > 0 {
+                return Err(material_cmd_error(
+                    "MATERIAL_IN_USE",
+                    "این متریال هنوز روی جسم‌ها استفاده می‌شه؛ اول اتصالش رو بردار.",
+                ));
+            }
+            let old = project.materials.remove(pos);
+            Ok(vec![Command::RestoreMaterialDef { material: old }])
+        }
+        Command::ApplyMaterialDef {
+            scene_id: _,
+            node_ids,
+            material_id,
+            variant,
+        } => {
+            let def = project
+                .materials
+                .iter()
+                .find(|m| &m.id == material_id)
+                .cloned()
+                .ok_or_else(|| {
+                    material_cmd_error("MATERIAL_NOT_FOUND", "متریال کتابخانه پیدا نشد.")
+                })?;
+            if let Some(v) = variant {
+                if !def.variants.iter().any(|x| &x.id == v) {
+                    return Err(material_cmd_error(
+                        "MATERIAL_VARIANT",
+                        "این نسخهٔ متریال در کتابخانه نیست.",
+                    ));
+                }
+            }
+            let empty = BTreeMap::new();
+            let resolved = materials::resolve_material(&def, variant.as_deref(), &empty)
+                .map_err(|e| material_cmd_error("MATERIAL_VARIANT", &e))?;
+            let mut inverses = Vec::new();
+            for id in node_ids {
+                let (si, ni) = find_node(project, id)?;
+                if !project.scenes[si].nodes[ni]
+                    .components
+                    .iter()
+                    .any(|c| matches!(c, Component::Material { .. }))
+                {
+                    return Err(material_cmd_error(
+                        "MATERIAL_NOT_FOUND",
+                        "این جسم متریال نداره.",
+                    ));
+                }
+                let old = project.scenes[si].nodes[ni].components.clone();
+                materials::apply_params_to_node(
+                    &mut project.scenes[si].nodes[ni],
+                    &resolved,
+                    Some(material_id),
+                    variant.as_deref(),
+                    Some(&empty),
+                )
+                .map_err(|e| material_cmd_error("MATERIAL_APPLY", &e))?;
+                inverses.push(Command::RestoreNodeComponents {
+                    node_id: id.clone(),
+                    components: old,
+                });
+            }
+            Ok(inverses)
+        }
+        Command::RestoreNodeComponents {
+            node_id,
+            components,
+        } => {
+            let (si, ni) = find_node(project, node_id)?;
+            project.scenes[si].nodes[ni].components = components.clone();
+            Ok(Vec::new())
+        }
+        Command::RemoveMaterialDef { material_id } => {
+            if let Some(pos) = project.materials.iter().position(|m| &m.id == material_id) {
+                project.materials.remove(pos);
+            }
+            Ok(Vec::new())
+        }
+        Command::RestoreMaterialDef { material } => {
+            if let Some(pos) = project.materials.iter().position(|m| m.id == material.id) {
+                let previous = std::mem::replace(&mut project.materials[pos], material.clone());
+                Ok(vec![Command::RestoreMaterialDef { material: previous }])
+            } else {
+                project.materials.push(material.clone());
+                Ok(vec![Command::RemoveMaterialDef {
+                    material_id: material.id.clone(),
+                }])
+            }
+        }
     }
+}
+
+fn material_cmd_error(code: &str, message: &str) -> BusError {
+    let fa = match code {
+        "MATERIAL_PRESET" => format!("پیش‌تنظیم متریال شناخته نشد یا پشتیبانی نمی‌شه: {message}"),
+        "MATERIAL_NOT_FOUND" => "این جسم یا متریال کتابخانه پیدا نشد.".to_string(),
+        "MATERIAL_NOT_LINKED" => {
+            "این جسم به متریال کتابخانه وصل نیست؛ اول یک متریال کتابخانه‌ای اعمال کن.".to_string()
+        }
+        "MATERIAL_IN_USE" => {
+            "این متریال هنوز روی جسم‌ها استفاده می‌شه؛ اول اتصالش رو بردار.".to_string()
+        }
+        "MATERIAL_OVERRIDE" => format!("بازنویسی متریال معتبر نیست: {message}"),
+        "NO_NODES" => "هیچ جسمی انتخاب نشده.".to_string(),
+        _ => format!("عملیات متریال انجام نشد: {message}"),
+    };
+    let en = match code {
+        "MATERIAL_PRESET" => format!("Unknown or unsupported material preset: {message}"),
+        "MATERIAL_NOT_FOUND" => "The entity or library material was not found.".to_string(),
+        "MATERIAL_NOT_LINKED" => {
+            "This entity is not linked to a library material; apply one first.".to_string()
+        }
+        "MATERIAL_IN_USE" => {
+            "This material is still used by entities; unlink it first.".to_string()
+        }
+        "MATERIAL_OVERRIDE" => format!("Material override is invalid: {message}"),
+        "NO_NODES" => "No entities were selected.".to_string(),
+        _ => format!("The material operation failed: {message}"),
+    };
+    BusError::new(
+        code,
+        fa,
+        en,
+        "متریال یا انتخاب رو بررسی کن و دوباره امتحان کن.",
+        "Check the material or selection and try again.",
+    )
+}
+
+fn validate_material_def(def: &MaterialDef) -> BusResult<()> {
+    if def.id.trim().is_empty() {
+        return Err(material_cmd_error("MATERIAL_ID", "material id is empty"));
+    }
+    if def.name_fa.trim().is_empty() || def.name_en.trim().is_empty() {
+        return Err(material_cmd_error(
+            "MATERIAL_NAME",
+            "fa/en names are required",
+        ));
+    }
+    let p = &def.params;
+    if !p.roughness.is_finite()
+        || !(0.0..=1.0).contains(&p.roughness)
+        || !p.metalness.is_finite()
+        || !(0.0..=1.0).contains(&p.metalness)
+        || !p.transparency.is_finite()
+        || !(0.0..=1.0).contains(&p.transparency)
+        || !p.emissive_strength.is_finite()
+        || p.emissive_strength < 0.0
+        || !p.uv_scale.is_finite()
+        || p.uv_scale <= 0.0
+        || !p.parallax_depth.is_finite()
+        || !(0.0..=0.1).contains(&p.parallax_depth)
+        || !p.uv_offset.iter().all(|v| v.is_finite())
+        || !is_hex_color(&p.color)
+        || !is_hex_color(&p.emissive)
+        || !is_hex_color(&p.outline_color)
+    {
+        return Err(material_cmd_error(
+            "MATERIAL_PARAMS",
+            "parameter range is invalid",
+        ));
+    }
+    let mut vids = BTreeSet::new();
+    for v in &def.variants {
+        if v.id.trim().is_empty() || !vids.insert(v.id.as_str()) {
+            return Err(material_cmd_error(
+                "MATERIAL_VARIANT",
+                "variant id is empty or duplicated",
+            ));
+        }
+        materials::apply_param_overrides(&def.params, &v.overrides)
+            .map_err(|e| material_cmd_error("MATERIAL_VARIANT", &e))?;
+    }
+    Ok(())
+}
+
+fn is_hex_color(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() == 7 && b[0] == b'#' && b[1..].iter().all(|c| c.is_ascii_hexdigit())
 }
 
 fn level_cmd_error(code: &str, fa: &str, en: &str) -> BusError {

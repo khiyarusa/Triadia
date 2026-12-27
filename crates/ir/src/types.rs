@@ -27,6 +27,8 @@ pub struct Project {
     pub behaviors: Vec<BehaviorDef>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub prefabs: Vec<PrefabDef>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub materials: Vec<MaterialDef>,
     #[serde(default)]
     pub strings: BTreeMap<String, BTreeMap<String, String>>,
     #[serde(default)]
@@ -51,6 +53,7 @@ impl Default for Project {
             assets: Vec::new(),
             behaviors: Vec::new(),
             prefabs: Vec::new(),
+            materials: Vec::new(),
             strings: BTreeMap::new(),
             meta: Meta::default(),
         }
@@ -274,6 +277,42 @@ pub enum Component {
         #[serde(default = "default_true")]
         emitting: bool,
     },
+    /// Stage 12 PBR material detail: normal/roughness/metallic/AO/height
+    /// texture slots, UV offset/triplanar, parallax stub, toon/outline and
+    /// material library link/overrides. Kept separate so stage-01 material
+    /// canonical fixtures stay byte-identical.
+    MaterialExt {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        normal_texture_asset_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        roughness_texture_asset_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        metallic_texture_asset_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ao_texture_asset_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        height_texture_asset_id: Option<String>,
+        #[serde(default)]
+        parallax_depth: f64,
+        #[serde(default)]
+        uv_offset: [f64; 2],
+        #[serde(default)]
+        triplanar: bool,
+        #[serde(default)]
+        toon: bool,
+        #[serde(default)]
+        outline: bool,
+        #[serde(default = "default_outline_color")]
+        outline_color: String,
+        #[serde(default)]
+        material_preset: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        material_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        material_variant: Option<String>,
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        material_overrides: BTreeMap<String, Value>,
+    },
     /// Stage 11 prefab instance: expands to the referenced prefab's nodes with
     /// per-property overrides applied. Instance transform places the group.
     PrefabInstance {
@@ -294,6 +333,84 @@ pub struct PrefabOverride {
     /// light.intensity, light.color, light.energy.
     pub field: String,
     pub value: Value,
+}
+
+fn default_outline_color() -> String {
+    "#1b1b1b".into()
+}
+
+impl Default for MaterialParams {
+    fn default() -> Self {
+        Self {
+            color: "#b8bec7".into(),
+            roughness: 0.6,
+            metalness: 0.1,
+            emissive: "#000000".into(),
+            emissive_strength: 0.0,
+            texture_asset_id: None,
+            transparency: 0.0,
+            uv_scale: 1.0,
+            normal_texture_asset_id: None,
+            roughness_texture_asset_id: None,
+            metallic_texture_asset_id: None,
+            ao_texture_asset_id: None,
+            height_texture_asset_id: None,
+            parallax_depth: 0.0,
+            uv_offset: [0.0, 0.0],
+            triplanar: false,
+            toon: false,
+            outline: false,
+            outline_color: default_outline_color(),
+            material_preset: String::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct MaterialParams {
+    pub color: String,
+    pub roughness: f64,
+    pub metalness: f64,
+    pub emissive: String,
+    pub emissive_strength: f64,
+    pub texture_asset_id: Option<String>,
+    pub transparency: f64,
+    pub uv_scale: f64,
+    pub normal_texture_asset_id: Option<String>,
+    pub roughness_texture_asset_id: Option<String>,
+    pub metallic_texture_asset_id: Option<String>,
+    pub ao_texture_asset_id: Option<String>,
+    pub height_texture_asset_id: Option<String>,
+    pub parallax_depth: f64,
+    pub uv_offset: [f64; 2],
+    pub triplanar: bool,
+    pub toon: bool,
+    pub outline: bool,
+    pub outline_color: String,
+    pub material_preset: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MaterialVariant {
+    pub id: String,
+    pub name_fa: String,
+    pub name_en: String,
+    #[serde(default)]
+    pub overrides: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MaterialDef {
+    pub id: String,
+    pub name_fa: String,
+    pub name_en: String,
+    #[serde(default)]
+    pub params: MaterialParams,
+    #[serde(default)]
+    pub variants: Vec<MaterialVariant>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

@@ -55,7 +55,8 @@ fn respond_json(request: Request, status: u16, body: &Value) {
     let response = Response::from_string(text)
         .with_status_code(StatusCode(status))
         .with_header(json_header())
-        .with_header(no_store);
+        .with_header(no_store)
+        .with_chunked_threshold(usize::MAX);
     let _ = request.respond(response);
 }
 
@@ -142,6 +143,17 @@ fn handle(mut request: Request, state: &AppState) {
                 "layoutVersion": crate::datadir::LAYOUT_VERSION,
             }),
         );
+        return;
+    }
+
+    if method == Method::Get && path == "/api/materials/presets" {
+        let mut items = Vec::new();
+        for name in ir::materials::MATERIAL_PRESETS {
+            if let Ok(params) = ir::materials::preset_params(name) {
+                items.push(json!({"name": name, "params": params}));
+            }
+        }
+        respond_json(request, 200, &json!({ "presets": items }));
         return;
     }
 
@@ -852,6 +864,509 @@ fn handle(mut request: Request, state: &AppState) {
                 404,
                 &json!({"error": {"code": "THUMB_NOT_FOUND", "messageFa": "بندانگشتی این دارایی پیدا نشد.", "messageEn": "Thumbnail not found for this asset."}}),
             );
+            return;
+        }
+
+        if method == Method::Post && action == "materials/downscale" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let node_id = body
+                .get("nodeId")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            if node_id.is_empty() {
+                respond_json(
+                    request,
+                    400,
+                    &json!({"error": {"code": "MISSING_INPUT", "messageFa": "شناسهٔ جسم لازمه.", "messageEn": "nodeId is required."}}),
+                );
+                return;
+            }
+            let actor: Actor = body
+                .get("actor")
+                .cloned()
+                .and_then(|v| serde_json::from_value(v).ok())
+                .unwrap_or_else(Actor::user);
+            let cap: u32 = {
+                let mut buses = state.buses.lock().unwrap();
+                match ensure_bus(state, &mut buses, &id) {
+                    Ok(bus) => match bus.project().settings.preset {
+                        ir::types::Preset::Weak => 512,
+                        ir::types::Preset::Balanced => 1024,
+                        ir::types::Preset::Ultra => 2048,
+                    },
+                    Err((status, err)) => {
+                        respond_json(request, status, &err);
+                        return;
+                    }
+                }
+            };
+            let project_dir = state.store.project_dir(&id);
+            let slots: Vec<(String, String, Option<String>, String)> = {
+                let mut buses = state.buses.lock().unwrap();
+                match ensure_bus(state, &mut buses, &id) {
+                    Ok(bus) => {
+                        let Some(node) = bus
+                            .project()
+                            .scenes
+                            .iter()
+                            .flat_map(|s| s.nodes.iter())
+                            .find(|n| n.id == node_id)
+                            .cloned()
+                        else {
+                            respond_json(
+                                request,
+                                404,
+                                &json!({"error": {"code": "NODE_NOT_FOUND", "messageFa": "این جسم پیدا نشد.", "messageEn": "Entity not found."}}),
+                            );
+                            return;
+                        };
+                        let mut out = Vec::new();
+                        for c in &node.components {
+                            match c {
+                                ir::types::Component::Material {
+                                    texture_asset_id: Some(aid),
+                                    ..
+                                } => out.push((
+                                    "material".into(),
+                                    "textureAssetId".into(),
+                                    Some(aid.clone()),
+                                    aid.clone(),
+                                )),
+                                ir::types::Component::MaterialExt {
+                                    normal_texture_asset_id,
+                                    roughness_texture_asset_id,
+                                    metallic_texture_asset_id,
+                                    ao_texture_asset_id,
+                                    height_texture_asset_id,
+                                    ..
+                                } => {
+                                    for (field, opt) in [
+                                        ("normalTextureAssetId", normal_texture_asset_id),
+                                        ("roughnessTextureAssetId", roughness_texture_asset_id),
+                                        ("metallicTextureAssetId", metallic_texture_asset_id),
+                                        ("aoTextureAssetId", ao_texture_asset_id),
+                                        ("heightTextureAssetId", height_texture_asset_id),
+                                    ] {
+                                        if let Some(aid) = opt {
+                                            out.push((
+                                                "materialExt".into(),
+                                                field.into(),
+                                                Some(aid.clone()),
+                                                aid.clone(),
+                                            ));
+                                        }
+                                    }
+                                }
+                                _ => {}
+                            }
+                        }
+                        out
+                    }
+                    Err((status, err)) => {
+                        respond_json(request, status, &err);
+                        return;
+                    }
+                }
+            };
+            if slots.is_empty() {
+                respond_json(
+                    request,
+                    200,
+                    &json!({"error": null, "empty": true, "errorDetail": {"code": "NO_TEXTURES", "messageFa": "این متریال بافت نداره.", "messageEn": "This material has no textures."}}),
+                );
+                return;
+            }
+            let mut resized_assets: Vec<Value> = Vec::new();
+            let mut commands: Vec<Command> = Vec::new();
+            let mut created_files: Vec<String> = Vec::new();
+            let mut new_manifest_records: Vec<(String, asset_pipeline::ProvenanceRecord)> =
+                Vec::new();
+            let mut asset_map: BTreeMap<String, String> = BTreeMap::new();
+            let mut last_error: Option<Value> = None;
+            for (_comp, _field, _opt, aid) in &slots {
+                if asset_map.contains_key(aid) {
+                    continue;
+                }
+                let (asset, record) = {
+                    let manifest = asset_pipeline::load_manifest(&project_dir);
+                    let mut buses = state.buses.lock().unwrap();
+                    let asset = match ensure_bus(state, &mut buses, &id) {
+                        Ok(bus) => bus.project().assets.iter().find(|a| &a.id == aid).cloned(),
+                        Err(_) => None,
+                    };
+                    let rec = manifest.records.get(aid).cloned();
+                    (asset, rec)
+                };
+                let (Some(asset), Some(record)) = (asset, record) else {
+                    continue;
+                };
+                if asset.path.contains("..") || asset.path.starts_with('/') {
+                    continue;
+                }
+                let Some(bytes) = asset_pipeline::store::read_asset_file(&project_dir, &asset.path)
+                else {
+                    continue;
+                };
+                let filename = if asset.original_name.is_empty() {
+                    asset.path.clone()
+                } else {
+                    asset.original_name.clone()
+                };
+                let optimized = match asset_pipeline::texture::optimize_texture(
+                    &bytes, &filename, cap,
+                ) {
+                    Ok(o) => o,
+                    Err(e) => {
+                        last_error = Some(
+                            json!({"code": e.code, "messageFa": e.message_fa, "messageEn": e.message_en}),
+                        );
+                        continue;
+                    }
+                };
+                if !optimized.resized {
+                    continue;
+                }
+                let prepared = match asset_pipeline::inspect_and_prepare(
+                    &filename,
+                    &optimized.bytes,
+                    Some("texture"),
+                    &asset_pipeline::ImportOptions {
+                        max_texture_size: None,
+                        normalize_audio: false,
+                    },
+                ) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        last_error = Some(
+                            json!({"code": e.code, "messageFa": e.message_fa, "messageEn": e.message_en}),
+                        );
+                        continue;
+                    }
+                };
+                let ctx = asset_pipeline::InstallContext {
+                    source: record.source.clone(),
+                    source_url: record.source_url.clone(),
+                    author: record.author.clone(),
+                    licence: record.licence.clone(),
+                    licence_url: record.licence_url.clone(),
+                    licence_evidence: record.licence_evidence.clone(),
+                    retrieved_at: record.retrieved_at.clone(),
+                    original_name: filename.clone(),
+                    kind_hint: Some("texture".into()),
+                };
+                match asset_pipeline::store_prepared(&project_dir, &prepared, &ctx) {
+                    Ok(stored) => {
+                        created_files.extend(stored.created_files.clone());
+                        new_manifest_records.push((stored.asset.id.clone(), stored.record.clone()));
+                        asset_map.insert(aid.clone(), stored.asset.id.clone());
+                        commands.push(Command::InstallAsset {
+                            asset: stored.asset.clone(),
+                        });
+                        resized_assets.push(json!({"from": aid, "to": stored.asset.id, "width": optimized.width, "height": optimized.height}));
+                    }
+                    Err(e) => {
+                        last_error = Some(
+                            json!({"code": e.code, "messageFa": e.message_fa, "messageEn": e.message_en}),
+                        );
+                    }
+                }
+            }
+            if let Some(err) = last_error {
+                asset_pipeline::cleanup_created(&project_dir, &created_files);
+                respond_json(request, 422, &json!({"error": err}));
+                return;
+            }
+            if resized_assets.is_empty() {
+                let (issues, history, hash) = {
+                    let buses = state.buses.lock().unwrap();
+                    let bus = buses.get(&id).unwrap();
+                    (
+                        ir::validate_project(bus.project()),
+                        bus.history_summary(),
+                        bus.project_hash(),
+                    )
+                };
+                respond_json(
+                    request,
+                    200,
+                    &json!({"outcome": null, "issues": issues, "history": history, "hash": hash, "updatedSlots": [], "resizedAssets": [], "note": "already_within_preset_cap"}),
+                );
+                return;
+            }
+            let mut manifest = asset_pipeline::load_manifest(&project_dir);
+            for (nid, rec) in &new_manifest_records {
+                manifest.records.insert(nid.clone(), rec.clone());
+            }
+            if let Err(e) = asset_pipeline::store::write_manifest(&project_dir, &manifest) {
+                asset_pipeline::cleanup_created(&project_dir, &created_files);
+                respond_json(
+                    request,
+                    500,
+                    &json!({"error": {"code": "MANIFEST_WRITE", "messageFa": format!("ثبت گزارش بافت نشد: {e}"), "messageEn": format!("Could not write the asset manifest: {e}")}}),
+                );
+                return;
+            }
+            let mut updated_slots = Vec::new();
+            for (comp, field, _opt, aid) in &slots {
+                if let Some(new_id) = asset_map.get(aid) {
+                    commands.push(Command::SetComponentField {
+                        node_id: node_id.clone(),
+                        component_type: comp.clone(),
+                        field: field.clone(),
+                        value: json!(new_id),
+                    });
+                    updated_slots.push(field.clone());
+                }
+            }
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let mut txn = bus.begin(actor);
+                    match txn
+                        .stage_batch(commands)
+                        .and_then(|_| txn.commit(bus, true))
+                    {
+                        Ok(outcome) => {
+                            if let Err(e) = state.store.save(bus.project()) {
+                                respond_json(request, 500, &json!({"error": e}));
+                                return;
+                            }
+                            respond_json(
+                                request,
+                                200,
+                                &json!({"outcome": outcome, "issues": ir::validate_project(bus.project()), "history": bus.history_summary(), "hash": bus.project_hash(), "updatedSlots": updated_slots, "resizedAssets": resized_assets}),
+                            );
+                        }
+                        Err(err) => {
+                            drop(buses);
+                            asset_pipeline::cleanup_created(&project_dir, &created_files);
+                            respond_bus_error(request, &err);
+                        }
+                    }
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "materials/extract" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let node_id = body
+                .get("nodeId")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let asset_id = body
+                .get("assetId")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            if node_id.is_empty() || asset_id.is_empty() {
+                respond_json(
+                    request,
+                    400,
+                    &json!({"error": {"code": "MISSING_INPUT", "messageFa": "شناسهٔ جسم و دارایی مدل لازمه.", "messageEn": "nodeId and assetId are required."}}),
+                );
+                return;
+            }
+            let asset = {
+                let mut buses = state.buses.lock().unwrap();
+                match ensure_bus(state, &mut buses, &id) {
+                    Ok(bus) => bus
+                        .project()
+                        .assets
+                        .iter()
+                        .find(|a| a.id == asset_id)
+                        .cloned(),
+                    Err((status, err)) => {
+                        respond_json(request, status, &err);
+                        return;
+                    }
+                }
+            };
+            let Some(asset) = asset else {
+                respond_json(
+                    request,
+                    404,
+                    &json!({"error": {"code": "ASSET_NOT_FOUND", "messageFa": "این دارایی در پروژه نیست.", "messageEn": "That asset is not in the project."}}),
+                );
+                return;
+            };
+            if asset.path.contains("..") || asset.path.starts_with('/') {
+                respond_json(
+                    request,
+                    400,
+                    &json!({"error": {"code": "UNSAFE_ASSET_PATH", "messageFa": "مسیر دارایی امن نیست.", "messageEn": "Asset path is not safe."}}),
+                );
+                return;
+            }
+            let project_dir = state.store.project_dir(&id);
+            let file_path = project_dir.join(&asset.path);
+            let text = match fs::read_to_string(&file_path) {
+                Ok(t) => t,
+                Err(_) => {
+                    respond_json(
+                        request,
+                        422,
+                        &json!({"error": {"code": "MODEL_NOT_READABLE", "messageFa": "فایل مدل خوانده نشد؛ فقط glTF متنی پشتیبانی می‌شه.", "messageEn": "The model file could not be read; only text glTF is supported for extraction."}}),
+                    );
+                    return;
+                }
+            };
+            let Ok(gltf) = serde_json::from_str::<Value>(&text) else {
+                respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "MODEL_NOT_GLTF", "messageFa": "این فایل glTF معتبر نیست.", "messageEn": "This file is not valid glTF JSON."}}),
+                );
+                return;
+            };
+            let Some(mat) = gltf.get("materials").and_then(|m| m.get(0)) else {
+                respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "MODEL_NO_MATERIAL", "messageFa": "این مدل هیچ متریالی نداره که استخراج بشه.", "messageEn": "This model has no material to extract."}}),
+                );
+                return;
+            };
+            let pbr = mat
+                .get("pbrMetallicRoughness")
+                .cloned()
+                .unwrap_or(Value::Null);
+            let factor = |v: &Value, i: usize, default: f64| -> f64 {
+                v.get(i).and_then(|x| x.as_f64()).unwrap_or(default)
+            };
+            let bcf = pbr.get("baseColorFactor").cloned().unwrap_or(Value::Null);
+            let (r, g, b_, a) = (
+                factor(&bcf, 0, 0.8).clamp(0.0, 1.0),
+                factor(&bcf, 1, 0.8).clamp(0.0, 1.0),
+                factor(&bcf, 2, 0.8).clamp(0.0, 1.0),
+                factor(&bcf, 3, 1.0).clamp(0.0, 1.0),
+            );
+            let hex = |rgb: (f64, f64, f64)| -> String {
+                format!(
+                    "#{:02x}{:02x}{:02x}",
+                    (rgb.0 * 255.0).round() as u8,
+                    (rgb.1 * 255.0).round() as u8,
+                    (rgb.2 * 255.0).round() as u8
+                )
+            };
+            let color = hex((r, g, b_));
+            let metallic = pbr
+                .get("metallicFactor")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(1.0)
+                .clamp(0.0, 1.0);
+            let roughness = pbr
+                .get("roughnessFactor")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(1.0)
+                .clamp(0.0, 1.0);
+            let ef = mat.get("emissiveFactor").cloned().unwrap_or(Value::Null);
+            let emissive = hex((
+                factor(&ef, 0, 0.0).clamp(0.0, 1.0),
+                factor(&ef, 1, 0.0).clamp(0.0, 1.0),
+                factor(&ef, 2, 0.0).clamp(0.0, 1.0),
+            ));
+            let emissive_strength = mat
+                .pointer("/extensions/KHR_materials_emissive_strength/emissiveStrength")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(if emissive == "#000000" { 0.0 } else { 1.0 });
+            let transparency = (1.0 - a).clamp(0.0, 1.0);
+            let actor: Actor = body
+                .get("actor")
+                .cloned()
+                .and_then(|v| serde_json::from_value(v).ok())
+                .unwrap_or_else(Actor::user);
+            let cmds = vec![
+                Command::SetComponentField {
+                    node_id: node_id.clone(),
+                    component_type: "material".into(),
+                    field: "color".into(),
+                    value: json!(color),
+                },
+                Command::SetComponentField {
+                    node_id: node_id.clone(),
+                    component_type: "material".into(),
+                    field: "metalness".into(),
+                    value: json!(metallic),
+                },
+                Command::SetComponentField {
+                    node_id: node_id.clone(),
+                    component_type: "material".into(),
+                    field: "roughness".into(),
+                    value: json!(roughness),
+                },
+                Command::SetComponentField {
+                    node_id: node_id.clone(),
+                    component_type: "material".into(),
+                    field: "emissive".into(),
+                    value: json!(emissive),
+                },
+                Command::SetComponentField {
+                    node_id: node_id.clone(),
+                    component_type: "material".into(),
+                    field: "emissiveStrength".into(),
+                    value: json!(emissive_strength),
+                },
+                Command::SetComponentField {
+                    node_id: node_id.clone(),
+                    component_type: "material".into(),
+                    field: "transparency".into(),
+                    value: json!(transparency),
+                },
+            ];
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let mut txn = bus.begin(actor);
+                    match txn.stage_batch(cmds).and_then(|_| txn.commit(bus, true)) {
+                        Ok(outcome) => {
+                            if let Err(e) = state.store.save(bus.project()) {
+                                respond_json(request, 500, &json!({"error": e}));
+                                return;
+                            }
+                            respond_json(
+                                request,
+                                200,
+                                &json!({
+                                    "outcome": outcome,
+                                    "issues": ir::validate_project(bus.project()),
+                                    "history": bus.history_summary(),
+                                    "hash": bus.project_hash(),
+                                    "extracted": {
+                                        "color": color,
+                                        "metallic": metallic,
+                                        "roughness": roughness,
+                                        "emissive": emissive,
+                                        "emissiveStrength": emissive_strength,
+                                        "transparency": transparency,
+                                        "sourceAssetId": asset_id,
+                                        "sourceMaterialName": mat.get("name").and_then(|v| v.as_str()).unwrap_or("Material"),
+                                    }
+                                }),
+                            );
+                        }
+                        Err(err) => respond_bus_error(request, &err),
+                    }
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
             return;
         }
 

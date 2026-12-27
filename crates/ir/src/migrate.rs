@@ -143,6 +143,7 @@ fn migrate_v0_to_v1(value: Value) -> Result<Value, String> {
         assets: Vec::new(),
         behaviors: Vec::new(),
         prefabs: Vec::new(),
+        materials: Vec::new(),
         strings: Default::default(),
         meta: Default::default(),
     };

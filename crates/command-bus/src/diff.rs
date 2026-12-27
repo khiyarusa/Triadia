@@ -545,6 +545,75 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
         }
     }
 
+    // Material library definitions (stage 12): linked instances update live.
+    let old_mats: BTreeMap<&str, &MaterialDef> =
+        old.materials.iter().map(|m| (m.id.as_str(), m)).collect();
+    let new_mats: BTreeMap<&str, &MaterialDef> =
+        new.materials.iter().map(|m| (m.id.as_str(), m)).collect();
+    let linked_count = |project: &Project, mat_id: &str| -> usize {
+        project
+            .scenes
+            .iter()
+            .flat_map(|s| s.nodes.iter())
+            .filter(|n| {
+                n.components.iter().any(|c| {
+                    matches!(c, Component::MaterialExt { material_id: Some(id), .. } if id == mat_id)
+                })
+            })
+            .count()
+    };
+    for (id, def) in &new_mats {
+        if !old_mats.contains_key(id) {
+            changed_fields.push(FieldChange {
+                target_id: def.id.clone(),
+                target_name: def.name_en.clone(),
+                field: "material".into(),
+                old: Value::Null,
+                new: json_val(*def),
+                label_fa: "متریال".into(),
+                label_en: "Material".into(),
+            });
+            human_fa.push(format!("متریال کتابخانه «{}» ساخته می‌شه", def.name_fa));
+            human_en.push(format!("Library material \"{}\" is created", def.name_en));
+        } else if let Some(old_m) = old_mats.get(id) {
+            if old_m != def {
+                let n = linked_count(new, id);
+                changed_fields.push(FieldChange {
+                    target_id: def.id.clone(),
+                    target_name: def.name_en.clone(),
+                    field: "material".into(),
+                    old: json_val(*old_m),
+                    new: json_val(*def),
+                    label_fa: "متریال".into(),
+                    label_en: "Material".into(),
+                });
+                human_fa.push(format!(
+                    "متریال «{}» عوض می‌شه و {} جسم وابسته به‌روز می‌شن (بازنویسی‌ها می‌مونن)",
+                    def.name_fa, n
+                ));
+                human_en.push(format!(
+                    "Material \"{}\" changes and updates {} linked entity/entities (overrides kept)",
+                    def.name_en, n
+                ));
+            }
+        }
+    }
+    for (id, def) in &old_mats {
+        if !new_mats.contains_key(id) {
+            changed_fields.push(FieldChange {
+                target_id: def.id.clone(),
+                target_name: def.name_en.clone(),
+                field: "material".into(),
+                old: json_val(*def),
+                new: Value::Null,
+                label_fa: "متریال".into(),
+                label_en: "Material".into(),
+            });
+            human_fa.push(format!("متریال کتابخانه «{}» حذف می‌شه", def.name_fa));
+            human_en.push(format!("Library material \"{}\" is deleted", def.name_en));
+        }
+    }
+
     // Prefab definitions (stage 11): instances update unless overridden.
     let old_prefabs: BTreeMap<&str, &PrefabDef> =
         old.prefabs.iter().map(|p| (p.id.as_str(), p)).collect();

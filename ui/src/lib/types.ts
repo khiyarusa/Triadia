@@ -29,6 +29,21 @@ export interface PrefabOverride {
   value: unknown;
 }
 
+export interface MaterialVariant {
+  id: string;
+  nameFa: string;
+  nameEn: string;
+  overrides: Record<string, unknown>;
+}
+
+export interface MaterialDef {
+  id: string;
+  nameFa: string;
+  nameEn: string;
+  params: Record<string, unknown>;
+  variants: MaterialVariant[];
+}
+
 export interface PrefabDef {
   id: string;
   nameFa: string;
@@ -160,6 +175,7 @@ export interface Project {
   assets: AssetRef[];
   behaviors: BehaviorDef[];
   prefabs?: PrefabDef[];
+  materials?: MaterialDef[];
   strings: Record<string, Record<string, string>>;
   meta: Record<string, unknown>;
 }

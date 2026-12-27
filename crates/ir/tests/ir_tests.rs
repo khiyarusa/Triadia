@@ -43,6 +43,7 @@ fn fixture_covers_every_component() {
                 Component::Audio { .. } => "Audio",
                 Component::Particle { .. } => "Particle",
                 Component::PrefabInstance { .. } => "PrefabInstance",
+                Component::MaterialExt { .. } => "MaterialExt",
             };
             if !seen.contains(&name) {
                 seen.push(name);

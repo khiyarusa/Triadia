@@ -188,3 +188,13 @@ overrides. Validation adds `PREFAB_ID`, `PREFAB_NAME`, `PREFAB_EMPTY`,
 `PREFAB_NODE_ID`, `PREFAB_PARENT`, `PREFAB_NOT_FOUND`, `PREFAB_OVERRIDE`,
 `PREFAB_CYCLE`, `PREFAB_INSTANCE_BUDGET`, `OVERLAPPING_COLLIDERS`,
 `FLOATING_OBJECT`, `OUT_OF_BOUNDS`.
+
+## 13. Stage 12 material extension
+
+`Component::MaterialExt` (optional sibling to Material) carries normal/
+roughness/metallic/AO/height slots, parallaxDepth, uvOffset, triplanar, toon,
+outline(+colour), materialPreset and library link/override map.
+`Project.materials` stores MaterialDef/MaterialVariant (omitted when empty).
+Validation adds `MATERIAL_EXT_RANGE`, `MATERIAL_OVERRIDE_FIELD`,
+`MATERIAL_ID`, `MATERIAL_NAME`, `MATERIAL_PARAMS`, `MATERIAL_VARIANT_ID`,
+`MATERIAL_VARIANT_VALUE`, `OVER_BUDGET_MATERIAL_TEXTURE`.
