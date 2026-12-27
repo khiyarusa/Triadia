@@ -132,3 +132,14 @@ Three.js preview, Godot Play and export see identical logic whether authored
 by sentence slots or by cards. Stage 16 evidence shows live fa/en sentence
 previews next to the same-IR card stack and proves identical compiled GDScript
 hashes for sentence-side and card-side edits.
+
+
+## Stage 17 notes — state UI, menus and save
+
+Variables, HUD bindings, menus and save config live in the single IR and are
+generated deterministically into Godot `GameState`, `hud.gd`, `MenuSystem` and
+`SaveSystem`. Editor HUD previews use the same anchor math as generated
+Godot Controls; stage 17 evidence captures main/pause-save/win menus and HUD
+fa/en from a real exported Linux build and verifies save round-trip,
+corruption recovery, migration, settings separation and pause semantics in
+the real Godot runtime.

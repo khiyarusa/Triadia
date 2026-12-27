@@ -133,6 +133,12 @@ pub fn card_library() -> Vec<CardTypeDef> {
             "وقتی کارت دیگری سیگنالی با همین اسم بفرسته اجرا می‌شه.", "Fires when another card emits a signal with this name.", "⚡", vec![
             p("signal_name", "text", true, json!("custom"), "اسم سیگنال", "Signal name"),
         ]),
+        card("on_variable_changed", "trigger", "وقتی متغیر عوض شد", "When a variable changes",
+            "وقتی مقدار یک متغیر عوض شد (با شرط اختیاری عددی) اجرا می‌شه.", "Fires when a variable changes (with an optional numeric check).", "Δ", vec![
+            p("variable", "variable", true, json!("state"), "نام متغیر", "Variable name"),
+            enumed(p("op", "enum", true, json!("gte"), "عملگر مقایسه", "Comparison"), &["eq", "ne", "gt", "gte", "lt", "lte"]),
+            p("value", "number", true, json!(1.0), "مقدار مقایسه", "Compare value"),
+        ]),
         // ---- Conditions ----
         card("always", "condition", "همیشه", "Always",
             "همیشه درست است؛ برای وقتی شرط خاصی لازم نیست.", "Always true; use when no extra check is needed.", "✓", vec![]),

@@ -253,6 +253,7 @@ pub fn project_strategy() -> impl Strategy<Value = Project> {
                 materials: Vec::new(),
                 strings,
                 meta: Meta::default(),
+                state_ui: Default::default(),
             }
         })
 }

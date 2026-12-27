@@ -810,6 +810,7 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
     validate_prefab_defs(project, &mut issues);
     validate_material_defs(project, &mut issues);
     issues.extend(crate::cards::validate_behavior_cards(project));
+    issues.extend(crate::state_ui::validate_state_ui(project));
 
     // Behaviors must target an existing node (or a prefab template node for
     // cards that propagate to prefab instances).

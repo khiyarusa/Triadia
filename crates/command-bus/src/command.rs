@@ -1,3 +1,4 @@
+use ir::state_ui::{HudConfig, MenusConfig, SaveConfig, VariableDef};
 use ir::terrain::*;
 use ir::types::*;
 use serde::{Deserialize, Serialize};
@@ -169,6 +170,25 @@ pub enum Command {
     /// fields restored on Undo match the pre-state byte-for-byte.
     RestoreBehaviorExact {
         behavior: BehaviorDef,
+    },
+    // ---- Stage 17 variables, HUD, menus and save config ----
+    AddVariable {
+        variable: VariableDef,
+    },
+    UpdateVariable {
+        variable: VariableDef,
+    },
+    RemoveVariable {
+        variable_id: String,
+    },
+    SetHudConfig {
+        hud: HudConfig,
+    },
+    SetMenus {
+        menus: MenusConfig,
+    },
+    SetSaveConfig {
+        save: SaveConfig,
     },
     InstallAsset {
         asset: AssetRef,
@@ -588,6 +608,12 @@ impl Command {
             Command::InsertSentence { .. } => "insertSentence",
             Command::SetSentence { .. } => "setSentence",
             Command::RestoreBehaviorExact { .. } => "restoreBehaviorExact",
+            Command::AddVariable { .. } => "addVariable",
+            Command::UpdateVariable { .. } => "updateVariable",
+            Command::RemoveVariable { .. } => "removeVariable",
+            Command::SetHudConfig { .. } => "setHudConfig",
+            Command::SetMenus { .. } => "setMenus",
+            Command::SetSaveConfig { .. } => "setSaveConfig",
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",
@@ -723,6 +749,7 @@ impl Command {
             Command::ApplyMaterialPreset { node_ids, .. } => node_ids.len() > 20,
             Command::CopyMaterial { to_node_ids, .. } => to_node_ids.len() > 20,
             Command::RemoveCard { .. } | Command::RemoveCardFromStack { .. } => true,
+            Command::RemoveVariable { .. } => true,
             Command::RemoveBehaviorCard { behavior_id } => project
                 .behaviors
                 .iter()
@@ -901,6 +928,30 @@ impl Command {
             Command::SetSentence { behavior_id, template_id, .. } => Some((
                 format!("قراره جمله و کارت‌های رفتار {behavior_id} با قالب «{template_id}» عوض بشن. مطمئنی؟"),
                 format!("This rewrites behavior {behavior_id} from sentence template \"{template_id}\". Are you sure?"),
+            )),
+            Command::AddVariable { variable } => Some((
+                format!("قراره متغیر «{}» به بازی اضافه بشه. مطمئنی؟", variable.name),
+                format!("This adds variable \"{}\" to the game. Are you sure?", variable.name),
+            )),
+            Command::UpdateVariable { variable } => Some((
+                format!("قراره متغیر «{}» عوض بشه. مطمئنی؟", variable.name),
+                format!("This changes variable \"{}\". Are you sure?", variable.name),
+            )),
+            Command::RemoveVariable { variable_id } => Some((
+                format!("قراره متغیر «{variable_id}» حذف بشه. مطمئنی؟"),
+                format!("This deletes variable \"{variable_id}\". Are you sure?"),
+            )),
+            Command::SetHudConfig { .. } => Some((
+                "قراره چیدمان HUD بازی عوض بشه. مطمئنی؟".into(),
+                "This changes the game HUD layout. Are you sure?".into(),
+            )),
+            Command::SetMenus { .. } => Some((
+                "قراره منوهای بازی (اصلی، مکث، برد و باخت) عوض بشن. مطمئنی؟".into(),
+                "This changes the game menus (main, pause, win/lose). Are you sure?".into(),
+            )),
+            Command::SetSaveConfig { .. } => Some((
+                "قراره تنظیمات ذخیره و بارگذاری بازی عوض بشه. مطمئنی؟".into(),
+                "This changes the save/load configuration. Are you sure?".into(),
             )),
 _ => None,
         }

@@ -146,6 +146,7 @@ fn migrate_v0_to_v1(value: Value) -> Result<Value, String> {
         materials: Vec::new(),
         strings: Default::default(),
         meta: Default::default(),
+        state_ui: Default::default(),
     };
     serde_json::to_value(&project).map_err(|e| e.to_string())
 }

@@ -199,3 +199,14 @@ actors, composing/editing/removing stacks and inserting recipes require
 Granular card edits sync matching sentence templates automatically. Agent
 actors need confirmation for `insertSentence` / `setSentence`
 (`sentences_compose`); preview Diff includes the readable sentence.
+
+
+## Stage 17 commands — variables, HUD, menus, save config
+
+- `addVariable { variable }`, `updateVariable { variable }`,
+  `removeVariable { variable_id }` (delete confirmation; the inverse of add).
+- `setHudConfig { hud }`, `setMenus { menus }`, `setSaveConfig { save }` —
+  full IR config replace with exact inverse and fa/en validation.
+
+Agent actors need Broad confirmation for all six commands (`state_*` tools);
+preview Diff includes variables/HUD/menus/save human summaries.

@@ -170,9 +170,14 @@ fn build_project_godot(
     out.push_str("[autoload]\n\n");
     out.push_str("PlayTweaks=\"*res://scripts/live_tweaks.gd\"\n");
     out.push_str("SettingsMenu=\"*res://scripts/settings_menu.gd\"\n");
+    if crate::gdscript::needs_game_state(project) {
+        out.push_str("GameState=\"*res://scripts/game_state.gd\"\n");
+    }
     if ir::cards::has_card_stacks(project) {
         out.push_str("CardStacks=\"*res://scripts/card_stacks.gd\"\n");
     }
+    out.push_str("SaveSystem=\"*res://scripts/save_system.gd\"\n");
+    out.push_str("MenuSystem=\"*res://scripts/menu_system.gd\"\n");
     out.push('\n');
     out.push_str("[display]\n\n");
     out.push_str("window/size/viewport_width=1280\n");
@@ -609,6 +614,20 @@ pub fn generate_project(
     if let Some(script) = &card_script {
         files.insert("scripts/card_stacks.gd".into(), script.as_bytes().to_vec());
     }
+    if crate::gdscript::needs_game_state(project) {
+        files.insert(
+            "scripts/game_state.gd".into(),
+            crate::gdscript::game_state_script(project).into_bytes(),
+        );
+    }
+    files.insert(
+        "scripts/save_system.gd".into(),
+        crate::gdscript::save_system_script(project, &entity_paths).into_bytes(),
+    );
+    files.insert(
+        "scripts/menu_system.gd".into(),
+        crate::gdscript::menu_system_script(project).into_bytes(),
+    );
 
     // Clean stale scene/asset files so regenerating from scratch matches.
     let scenes_dir = out_dir.join("scenes");

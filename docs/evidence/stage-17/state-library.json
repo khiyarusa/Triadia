@@ -1,0 +1,216 @@
+{
+  "anchors": [
+    "top_left",
+    "top_center",
+    "top_right",
+    "bottom_left",
+    "bottom_center",
+    "bottom_right"
+  ],
+  "defaultMenus": {
+    "accentColor": "#4fb8ea",
+    "backgroundColor": "#101622",
+    "resumeCountdownSecs": 0,
+    "screens": [
+      {
+        "buttons": [
+          {
+            "action": "start_game",
+            "args": {},
+            "id": "btn-start",
+            "labelEn": "Start game",
+            "labelFa": "شروع بازی"
+          },
+          {
+            "action": "load_slot_1",
+            "args": {},
+            "id": "btn-load",
+            "labelEn": "Continue save",
+            "labelFa": "ادامهٔ ذخیره"
+          },
+          {
+            "action": "open_settings",
+            "args": {},
+            "id": "btn-settings",
+            "labelEn": "Settings",
+            "labelFa": "تنظیمات"
+          },
+          {
+            "action": "quit",
+            "args": {},
+            "id": "btn-quit",
+            "labelEn": "Quit",
+            "labelFa": "خروج"
+          }
+        ],
+        "id": "screen-main",
+        "kind": "main",
+        "titleEn": "My game",
+        "titleFa": "بازی من"
+      },
+      {
+        "buttons": [
+          {
+            "action": "resume",
+            "args": {},
+            "id": "btn-resume",
+            "labelEn": "Resume",
+            "labelFa": "ادامه"
+          },
+          {
+            "action": "save_slot_1",
+            "args": {},
+            "id": "btn-save1",
+            "labelEn": "Save",
+            "labelFa": "ذخیره"
+          },
+          {
+            "action": "load_slot_1",
+            "args": {},
+            "id": "btn-load1",
+            "labelEn": "Load",
+            "labelFa": "بارگذاری"
+          },
+          {
+            "action": "restart",
+            "args": {},
+            "id": "btn-pause-restart",
+            "labelEn": "Restart",
+            "labelFa": "شروع دوباره"
+          },
+          {
+            "action": "open_settings",
+            "args": {},
+            "id": "btn-open-settings",
+            "labelEn": "Settings",
+            "labelFa": "تنظیمات"
+          },
+          {
+            "action": "quit",
+            "args": {},
+            "id": "btn-pause-quit",
+            "labelEn": "Quit",
+            "labelFa": "خروج"
+          }
+        ],
+        "id": "screen-pause",
+        "kind": "pause",
+        "titleEn": "Paused",
+        "titleFa": "مکث"
+      },
+      {
+        "buttons": [
+          {
+            "action": "close_settings",
+            "args": {},
+            "id": "btn-close-settings",
+            "labelEn": "Back",
+            "labelFa": "بازگشت"
+          }
+        ],
+        "id": "screen-settings",
+        "kind": "settings",
+        "titleEn": "Settings",
+        "titleFa": "تنظیمات"
+      },
+      {
+        "buttons": [
+          {
+            "action": "restart",
+            "args": {},
+            "id": "btn-win-restart",
+            "labelEn": "Play again",
+            "labelFa": "شروع دوباره"
+          },
+          {
+            "action": "go_main",
+            "args": {},
+            "id": "btn-win-main",
+            "labelEn": "Main menu",
+            "labelFa": "منوی اصلی"
+          },
+          {
+            "action": "quit",
+            "args": {},
+            "id": "btn-win-quit",
+            "labelEn": "Quit",
+            "labelFa": "خروج"
+          }
+        ],
+        "id": "screen-win",
+        "kind": "win",
+        "titleEn": "You win!",
+        "titleFa": "آفرین! بردی"
+      },
+      {
+        "buttons": [
+          {
+            "action": "restart",
+            "args": {},
+            "id": "btn-lose-restart",
+            "labelEn": "Try again",
+            "labelFa": "تلاش دوباره"
+          },
+          {
+            "action": "go_main",
+            "args": {},
+            "id": "btn-lose-main",
+            "labelEn": "Main menu",
+            "labelFa": "منوی اصلی"
+          },
+          {
+            "action": "quit",
+            "args": {},
+            "id": "btn-lose-quit",
+            "labelEn": "Quit",
+            "labelFa": "خروج"
+          }
+        ],
+        "id": "screen-gameover",
+        "kind": "game_over",
+        "titleEn": "Game over",
+        "titleFa": "باختی!"
+      }
+    ],
+    "showMainOnStart": true
+  },
+  "defaultSave": {
+    "autosave": true,
+    "autosaveIntervalSecs": 60,
+    "enabled": true,
+    "formatVersion": 1,
+    "slots": 3
+  },
+  "menuActions": [
+    "start_game",
+    "resume",
+    "restart",
+    "open_settings",
+    "close_settings",
+    "save_slot_1",
+    "save_slot_2",
+    "save_slot_3",
+    "load_slot_1",
+    "load_slot_2",
+    "load_slot_3",
+    "quit"
+  ],
+  "menuScreenKinds": [
+    "main",
+    "pause",
+    "settings",
+    "game_over",
+    "win"
+  ],
+  "variableKinds": [
+    "number",
+    "bool",
+    "text"
+  ],
+  "widgetKinds": [
+    "text",
+    "bar",
+    "counter",
+    "minimap_stub"
+  ]
+}

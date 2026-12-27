@@ -12,6 +12,8 @@ run/max_fps=60
 
 PlayTweaks="*res://scripts/live_tweaks.gd"
 SettingsMenu="*res://scripts/settings_menu.gd"
+SaveSystem="*res://scripts/save_system.gd"
+MenuSystem="*res://scripts/menu_system.gd"
 
 [display]
 

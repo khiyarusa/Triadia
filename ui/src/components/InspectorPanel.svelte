@@ -17,6 +17,7 @@
   const node = $derived(selectedNode());
   const project = $derived(editor.project);
   const multiCount = $derived(editor.selectedIds.length);
+  const watchedVars = $derived((project?.stateUi?.variables ?? []).filter((v) => v.watched));
   let addType = $state('material');
   let tagsDraft = $state('');
   let tagsFor = $state('');
@@ -105,6 +106,17 @@
 </script>
 
 <div class="panel-body inspector">
+  {#if watchedVars.length}
+    <section class="group watch-box" data-inspector-watch>
+      <strong class="small">{t('state.watchTitle')}</strong>
+      {#each watchedVars as v}
+        <div class="watch-row">
+          <span class="pill">{v.name}</span>
+          <span class="muted tiny num">{v.kind}: {String(v.default)}</span>
+        </div>
+      {/each}
+    </section>
+  {/if}
   {#if multiCount > 1}
     <div class="empty-state">
       <strong>{t('editor.multiSelection', { count: localizedNumber(multiCount) })}</strong>

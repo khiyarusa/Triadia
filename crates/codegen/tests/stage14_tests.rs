@@ -159,6 +159,7 @@ fn generated_settings_menu_loads_and_opens_in_godot_headless_fa_en() {
     assert!(imp.status.success(), "{imp_text}");
     for lang in ["fa", "en"] {
         let run = Command::new(&godot)
+            .env("XDG_DATA_HOME", dir.join(format!("userdata-{lang}")))
             .args(["--headless", "--path"])
             .arg(&out)
             .args([

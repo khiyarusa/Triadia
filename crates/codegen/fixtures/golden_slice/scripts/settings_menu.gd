@@ -46,6 +46,10 @@ const PRESETS: Dictionary = {
 const DEFAULT_PRESET: String = "balanced"
 const DEFAULT_AUDIO: Array = [1, 0.7, 0.85]
 
+const SETTINGS_PATH: String = "user://triadia_settings.json"
+const SETTINGS_VERSION: int = 1
+const KEYCODES: Dictionary = {"A": 65, "D": 68, "Down": 4194322, "Left": 4194319, "R": 82, "Right": 4194321, "S": 83, "Shift": 4194325, "Space": 32, "Up": 4194320, "W": 87, }
+const DEFAULT_KEYBINDS: Dictionary = {"jump": ["Space"], "move_back": ["S", "Down"], "move_forward": ["W", "Up"], "move_left": ["A", "Left"], "move_right": ["D", "Right"], "restart": ["R"], "run": ["Shift"], }
 var _locale: String = "fa"
 var _font: Font
 var _root: Control
@@ -70,8 +74,16 @@ func _ready() -> void:
 	var loc: String = TranslationServer.get_locale().to_lower()
 	_locale = "fa" if loc.begins_with("fa") else "en"
 	_font = load("res://fonts/Vazirmatn-Regular.ttf") as Font
+	_load_settings()
 	_build_ui()
 	_apply_preset(_current_preset, false)
+	if _loaded_dynamic != null:
+		_dynamic_enabled = bool(_loaded_dynamic)
+		var vp0: Viewport = get_viewport()
+		if vp0 != null and not _dynamic_enabled:
+			vp0.scaling_3d_scale = _base_scale
+		if _dynamic_check != null:
+			_dynamic_check.set_pressed_no_signal(_dynamic_enabled)
 	_apply_audio()
 	print("TRIADIA_SETTINGS_READY:%s:%s" % [_locale, _current_preset])
 	var args: PackedStringArray = OS.get_cmdline_user_args()
@@ -203,7 +215,7 @@ func _add_volume_row(parent: VBoxContainer, key: String, idx: int, cb: Callable)
 	slider.min_value = 0.0
 	slider.max_value = 1.0
 	slider.step = 0.01
-	slider.value = float(DEFAULT_AUDIO[idx])
+	slider.value = float(_audio_values[idx])
 	slider.custom_minimum_size = Vector2(280, 28)
 	slider.value_changed.connect(cb)
 	row.add_child(slider)
@@ -211,6 +223,7 @@ func _add_volume_row(parent: VBoxContainer, key: String, idx: int, cb: Callable)
 func _on_quality_pressed(key: String) -> void:
 	_apply_preset(key, true)
 	_refresh_quality_buttons()
+	_save_settings()
 	# Keep the pressed state in sync even when the button toggled itself off.
 	for k in _quality_buttons.keys():
 		var b: Button = _quality_buttons[k]
@@ -259,6 +272,7 @@ func _on_dynamic_toggled(enabled: bool) -> void:
 	var vp: Viewport = get_viewport()
 	if vp != null and not enabled:
 		vp.scaling_3d_scale = _base_scale
+	_save_settings()
 	print("TRIADIA_DYN_RES_TOGGLE:%s" % [str(enabled)])
 
 func _on_fullscreen_toggled(enabled: bool) -> void:
@@ -266,17 +280,25 @@ func _on_fullscreen_toggled(enabled: bool) -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	else:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	_save_settings()
 
 func _on_volume_changed(value: float, bus_name: String) -> void:
 	var idx: int = AudioServer.get_bus_index(bus_name)
 	if idx >= 0:
 		AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(value, 0.001)))
 		AudioServer.set_bus_mute(idx, value <= 0.001)
+	if bus_name == "Master":
+		_audio_values[0] = value
+	elif bus_name == "Music":
+		_audio_values[1] = value
+	elif bus_name == "SFX":
+		_audio_values[2] = value
+	_save_settings()
 
 func _apply_audio() -> void:
 	for i in range(3):
 		var bus_name: String = ["Master", "Music", "SFX"][i]
-		_on_volume_changed(float(DEFAULT_AUDIO[i]), bus_name)
+		_on_volume_changed(float(_audio_values[i]), bus_name)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
@@ -317,3 +339,108 @@ func _process(delta: float) -> void:
 		vp.scaling_3d_scale = minf(_base_scale, vp.scaling_3d_scale + 0.025)
 	if absf(before - vp.scaling_3d_scale) > 0.0001:
 		print("TRIADIA_DYN_RES:scale=%.2f:fps=%.1f" % [vp.scaling_3d_scale, fps])
+
+var _audio_values: Array = [1.0, 0.7, 0.85]
+var _keybinds: Dictionary = {}
+var _loaded_dynamic: Variant = null
+var _settings_loaded: bool = false
+
+func open_settings() -> void:
+	_open()
+
+func close_settings() -> void:
+	_close()
+
+func _load_settings() -> void:
+	_audio_values = DEFAULT_AUDIO.duplicate()
+	_keybinds = DEFAULT_KEYBINDS.duplicate(true)
+	_loaded_dynamic = null
+	if not FileAccess.file_exists(SETTINGS_PATH):
+		return
+	var f: FileAccess = FileAccess.open("user://triadia_settings.json", FileAccess.READ)
+	if f == null:
+		return
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return
+	var data: Dictionary = parsed
+	_settings_loaded = true
+	var saved_preset: String = str(data.get("preset", _current_preset))
+	if PRESETS.has(saved_preset):
+		_current_preset = saved_preset
+	if data.has("dynamicResolution"):
+		_loaded_dynamic = bool(data["dynamicResolution"])
+	if data.has("master"):
+		_audio_values[0] = clampf(float(data["master"]), 0.0, 1.0)
+	if data.has("music"):
+		_audio_values[1] = clampf(float(data["music"]), 0.0, 1.0)
+	if data.has("sfx"):
+		_audio_values[2] = clampf(float(data["sfx"]), 0.0, 1.0)
+	var saved_lang: String = str(data.get("language", ""))
+	if saved_lang == "fa" or saved_lang == "en":
+		_locale = saved_lang
+		TranslationServer.set_locale(saved_lang)
+	var saved_kb: Variant = data.get("keybinds", {})
+	if typeof(saved_kb) == TYPE_DICTIONARY:
+		for action in (saved_kb as Dictionary).keys():
+			if _keybinds.has(str(action)):
+				var v: Variant = (saved_kb as Dictionary)[action]
+				if typeof(v) == TYPE_ARRAY:
+					_keybinds[str(action)] = (v as Array).duplicate()
+	_apply_keybinds()
+	if bool(data.get("fullscreen", false)):
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+func _save_settings() -> void:
+	var data: Dictionary = {
+		"version": SETTINGS_VERSION,
+		"preset": _current_preset,
+		"dynamicResolution": _dynamic_enabled,
+		"fullscreen": DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN,
+		"master": float(_audio_values[0]) if _audio_values.size() > 0 else 1.0,
+		"music": float(_audio_values[1]) if _audio_values.size() > 1 else 0.7,
+		"sfx": float(_audio_values[2]) if _audio_values.size() > 2 else 0.85,
+		"language": _locale,
+		"keybinds": _keybinds.duplicate(true),
+	}
+	var f: FileAccess = FileAccess.open("user://triadia_settings.json", FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(data))
+		f.close()
+		print("TRIADIA_SETTINGS_SAVED:%s:%s" % [_current_preset, _locale])
+
+func _apply_keybinds() -> void:
+	for action in _keybinds.keys():
+		var action_name: String = str(action)
+		if not InputMap.has_action(action_name):
+			continue
+		InputMap.action_erase_events(action_name)
+		var keys: Variant = _keybinds[action]
+		if typeof(keys) != TYPE_ARRAY:
+			continue
+		for k in (keys as Array):
+			var code: int = int(KEYCODES.get(str(k), 0))
+			if code > 0:
+				var ev: InputEventKey = InputEventKey.new()
+				ev.physical_keycode = code
+				InputMap.action_add_event(action_name, ev)
+
+func set_keybind(action: String, key: String) -> void:
+	if not _keybinds.has(action):
+		return
+	_keybinds[action] = [key]
+	_apply_keybinds()
+	_save_settings()
+
+func _set_language(lang: String) -> void:
+	if lang != "fa" and lang != "en":
+		return
+	_locale = lang
+	TranslationServer.set_locale(lang)
+	_save_settings()
+	_root.queue_free()
+	_build_ui()
+	_refresh_quality_buttons()
+	_root.visible = true
+	print("TRIADIA_LANGUAGE:%s" % lang)

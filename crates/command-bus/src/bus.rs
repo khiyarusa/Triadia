@@ -197,6 +197,12 @@ impl Transaction {
                         | Command::SetBehaviorRuntime { .. }
                         | Command::InsertSentence { .. }
                         | Command::SetSentence { .. }
+                        | Command::AddVariable { .. }
+                        | Command::UpdateVariable { .. }
+                        | Command::RemoveVariable { .. }
+                        | Command::SetHudConfig { .. }
+                        | Command::SetMenus { .. }
+                        | Command::SetSaveConfig { .. }
                 ) || matches!(
                     c,
                     Command::AddBehaviorCard { behavior } | Command::SetBehaviorCard { behavior }
@@ -1742,6 +1748,79 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
             Ok(vec![Command::RestoreBehaviorExact {
                 behavior: project.behaviors[idx].clone(),
             }])
+        }
+        Command::AddVariable { variable } => {
+            if project
+                .state_ui
+                .variables
+                .iter()
+                .any(|v| v.id == variable.id)
+                || project
+                    .state_ui
+                    .variables
+                    .iter()
+                    .any(|v| v.name == variable.name)
+            {
+                return Err(BusError::new(
+                    "VARIABLE_DUPLICATE",
+                    "این متغیر از قبل هست یا اسمش تکراریه.",
+                    "This variable already exists or its name is duplicated.",
+                    "یک اسم تازه انتخاب کن.",
+                    "Pick a fresh name.",
+                ));
+            }
+            project.state_ui.variables.push(variable.clone());
+            Ok(vec![Command::RemoveVariable {
+                variable_id: variable.id.clone(),
+            }])
+        }
+        Command::UpdateVariable { variable } => {
+            let idx = project
+                .state_ui
+                .variables
+                .iter()
+                .position(|v| v.id == variable.id)
+                .ok_or_else(|| {
+                    BusError::new(
+                        "VARIABLE_NOT_FOUND",
+                        "این متغیر پیدا نشد.",
+                        "That variable was not found.",
+                        "فهرست متغیرها رو تازه کن.",
+                        "Refresh the variable list.",
+                    )
+                })?;
+            let old = std::mem::replace(&mut project.state_ui.variables[idx], variable.clone());
+            Ok(vec![Command::UpdateVariable { variable: old }])
+        }
+        Command::RemoveVariable { variable_id } => {
+            let idx = project
+                .state_ui
+                .variables
+                .iter()
+                .position(|v| &v.id == variable_id)
+                .ok_or_else(|| {
+                    BusError::new(
+                        "VARIABLE_NOT_FOUND",
+                        "این متغیر پیدا نشد.",
+                        "That variable was not found.",
+                        "فهرست متغیرها رو تازه کن.",
+                        "Refresh the variable list.",
+                    )
+                })?;
+            let removed = project.state_ui.variables.remove(idx);
+            Ok(vec![Command::AddVariable { variable: removed }])
+        }
+        Command::SetHudConfig { hud } => {
+            let old = std::mem::replace(&mut project.state_ui.hud, hud.clone());
+            Ok(vec![Command::SetHudConfig { hud: old }])
+        }
+        Command::SetMenus { menus } => {
+            let old = std::mem::replace(&mut project.state_ui.menus, menus.clone());
+            Ok(vec![Command::SetMenus { menus: old }])
+        }
+        Command::SetSaveConfig { save } => {
+            let old = std::mem::replace(&mut project.state_ui.save, save.clone());
+            Ok(vec![Command::SetSaveConfig { save: old }])
         }
         Command::InstallAsset { asset } => {
             if project.assets.iter().any(|a| a.id == asset.id) {

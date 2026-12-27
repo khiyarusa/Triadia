@@ -142,6 +142,10 @@ func has_won() -> bool:
 func get_score() -> int:
 	return _score
 
+func set_score(value: int) -> void:
+	_score = value
+	_refresh()
+
 func _build_touch_controls(root: Control) -> void:
 	var pad: Control = Control.new()
 	pad.name = "TouchStickStub"

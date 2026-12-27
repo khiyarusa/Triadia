@@ -872,6 +872,76 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
         human_fa.push("تنظیمات خروجی عوض می‌شه".into());
         human_en.push("Export settings change".into());
     }
+    if old.state_ui.variables != new.state_ui.variables {
+        changed_fields.push(FieldChange {
+            target_id: "state".into(),
+            target_name: "variables".into(),
+            field: "variables".into(),
+            old: json_val(&old.state_ui.variables),
+            new: json_val(&new.state_ui.variables),
+            label_fa: "متغیرهای بازی".into(),
+            label_en: "Game variables".into(),
+        });
+        human_fa.push(format!(
+            "متغیرهای بازی عوض می‌شن ({} متغیر)",
+            fa_number(new.state_ui.variables.len())
+        ));
+        human_en.push(format!(
+            "Game variables change ({} variable(s))",
+            new.state_ui.variables.len()
+        ));
+    }
+    if old.state_ui.hud != new.state_ui.hud {
+        changed_fields.push(FieldChange {
+            target_id: "state".into(),
+            target_name: "hud".into(),
+            field: "hud".into(),
+            old: json_val(&old.state_ui.hud),
+            new: json_val(&new.state_ui.hud),
+            label_fa: "چیدمان HUD".into(),
+            label_en: "HUD layout".into(),
+        });
+        human_fa.push(format!(
+            "چیدمان HUD عوض می‌شه ({} ویجت)",
+            fa_number(new.state_ui.hud.widgets.len())
+        ));
+        human_en.push(format!(
+            "HUD layout changes ({} widget(s))",
+            new.state_ui.hud.widgets.len()
+        ));
+    }
+    if old.state_ui.menus != new.state_ui.menus {
+        changed_fields.push(FieldChange {
+            target_id: "state".into(),
+            target_name: "menus".into(),
+            field: "menus".into(),
+            old: json_val(&old.state_ui.menus),
+            new: json_val(&new.state_ui.menus),
+            label_fa: "منوهای بازی".into(),
+            label_en: "Game menus".into(),
+        });
+        human_fa.push(format!(
+            "منوهای بازی عوض می‌شن ({} صفحه)",
+            fa_number(new.state_ui.menus.screens.len())
+        ));
+        human_en.push(format!(
+            "Game menus change ({} screen(s))",
+            new.state_ui.menus.screens.len()
+        ));
+    }
+    if old.state_ui.save != new.state_ui.save {
+        changed_fields.push(FieldChange {
+            target_id: "state".into(),
+            target_name: "save".into(),
+            field: "save".into(),
+            old: json_val(&old.state_ui.save),
+            new: json_val(&new.state_ui.save),
+            label_fa: "تنظیمات ذخیره".into(),
+            label_en: "Save settings".into(),
+        });
+        human_fa.push("تنظیمات ذخیره و بارگذاری عوض می‌شه".into());
+        human_en.push("Save/load settings change".into());
+    }
     if old.name_fa != new.name_fa || old.name_en != new.name_en {
         changed_fields.push(FieldChange {
             target_id: "project".into(),

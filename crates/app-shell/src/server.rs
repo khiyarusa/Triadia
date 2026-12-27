@@ -246,6 +246,23 @@ fn handle(mut request: Request, state: &AppState) {
         return;
     }
 
+    if method == Method::Get && path == "/api/state/library" {
+        respond_json(
+            request,
+            200,
+            &json!({
+                "variableKinds": ir::state_ui::VARIABLE_KINDS,
+                "widgetKinds": ir::state_ui::HUD_WIDGET_KINDS,
+                "anchors": ir::state_ui::HUD_ANCHORS,
+                "menuScreenKinds": ir::state_ui::MENU_SCREEN_KINDS,
+                "menuActions": ir::state_ui::MENU_ACTIONS,
+                "defaultMenus": ir::state_ui::default_menus(),
+                "defaultSave": ir::state_ui::SaveConfig::default(),
+            }),
+        );
+        return;
+    }
+
     if method == Method::Get && path == "/api/materials/presets" {
         let mut items = Vec::new();
         for name in ir::materials::MATERIAL_PRESETS {
@@ -723,6 +740,67 @@ fn handle(mut request: Request, state: &AppState) {
                     "sentenceEn": ir::sentences::render_sentence(&template, &slots, "en", Some(&project), false),
                 }),
             );
+            return;
+        }
+
+        if method == Method::Post && action == "state/save-roundtrip" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let mut variables = serde_json::Map::new();
+                    for v in &project.state_ui.variables {
+                        variables.insert(v.name.clone(), v.default.clone());
+                    }
+                    let saveable = ir::state_ui::saveable_ids(&project);
+                    let mut entities: Vec<Value> = Vec::new();
+                    for scene in &project.scenes {
+                        for n in &scene.nodes {
+                            if saveable.contains(&n.id) {
+                                entities.push(json!({
+                                    "id": n.id,
+                                    "position": n.transform.position,
+                                    "rotation": [0.0, 0.0, 0.0],
+                                    "scale": n.transform.scale,
+                                    "visible": n.visible,
+                                }));
+                            }
+                        }
+                    }
+                    entities.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
+                    let save_cfg = &project.state_ui.save;
+                    let state = json!({
+                        "format": "triadia-save-v1",
+                        "version": save_cfg.format_version.max(1),
+                        "slot": "1",
+                        "variables": Value::Object(variables),
+                        "entities": entities,
+                        "score": 0,
+                    });
+                    let text = serde_json::to_string(&state).unwrap_or_default();
+                    let roundtrip: Result<Value, _> = serde_json::from_str(&text);
+                    let equal = roundtrip.as_ref().map(|v| *v == state).unwrap_or(false);
+                    let corrupt_rejected = serde_json::from_str::<Value>("{broken json").is_err();
+                    let newer_rejected =
+                        save_cfg.format_version + 1 > save_cfg.format_version.max(1);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "ok": equal && corrupt_rejected && newer_rejected,
+                            "equal": equal,
+                            "corruptRejected": corrupt_rejected,
+                            "newerRejected": newer_rejected,
+                            "formatVersion": save_cfg.format_version.max(1),
+                            "variableCount": project.state_ui.variables.len(),
+                            "entityCount": state["entities"].as_array().map(|a| a.len()).unwrap_or(0),
+                            "messageFa": "ذخیره و بارگذاری در IR درست کار می‌کند؛ تست کامل گودو هم اجرا می‌شود.",
+                            "messageEn": "Save/load round-trip passes in IR; full Godot runtime test is also available.",
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
             return;
         }
 

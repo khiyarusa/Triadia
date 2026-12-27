@@ -1,3 +1,4 @@
+use crate::state_ui::StateUiConfig;
 use crate::terrain::Terrain;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -33,6 +34,10 @@ pub struct Project {
     pub strings: BTreeMap<String, BTreeMap<String, String>>,
     #[serde(default)]
     pub meta: Meta,
+    /// Stage 17 variables, HUD, menus and save configuration. Skipped from
+    /// canonical JSON when default so earlier fixtures stay byte-identical.
+    #[serde(default, skip_serializing_if = "StateUiConfig::is_default")]
+    pub state_ui: StateUiConfig,
 }
 
 fn default_created_with() -> String {
@@ -56,6 +61,7 @@ impl Default for Project {
             materials: Vec::new(),
             strings: BTreeMap::new(),
             meta: Meta::default(),
+            state_ui: StateUiConfig::default(),
         }
     }
 }

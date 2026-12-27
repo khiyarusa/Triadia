@@ -209,3 +209,21 @@ IR as stage 15; codegen does not need a separate path. Generated
 sentence-built stacks identically. Stage 16 codegen tests prove that
 sentence-side slot edits and card-side parameter edits produce the same IR and
 identical deterministic GDScript tree/hash for every template.
+
+
+## Stage 17 additions — state, HUD, menus, save and settings persistence
+
+Codegen now always emits `scripts/save_system.gd` (`SaveSystem` autoload) and
+`scripts/menu_system.gd` (`MenuSystem` autoload), and emits
+`scripts/game_state.gd` (`GameState` autoload) when variables, HUD widgets or
+card stacks exist. `project.godot` registers these autoloads in order
+(PlayTweaks, SettingsMenu, GameState?, CardStacks?, SaveSystem, MenuSystem).
+`hud.gd` gains `set_score` and, when `stateUi.hud.widgets` is non-empty,
+anchored custom Controls bound to GameState variables; `settings_menu.gd`
+loads/saves `user://triadia_settings.json` separately from save slots and
+regains public `open_settings`/`close_settings`. `card_stacks.gd` reads/writes
+variables through GameState and supports the `on_variable_changed` trigger.
+Generated scripts are deterministic with sorted entity paths/saveable ids;
+golden slice fixtures were updated in stage 17. Real headless Godot tests
+cover save round-trip/migration/corruption, settings separation, HUD widgets
+and pause semantics.

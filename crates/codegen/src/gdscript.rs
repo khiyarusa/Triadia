@@ -790,6 +790,27 @@ pub fn card_stacks_script(
                     ),
                 );
             }
+            "on_variable_changed" => {
+                push(1, &format!("# CARD:{}:{}", b.id, tcid));
+                push(
+                    1,
+                    &format!("var __gs_{safe}: Node = get_node_or_null(\"/root/GameState\")"),
+                );
+                push(1, &format!("if __gs_{safe} != null:"));
+                push(
+                    2,
+                    &format!("__gs_{safe}.variable_changed.connect(_on_var_changed_{safe})"),
+                );
+                push(1, "else:");
+                push(
+                    2,
+                    &format!(
+                        "_card_error(\"{}\", \"{}\", \"GameState autoload missing\")",
+                        escape_gd(&b.id),
+                        escape_gd(&tcid)
+                    ),
+                );
+            }
             _ => {}
         }
         push(0, "");
@@ -949,6 +970,54 @@ pub fn card_stacks_script(
         push(0, "");
     }
 
+    // Variable change handlers.
+    for b in &active {
+        let safe = card_safe(&b.id);
+        let trigger = &b.cards[0];
+        if trigger.card_type != "on_variable_changed" {
+            continue;
+        }
+        let var_name = param_str(trigger, "variable", "state");
+        let op = param_str(trigger, "op", "gte");
+        let value = param_f64(trigger, "value", 1.0);
+        let sym = match op.as_str() {
+            "eq" => "==",
+            "ne" => "!=",
+            "gt" => ">",
+            "gte" => ">=",
+            "lt" => "<",
+            "lte" => "<=",
+            _ => ">=",
+        };
+        push(0, &format!("func _on_var_changed_{safe}(vname: String, _old_value: Variant, new_value: Variant) -> void:"));
+        push(1, &format!("if vname != \"{}\":", escape_gd(&var_name)));
+        push(2, "return");
+        push(1, "var __num: float = 0.0");
+        push(
+            1,
+            "if typeof(new_value) == TYPE_FLOAT or typeof(new_value) == TYPE_INT:",
+        );
+        push(2, "__num = float(new_value)");
+        push(1, "elif typeof(new_value) == TYPE_BOOL:");
+        push(2, "__num = 1.0 if bool(new_value) else 0.0");
+        push(1, "elif typeof(new_value) == TYPE_STRING:");
+        push(2, "__num = float(new_value)");
+        push(1, &format!("if not (__num {sym} {value}):"));
+        push(2, "return");
+        if trigger.breakpoint {
+            push(
+                1,
+                &format!(
+                    "_card_break(\"{}\", \"{}\")",
+                    escape_gd(&b.id),
+                    escape_gd(&trigger.id)
+                ),
+            );
+        }
+        push(1, &format!("_run_{safe}()"));
+        push(0, "");
+    }
+
     // Run functions.
     for b in &active {
         let safe = card_safe(&b.id);
@@ -1009,10 +1078,7 @@ pub fn card_stacks_script(
                         "lte" => "<=",
                         _ => ">=",
                     };
-                    format!(
-                        "float(_vars.get(\"{}\", 0.0)) {sym} {value}",
-                        escape_gd(&name)
-                    )
+                    format!("_card_var_get(\"{}\", 0.0) {sym} {value}", escape_gd(&name))
                 }
                 "score_gte" => {
                     let value = param_f64(c, "value", 1.0);
@@ -1233,7 +1299,10 @@ pub fn card_stacks_script(
                 "set_var" => {
                     let name = param_str(c, "variable", "state");
                     let value = param_f64(c, "value", 1.0);
-                    push(2, &format!("_vars[\"{}\"] = {value}", escape_gd(&name)));
+                    push(
+                        2,
+                        &format!("_card_var_set(\"{}\", {value})", escape_gd(&name)),
+                    );
                 }
                 "add_var" => {
                     let name = param_str(c, "variable", "state");
@@ -1241,7 +1310,7 @@ pub fn card_stacks_script(
                     push(
                         2,
                         &format!(
-                            "_vars[\"{}\"] = float(_vars.get(\"{}\", 0.0)) + {delta}",
+                            "_card_var_set(\"{}\", _card_var_get(\"{}\", 0.0) + {delta})",
                             escape_gd(&name),
                             escape_gd(&name)
                         ),
@@ -1321,6 +1390,18 @@ const CARD_HELPERS_GD: &str = r#"func _card_player() -> Node:
 func _card_hud() -> Node:
 	return get_tree().get_first_node_in_group("hud")
 
+func _card_var_get(name: String, fallback: float = 0.0) -> float:
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs != null and gs.has_method("get_number"):
+		return float(gs.get_number(name, fallback))
+	return float(_vars.get(name, fallback))
+
+func _card_var_set(name: String, value: Variant) -> void:
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs != null and gs.has_method("set_variable"):
+		gs.set_variable(name, value)
+	_vars[name] = value
+
 func _card_error(bid: String, cid: String, msg: String) -> void:
 	push_error("TRIADIA_CARD_ERROR:%s:%s:%s" % [bid, cid, msg])
 
@@ -1378,6 +1459,9 @@ func _card_lose() -> void:
 	var fa: bool = TranslationServer.get_locale().to_lower().begins_with("fa")
 	if hud != null and hud.has_method("show_message"):
 		hud.show_message("باختی!" if fa else "You lost!")
+	var ms: Node = get_node_or_null("/root/MenuSystem")
+	if ms != null and ms.has_method("show_game_over"):
+		ms.show_game_over()
 	print("TRIADIA_CARD_LOSE")
 
 func _card_message(fa_text: String, en_text: String) -> void:
@@ -1606,6 +1690,7 @@ pub fn settings_menu_script(project: &Project) -> String {
     gd.blank();
     let mut out = gd.finish();
     out.push_str(SETTINGS_MENU_BODY);
+    append_settings_persistence(&mut out, project, &merged);
     out
 }
 
@@ -1633,8 +1718,16 @@ func _ready() -> void:
 	var loc: String = TranslationServer.get_locale().to_lower()
 	_locale = "fa" if loc.begins_with("fa") else "en"
 	_font = load("res://fonts/Vazirmatn-Regular.ttf") as Font
+	_load_settings()
 	_build_ui()
 	_apply_preset(_current_preset, false)
+	if _loaded_dynamic != null:
+		_dynamic_enabled = bool(_loaded_dynamic)
+		var vp0: Viewport = get_viewport()
+		if vp0 != null and not _dynamic_enabled:
+			vp0.scaling_3d_scale = _base_scale
+		if _dynamic_check != null:
+			_dynamic_check.set_pressed_no_signal(_dynamic_enabled)
 	_apply_audio()
 	print("TRIADIA_SETTINGS_READY:%s:%s" % [_locale, _current_preset])
 	var args: PackedStringArray = OS.get_cmdline_user_args()
@@ -1766,7 +1859,7 @@ func _add_volume_row(parent: VBoxContainer, key: String, idx: int, cb: Callable)
 	slider.min_value = 0.0
 	slider.max_value = 1.0
 	slider.step = 0.01
-	slider.value = float(DEFAULT_AUDIO[idx])
+	slider.value = float(_audio_values[idx])
 	slider.custom_minimum_size = Vector2(280, 28)
 	slider.value_changed.connect(cb)
 	row.add_child(slider)
@@ -1774,6 +1867,7 @@ func _add_volume_row(parent: VBoxContainer, key: String, idx: int, cb: Callable)
 func _on_quality_pressed(key: String) -> void:
 	_apply_preset(key, true)
 	_refresh_quality_buttons()
+	_save_settings()
 	# Keep the pressed state in sync even when the button toggled itself off.
 	for k in _quality_buttons.keys():
 		var b: Button = _quality_buttons[k]
@@ -1822,6 +1916,7 @@ func _on_dynamic_toggled(enabled: bool) -> void:
 	var vp: Viewport = get_viewport()
 	if vp != null and not enabled:
 		vp.scaling_3d_scale = _base_scale
+	_save_settings()
 	print("TRIADIA_DYN_RES_TOGGLE:%s" % [str(enabled)])
 
 func _on_fullscreen_toggled(enabled: bool) -> void:
@@ -1829,17 +1924,25 @@ func _on_fullscreen_toggled(enabled: bool) -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	else:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	_save_settings()
 
 func _on_volume_changed(value: float, bus_name: String) -> void:
 	var idx: int = AudioServer.get_bus_index(bus_name)
 	if idx >= 0:
 		AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(value, 0.001)))
 		AudioServer.set_bus_mute(idx, value <= 0.001)
+	if bus_name == "Master":
+		_audio_values[0] = value
+	elif bus_name == "Music":
+		_audio_values[1] = value
+	elif bus_name == "SFX":
+		_audio_values[2] = value
+	_save_settings()
 
 func _apply_audio() -> void:
 	for i in range(3):
 		var bus_name: String = ["Master", "Music", "SFX"][i]
-		_on_volume_changed(float(DEFAULT_AUDIO[i]), bus_name)
+		_on_volume_changed(float(_audio_values[i]), bus_name)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
@@ -1882,6 +1985,1051 @@ func _process(delta: float) -> void:
 		print("TRIADIA_DYN_RES:scale=%.2f:fps=%.1f" % [vp.scaling_3d_scale, fps])
 "#;
 
+fn gd_value(v: &serde_json::Value) -> String {
+    match v {
+        serde_json::Value::Null => "null".into(),
+        serde_json::Value::Bool(b) => b.to_string(),
+        serde_json::Value::Number(n) => {
+            if let Some(f) = n.as_f64() {
+                if f.fract() == 0.0 && f.abs() < 9_000_000_000_000_000.0 {
+                    format!("{}", f as i64)
+                } else {
+                    format!("{f}")
+                }
+            } else {
+                "0".into()
+            }
+        }
+        serde_json::Value::String(s) => format!("\"{}\"", escape_gd(s)),
+        serde_json::Value::Array(arr) => format!(
+            "[{}]",
+            arr.iter().map(gd_value).collect::<Vec<_>>().join(", ")
+        ),
+        serde_json::Value::Object(map) => {
+            let mut parts = Vec::new();
+            for (k, v) in map {
+                parts.push(format!("\"{}\": {}", escape_gd(k), gd_value(v)));
+            }
+            format!("{{{}}}", parts.join(", "))
+        }
+    }
+}
+
+fn hex_color_expr(hex: &str) -> String {
+    let clean = hex.trim().trim_start_matches('#');
+    if clean.len() == 6 {
+        if let (Ok(r), Ok(g), Ok(b)) = (
+            u8::from_str_radix(&clean[0..2], 16),
+            u8::from_str_radix(&clean[2..4], 16),
+            u8::from_str_radix(&clean[4..6], 16),
+        ) {
+            return format!(
+                "Color({}, {}, {}, 1.0)",
+                fmt_num_color(r as f64 / 255.0),
+                fmt_num_color(g as f64 / 255.0),
+                fmt_num_color(b as f64 / 255.0)
+            );
+        }
+    }
+    "Color(0.31, 0.72, 0.92, 1.0)".into()
+}
+
+fn fmt_num_color(v: f64) -> String {
+    let s = format!("{v:.4}");
+    let trimmed = s.trim_end_matches('0').trim_end_matches('.');
+    if trimmed.is_empty() {
+        "0".into()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+fn physical_keycode_str(name: &str) -> Option<u32> {
+    let trimmed = name.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    match lower.as_str() {
+        "space" => return Some(32),
+        "up" | "arrowup" => return Some(4194320),
+        "down" | "arrowdown" => return Some(4194322),
+        "left" | "arrowleft" => return Some(4194319),
+        "right" | "arrowright" => return Some(4194321),
+        "shift" => return Some(4194325),
+        "enter" | "return" => return Some(4194309),
+        "escape" | "esc" => return Some(4194305),
+        "tab" => return Some(4194306),
+        _ => {}
+    }
+    if trimmed.len() == 1 {
+        let ch = trimmed.chars().next()?.to_ascii_uppercase();
+        if ch.is_ascii_alphanumeric() {
+            return Some(ch as u32);
+        }
+    }
+    None
+}
+
+pub fn needs_game_state(project: &Project) -> bool {
+    !project.state_ui.variables.is_empty()
+        || !project.state_ui.hud.widgets.is_empty()
+        || ir::cards::has_card_stacks(project)
+}
+
+pub fn game_state_script(project: &Project) -> String {
+    let mut g = GdScript::new();
+    g.line("extends Node");
+    g.line("signal variable_changed(name: String, old_value: Variant, new_value: Variant)");
+    g.blank();
+    g.line("const DEFAULTS: Dictionary = {");
+    g.indent += 1;
+    for v in &project.state_ui.variables {
+        g.line(format!(
+            "\"{}\": {},",
+            escape_gd(&v.name),
+            gd_value(&v.default)
+        ));
+    }
+    g.indent -= 1;
+    g.line("}");
+    g.line("var variables: Dictionary = {}");
+    g.blank();
+    g.block("func _ready() -> void:", |g| {
+        g.line("process_mode = Node.PROCESS_MODE_ALWAYS");
+        g.line("add_to_group(\"game_state\")");
+        g.line("reset_variables()");
+    });
+    g.blank();
+    g.block("func reset_variables() -> void:", |g| {
+        g.line("variables = DEFAULTS.duplicate(true)");
+    });
+    g.blank();
+    g.block("func has_variable(name: String) -> bool:", |g| {
+        g.line("return variables.has(name)");
+    });
+    g.blank();
+    g.block(
+        "func get_variable(name: String, fallback: Variant = 0) -> Variant:",
+        |g| {
+            g.line("return variables.get(name, fallback)");
+        },
+    );
+    g.blank();
+    g.block(
+        "func get_number(name: String, fallback: float = 0.0) -> float:",
+        |g| {
+            g.line("var v: Variant = variables.get(name, fallback)");
+            g.line("match typeof(v):");
+            g.line("\tTYPE_BOOL:");
+            g.line("\t\treturn 1.0 if bool(v) else 0.0");
+            g.line("\tTYPE_STRING:");
+            g.line("\t\treturn float(v)");
+            g.line("\t_:");
+            g.line("\t\treturn float(v)");
+        },
+    );
+    g.blank();
+    g.block(
+        "func set_variable(name: String, value: Variant) -> void:",
+        |g| {
+            g.line("var old: Variant = variables.get(name, null)");
+            g.line("if old != null:");
+            g.line("\tvar t_old: int = typeof(old)");
+            g.line("\tif t_old == TYPE_BOOL and typeof(value) != TYPE_BOOL:");
+            g.line("\t\tvalue = bool(value)");
+            g.line(
+                "\telif (t_old == TYPE_FLOAT or t_old == TYPE_INT) and typeof(value) != TYPE_NIL:",
+            );
+            g.line("\t\tvalue = float(value)");
+            g.line("\telif t_old == TYPE_STRING:");
+            g.line("\t\tvalue = str(value)");
+            g.line("variables[name] = value");
+            g.line("variable_changed.emit(name, old, value)");
+            g.line("print(\"TRIADIA_VAR:%s:%s\" % [name, str(value)])");
+        },
+    );
+    g.blank();
+    g.block(
+        "func add_variable(name: String, delta: float) -> void:",
+        |g| {
+            g.line("set_variable(name, get_number(name, 0.0) + delta)");
+        },
+    );
+    g.blank();
+    g.block("func get_all() -> Dictionary:", |g| {
+        g.line("return variables.duplicate(true)");
+    });
+    g.blank();
+    g.block("func set_all(data: Dictionary) -> void:", |g| {
+        g.line("for k in data.keys():");
+        g.line("\tset_variable(str(k), data[k])");
+    });
+    g.finish()
+}
+
+pub fn save_system_script(project: &Project, entity_paths: &BTreeMap<String, String>) -> String {
+    let save = &project.state_ui.save;
+    let saveable = ir::state_ui::saveable_ids(project);
+    let mut g = GdScript::new();
+    g.line("extends Node");
+    g.line("signal save_completed(slot: String, ok: bool, message_fa: String, message_en: String)");
+    g.blank();
+    g.line("const SAVE_FORMAT: String = \"triadia-save-v1\"");
+    g.line(format!(
+        "const SAVE_VERSION: int = {}",
+        save.format_version.max(1)
+    ));
+    g.line(format!(
+        "const SAVE_ENABLED: bool = {}",
+        if save.enabled { "true" } else { "false" }
+    ));
+    g.line(format!(
+        "const AUTOSAVE_ENABLED: bool = {}",
+        if save.autosave && save.enabled {
+            "true"
+        } else {
+            "false"
+        }
+    ));
+    g.line(format!(
+        "const AUTOSAVE_INTERVAL: float = {}",
+        save.autosave_interval_secs
+    ));
+    g.line(format!("const MAX_SLOTS: int = {}", save.slots));
+    g.line("const SAVE_DIR: String = \"user://saves\"");
+    g.line("const SETTINGS_PATH: String = \"user://triadia_settings.json\"");
+    g.line("const ENTITY_PATHS: Dictionary = {");
+    g.indent += 1;
+    for id in &saveable {
+        let path = entity_paths
+            .get(id)
+            .map(|p| format!("/root/{p}"))
+            .unwrap_or_default();
+        g.line(format!("\"{}\": \"{}\",", escape_gd(id), escape_gd(&path)));
+    }
+    g.indent -= 1;
+    g.line("}");
+    g.line("const SAVEABLE_IDS: Array = [");
+    g.indent += 1;
+    for id in &saveable {
+        g.line(format!("\"{}\",", escape_gd(id)));
+    }
+    g.indent -= 1;
+    g.line("]");
+    g.line("var _autosave_timer: float = 0.0");
+    g.blank();
+    let mut out = g.finish();
+    out.push_str(SAVE_SYSTEM_BODY);
+    out
+}
+
+const SAVE_SYSTEM_BODY: &str = r#"func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_to_group("save_system")
+
+func _process(delta: float) -> void:
+	if not SAVE_ENABLED or not AUTOSAVE_ENABLED:
+		return
+	_autosave_timer += delta
+	if _autosave_timer >= AUTOSAVE_INTERVAL:
+		_autosave_timer = 0.0
+		save_slot("auto")
+
+func _slot_path(slot: String) -> String:
+	return "%s/slot_%s.json" % [SAVE_DIR, slot]
+
+func _ensure_dir() -> void:
+	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
+
+func _result(ok: bool, fa: String, en: String) -> Dictionary:
+	return {"ok": ok, "messageFa": fa, "messageEn": en}
+
+func collect_state(slot: String = "1") -> Dictionary:
+	var vars: Dictionary = {}
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs != null and gs.has_method("get_all"):
+		vars = gs.get_all()
+	var ents: Array = []
+	var score: int = 0
+	var hud: Node = get_tree().get_first_node_in_group("hud")
+	if hud != null and hud.has_method("get_score"):
+		score = int(hud.get_score())
+	for eid in SAVEABLE_IDS:
+		var path: String = str(ENTITY_PATHS.get(eid, ""))
+		if path.is_empty():
+			continue
+		var n: Node3D = get_node_or_null(path) as Node3D
+		if n == null:
+			continue
+		ents.append({
+			"id": str(eid),
+			"position": [n.global_position.x, n.global_position.y, n.global_position.z],
+			"rotation": [n.rotation.x, n.rotation.y, n.rotation.z],
+			"scale": [n.scale.x, n.scale.y, n.scale.z],
+			"visible": n.visible,
+		})
+	ents.sort_custom(func(a, b): return str(a["id"]) < str(b["id"]))
+	return {
+		"format": SAVE_FORMAT,
+		"version": SAVE_VERSION,
+		"slot": slot,
+		"variables": vars,
+		"entities": ents,
+		"score": score,
+	}
+
+func _sorted(value: Variant) -> Variant:
+	if typeof(value) == TYPE_DICTIONARY:
+		var out: Dictionary = {}
+		var keys: Array = (value as Dictionary).keys()
+		keys.sort()
+		for k in keys:
+			out[str(k)] = _sorted((value as Dictionary)[k])
+		return out
+	if typeof(value) == TYPE_ARRAY:
+		var arr: Array = []
+		for v in (value as Array):
+			arr.append(_sorted(v))
+		return arr
+	return value
+
+func serialize_state(state: Dictionary) -> String:
+	return JSON.stringify(_sorted(state))
+
+func parse_save_text(text: String) -> Dictionary:
+	var json_parser: JSON = JSON.new()
+	var parse_err: int = json_parser.parse(text)
+	var parsed: Variant = json_parser.data if parse_err == OK else null
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return {
+			"ok": false,
+			"errorCode": "SAVE_CORRUPT",
+			"messageFa": "فایل ذخیره خرابه یا ناقصه؛ از منوی اصلی جایگاه دیگه‌ای رو انتخاب کن.",
+			"messageEn": "The save file is corrupt or incomplete; pick another slot or start over from the main menu.",
+		}
+	var data: Dictionary = parsed
+	var version: int = int(data.get("version", 0))
+	var fmt: String = str(data.get("format", ""))
+	if fmt != "" and fmt != SAVE_FORMAT and fmt != "triadia-save":
+		return {
+			"ok": false,
+			"errorCode": "SAVE_BAD_FORMAT",
+			"messageFa": "این فایل ذخیره مربوط به بازی دیگه‌ایه.",
+			"messageEn": "This save file belongs to another game.",
+		}
+	if version > SAVE_VERSION:
+		return {
+			"ok": false,
+			"errorCode": "SAVE_TOO_NEW",
+			"messageFa": "این ذخیره با نسخهٔ جدیدتر بازی ساخته شده؛ اول بازی رو به‌روز کن.",
+			"messageEn": "This save was made by a newer game version; update the game first.",
+		}
+	if version < SAVE_VERSION:
+		if not data.has("variables") and not data.has("entities"):
+			return {
+				"ok": false,
+				"errorCode": "SAVE_CORRUPT",
+				"messageFa": "فایل ذخیره خرابه.",
+				"messageEn": "The save file is corrupt.",
+			}
+		data["format"] = SAVE_FORMAT
+		data["version"] = SAVE_VERSION
+		if not data.has("variables"):
+			data["variables"] = {}
+		if not data.has("entities"):
+			data["entities"] = []
+		if not data.has("score"):
+			data["score"] = 0
+	if typeof(data.get("variables", {})) != TYPE_DICTIONARY or typeof(data.get("entities", [])) != TYPE_ARRAY:
+		return {
+			"ok": false,
+			"errorCode": "SAVE_CORRUPT",
+			"messageFa": "داده‌های فایل ذخیره خرابه.",
+			"messageEn": "The save data is corrupt.",
+		}
+	data["ok"] = true
+	return data
+
+func save_slot(slot: String) -> Dictionary:
+	if not SAVE_ENABLED:
+		return _result(false, "ذخیره در این بازی خاموشه.", "Saving is disabled in this game.")
+	if slot != "auto":
+		var slot_num: int = int(slot)
+		if slot_num < 1 or slot_num > MAX_SLOTS:
+			return _result(false, "شمارهٔ جایگاه ذخیره مجاز نیست.", "That save slot number is not allowed.")
+	_ensure_dir()
+	var state: Dictionary = collect_state(slot)
+	var text: String = serialize_state(state)
+	var f: FileAccess = FileAccess.open("user://saves/slot_%s.json" % slot, FileAccess.WRITE)
+	if f == null:
+		return _result(false, "نوشتن فایل ذخیره ممکن نشد.", "Could not write the save file.")
+	f.store_string(text)
+	f.close()
+	save_completed.emit(slot, true, "بازی ذخیره شد.", "Game saved.")
+	print("TRIADIA_SAVE:slot=%s:ok=true" % slot)
+	return _result(true, "بازی ذخیره شد.", "Game saved.")
+
+func apply_state(data: Dictionary) -> Dictionary:
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs != null and gs.has_method("set_all"):
+		gs.set_all(data.get("variables", {}))
+	var ents: Array = data.get("entities", [])
+	for entry in ents:
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		var eid: String = str((entry as Dictionary).get("id", ""))
+		var path: String = str(ENTITY_PATHS.get(eid, ""))
+		if path.is_empty():
+			continue
+		var n: Node3D = get_node_or_null(path) as Node3D
+		if n == null:
+			continue
+		var pos: Array = (entry as Dictionary).get("position", [])
+		if pos.size() == 3:
+			n.global_position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
+		var rot: Array = (entry as Dictionary).get("rotation", [])
+		if rot.size() == 3:
+			n.rotation = Vector3(float(rot[0]), float(rot[1]), float(rot[2]))
+		var sc: Array = (entry as Dictionary).get("scale", [])
+		if sc.size() == 3:
+			n.scale = Vector3(float(sc[0]), float(sc[1]), float(sc[2]))
+		if (entry as Dictionary).has("visible"):
+			n.visible = bool((entry as Dictionary)["visible"])
+	var hud: Node = get_tree().get_first_node_in_group("hud")
+	if hud != null and hud.has_method("set_score") and data.has("score"):
+		hud.set_score(int(data["score"]))
+	save_completed.emit(str(data.get("slot", "1")), true, "بازی بارگذاری شد.", "Game loaded.")
+	print("TRIADIA_LOAD:slot=%s:ok=true" % str(data.get("slot", "1")))
+	return {
+		"ok": true,
+		"messageFa": "بازی بارگذاری شد.",
+		"messageEn": "Game loaded.",
+		"state": data,
+	}
+
+func load_slot(slot: String) -> Dictionary:
+	if not SAVE_ENABLED:
+		return _result(false, "بارگذاری در این بازی خاموشه.", "Loading is disabled in this game.")
+	var path: String = _slot_path(slot)
+	if not FileAccess.file_exists(path):
+		return {
+			"ok": false,
+			"errorCode": "SAVE_NOT_FOUND",
+			"messageFa": "ذخیره‌ای در این جایگاه نیست؛ اول بازی رو ذخیره کن.",
+			"messageEn": "There is no save in this slot; save the game first.",
+		}
+	var f: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return _result(false, "خواندن فایل ذخیره ممکن نشد.", "Could not read the save file.")
+	var text: String = f.get_as_text()
+	f.close()
+	var data: Dictionary = parse_save_text(text)
+	if not bool(data.get("ok", false)):
+		print("TRIADIA_LOAD_ERROR:%s" % str(data.get("errorCode", "SAVE_CORRUPT")))
+		return data
+	return apply_state(data)
+
+func get_save_text(slot: String) -> String:
+	var path: String = _slot_path(slot)
+	if not FileAccess.file_exists(path):
+		return ""
+	var f: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return ""
+	var t: String = f.get_as_text()
+	f.close()
+	return t
+
+func write_save_text(slot: String, text: String) -> bool:
+	_ensure_dir()
+	var f: FileAccess = FileAccess.open("user://saves/slot_%s.json" % slot, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(text)
+	f.close()
+	return true
+
+func delete_slot(slot: String) -> void:
+	var path: String = _slot_path(slot)
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+
+func delete_all_saves() -> void:
+	for i in range(1, MAX_SLOTS + 1):
+		delete_slot(str(i))
+	delete_slot("auto")
+
+func settings_path() -> String:
+	return SETTINGS_PATH
+"#;
+
+pub fn menu_system_script(project: &Project) -> String {
+    let menus = if project.state_ui.menus.screens.is_empty() {
+        ir::state_ui::default_menus()
+    } else {
+        project.state_ui.menus.clone()
+    };
+    let show_main = if project.state_ui.menus.screens.is_empty() {
+        false
+    } else {
+        project.state_ui.menus.show_main_on_start
+    };
+    let resume = project.state_ui.menus.resume_countdown_secs.max(0.0);
+    let accent = hex_color_expr(&project.state_ui.menus.accent_color);
+    let bg = hex_color_expr(&project.state_ui.menus.background_color);
+    let mut g = GdScript::new();
+    g.line("extends CanvasLayer");
+    g.blank();
+    g.line("const MENUS: Array = [");
+    g.indent += 1;
+    for s in &menus.screens {
+        g.line("{");
+        g.indent += 1;
+        g.line(format!("\"id\": \"{}\",", escape_gd(&s.id)));
+        g.line(format!("\"kind\": \"{}\",", escape_gd(&s.kind)));
+        g.line(format!("\"titleFa\": \"{}\",", escape_gd(&s.title_fa)));
+        g.line(format!("\"titleEn\": \"{}\",", escape_gd(&s.title_en)));
+        g.line("\"buttons\": [");
+        g.indent += 1;
+        for b in &s.buttons {
+            g.line(format!(
+                "{{\"id\": \"{}\", \"labelFa\": \"{}\", \"labelEn\": \"{}\", \"action\": \"{}\"}},",
+                escape_gd(&b.id),
+                escape_gd(&b.label_fa),
+                escape_gd(&b.label_en),
+                escape_gd(&b.action)
+            ));
+        }
+        g.indent -= 1;
+        g.line("],");
+        g.indent -= 1;
+        g.line("},");
+    }
+    g.indent -= 1;
+    g.line("]");
+    g.line(format!(
+        "const SHOW_MAIN_ON_START: bool = {}",
+        if show_main { "true" } else { "false" }
+    ));
+    g.line(format!("const RESUME_COUNTDOWN: float = {resume}"));
+    g.line(format!("const ACCENT_COLOR: Color = {accent}"));
+    g.line(format!("const BACKGROUND_COLOR: Color = {bg}"));
+    g.blank();
+    let mut out = g.finish();
+    out.push_str(MENU_SYSTEM_BODY);
+    out
+}
+
+const MENU_SYSTEM_BODY: &str = r#"var _locale: String = "fa"
+var _font: Font
+var _root: Control
+var _dim: ColorRect
+var _panel: PanelContainer
+var _box: VBoxContainer
+var _title_label: Label
+var _message_label: Label
+var _current_kind: String = ""
+var _menu_visible: bool = false
+var _win_shown: bool = false
+var _active_screen: Dictionary = {}
+
+func _ready() -> void:
+	layer = 50
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_to_group("menu_system")
+	var loc: String = TranslationServer.get_locale().to_lower()
+	_locale = "fa" if loc.begins_with("fa") else "en"
+	_font = load("res://fonts/Vazirmatn-Regular.ttf") as Font
+	call_deferred("_init_menu")
+
+func _init_menu() -> void:
+	_build_menu_ui()
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	var want_kind: String = ""
+	var demo_save: bool = false
+	var skip_main: bool = false
+	for arg in args:
+		if arg.begins_with("--open-menu="):
+			want_kind = arg.substr("--open-menu=".length())
+		elif arg == "--menu-demo-save=1":
+			demo_save = true
+		elif arg == "--start-game=1" or arg == "--skip-menu=1":
+			skip_main = true
+	if want_kind != "":
+		var screen: Dictionary = _find_screen(want_kind)
+		if not screen.is_empty():
+			_show_screen_dict(screen)
+			if demo_save:
+				var ss: Node = get_node_or_null("/root/SaveSystem")
+				if ss != null and ss.has_method("save_slot") and ss.has_method("load_slot"):
+					var r1: Dictionary = ss.save_slot("1")
+					var r2: Dictionary = ss.load_slot("1")
+					var ok: bool = bool(r1.get("ok", false)) and bool(r2.get("ok", false))
+					_message_label.text = ("ذخیره و بارگذاری شد" if _locale == "fa" else "Saved and loaded") if ok else ("ذخیره یا بارگذاری ناموفق بود" if _locale == "fa" else "Save or load failed")
+					print("TRIADIA_MENU_DEMO_SAVE:ok=%s" % str(ok))
+	elif not skip_main and SHOW_MAIN_ON_START:
+		show_screen("main")
+
+func _build_menu_ui() -> void:
+	_root = Control.new()
+	_root.name = "MenuRoot"
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	if _locale == "fa":
+		_root.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	add_child(_root)
+	_dim = ColorRect.new()
+	_dim.color = Color(BACKGROUND_COLOR.r, BACKGROUND_COLOR.g, BACKGROUND_COLOR.b, 0.72)
+	_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.add_child(_dim)
+	var center: CenterContainer = CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(center)
+	_panel = PanelContainer.new()
+	_panel.custom_minimum_size = Vector2(480, 0)
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color(BACKGROUND_COLOR.r, BACKGROUND_COLOR.g, BACKGROUND_COLOR.b, 0.97)
+	style.border_color = ACCENT_COLOR
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(18)
+	style.set_content_margin_all(26)
+	_panel.add_theme_stylebox_override("panel", style)
+	center.add_child(_panel)
+	_box = VBoxContainer.new()
+	_box.add_theme_constant_override("separation", 12)
+	_panel.add_child(_box)
+	_title_label = Label.new()
+	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title_label.add_theme_font_size_override("font_size", 30)
+	_title_label.add_theme_color_override("font_color", Color(0.94, 0.97, 1.0, 1.0))
+	_fontify(_title_label)
+	_box.add_child(_title_label)
+	_message_label = Label.new()
+	_message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_message_label.add_theme_font_size_override("font_size", 16)
+	_message_label.add_theme_color_override("font_color", ACCENT_COLOR)
+	_fontify(_message_label)
+	_box.add_child(_message_label)
+	_root.visible = false
+
+func _fontify(c: Control) -> void:
+	if _font != null:
+		c.add_theme_font_override("font", _font)
+
+func _find_screen(kind_or_id: String) -> Dictionary:
+	for s in MENUS:
+		if typeof(s) == TYPE_DICTIONARY and (str(s.get("kind", "")) == kind_or_id or str(s.get("id", "")) == kind_or_id):
+			return s
+	return {}
+
+func show_screen(kind_or_id: String) -> bool:
+	var screen: Dictionary = _find_screen(kind_or_id)
+	if screen.is_empty():
+		return false
+	_show_screen_dict(screen)
+	return true
+
+func _show_screen_dict(screen: Dictionary) -> void:
+	_active_screen = screen
+	_current_kind = str(screen.get("kind", ""))
+	for child in _box.get_children():
+		if child != _title_label and child != _message_label:
+			child.queue_free()
+	_title_label.text = str(screen.get("titleFa", "")) if _locale == "fa" else str(screen.get("titleEn", ""))
+	_message_label.text = ""
+	var buttons: Array = screen.get("buttons", [])
+	for b in buttons:
+		if typeof(b) != TYPE_DICTIONARY:
+			continue
+		var btn: Button = Button.new()
+		btn.text = str(b.get("labelFa", "")) if _locale == "fa" else str(b.get("labelEn", ""))
+		btn.custom_minimum_size = Vector2(280, 52)
+		btn.add_theme_font_size_override("font_size", 19)
+		_fontify(btn)
+		btn.pressed.connect(_on_action.bind(str(b.get("action", ""))))
+		_box.add_child(btn)
+	_root.visible = true
+	_menu_visible = true
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	print("TRIADIA_MENU:%s:%s" % [_current_kind, _locale])
+
+func _on_action(action: String) -> void:
+	match action:
+		"start_game", "resume":
+			_hide_and_resume()
+		"restart":
+			get_tree().paused = false
+			_hide_menu()
+			get_tree().reload_current_scene()
+		"open_settings":
+			var sm: Node = get_node_or_null("/root/SettingsMenu")
+			if sm != null and sm.has_method("open_settings"):
+				sm.open_settings()
+		"close_settings":
+			var sm2: Node = get_node_or_null("/root/SettingsMenu")
+			if sm2 != null and sm2.has_method("close_settings"):
+				sm2.close_settings()
+		"save_slot_1", "save_slot_2", "save_slot_3":
+			var slot: String = action.substr(action.length() - 1)
+			var ss: Node = get_node_or_null("/root/SaveSystem")
+			if ss != null and ss.has_method("save_slot"):
+				var res: Dictionary = ss.save_slot(slot)
+				_message_label.text = str(res.get("messageFa", "")) if _locale == "fa" else str(res.get("messageEn", ""))
+		"load_slot_1", "load_slot_2", "load_slot_3":
+			var slot2: String = action.substr(action.length() - 1)
+			var ss2: Node = get_node_or_null("/root/SaveSystem")
+			if ss2 != null and ss2.has_method("load_slot"):
+				var res2: Dictionary = ss2.load_slot(slot2)
+				_message_label.text = str(res2.get("messageFa", "")) if _locale == "fa" else str(res2.get("messageEn", ""))
+				if bool(res2.get("ok", false)):
+					_hide_and_resume()
+		"go_main":
+			show_screen("main")
+		"quit":
+			get_tree().quit()
+
+func _hide_menu() -> void:
+	_root.visible = false
+	_menu_visible = false
+	_current_kind = ""
+
+func _hide_and_resume() -> void:
+	if RESUME_COUNTDOWN <= 0.0:
+		_hide_menu()
+		get_tree().paused = false
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		return
+	_message_label.text = str(int(ceil(RESUME_COUNTDOWN)))
+	for i in range(int(ceil(RESUME_COUNTDOWN)), 0, -1):
+		if _message_label != null:
+			_message_label.text = str(i)
+		await get_tree().create_timer(1.0, true, false, true).timeout
+	_hide_menu()
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func open_pause() -> void:
+	show_screen("pause")
+
+func show_game_over() -> void:
+	if not _win_shown:
+		show_screen("game_over")
+
+func close_menu() -> void:
+	_hide_menu()
+	get_tree().paused = false
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var k: InputEventKey = event as InputEventKey
+		if k.pressed and not k.echo and k.keycode == KEY_ESCAPE:
+			if _menu_visible and _current_kind == "pause":
+				_hide_and_resume()
+				get_viewport().set_input_as_handled()
+			elif not _menu_visible:
+				if not _find_screen("pause").is_empty():
+					open_pause()
+					get_viewport().set_input_as_handled()
+
+func _process(_delta: float) -> void:
+	if _menu_visible or _win_shown:
+		return
+	var hud: Node = get_tree().get_first_node_in_group("hud")
+	if hud != null and hud.has_method("has_won") and bool(hud.has_won()):
+		_win_shown = true
+		show_screen("win")
+"#;
+
+#[allow(clippy::too_many_arguments)]
+fn append_settings_persistence(
+    out: &mut String,
+    project: &Project,
+    merged: &BTreeMap<String, BTreeMap<String, String>>,
+) {
+    let _ = merged;
+    // Build keycodes + default keybinds constants from the IR input map.
+    let mut keycodes: BTreeMap<String, u32> = BTreeMap::new();
+    for keys in project.settings.input.values() {
+        for k in keys {
+            if let Some(code) = physical_keycode_str(k) {
+                keycodes.insert(k.clone(), code);
+            }
+        }
+    }
+    let mut kb = String::new();
+    kb.push_str("const SETTINGS_PATH: String = \"user://triadia_settings.json\"\n");
+    kb.push_str("const SETTINGS_VERSION: int = 1\n");
+    kb.push_str("const KEYCODES: Dictionary = {");
+    for (k, code) in &keycodes {
+        kb.push_str(&format!("\"{}\": {}, ", escape_gd(k), code));
+    }
+    kb.push_str("}\nconst DEFAULT_KEYBINDS: Dictionary = {");
+    for (action, keys) in &project.settings.input {
+        let arr = keys
+            .iter()
+            .map(|k| format!("\"{}\"", escape_gd(k)))
+            .collect::<Vec<_>>()
+            .join(", ");
+        kb.push_str(&format!("\"{}\": [{}], ", escape_gd(action), arr));
+    }
+    kb.push_str("}\n");
+    // Insert constants after DEFAULT_AUDIO line.
+    if let Some(pos) = out.find("\nvar _locale:") {
+        out.insert_str(pos + 1, &kb);
+    }
+    out.push_str(
+        r#"
+var _audio_values: Array = [1.0, 0.7, 0.85]
+var _keybinds: Dictionary = {}
+var _loaded_dynamic: Variant = null
+var _settings_loaded: bool = false
+
+func open_settings() -> void:
+	_open()
+
+func close_settings() -> void:
+	_close()
+
+func _load_settings() -> void:
+	_audio_values = DEFAULT_AUDIO.duplicate()
+	_keybinds = DEFAULT_KEYBINDS.duplicate(true)
+	_loaded_dynamic = null
+	if not FileAccess.file_exists(SETTINGS_PATH):
+		return
+	var f: FileAccess = FileAccess.open("user://triadia_settings.json", FileAccess.READ)
+	if f == null:
+		return
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return
+	var data: Dictionary = parsed
+	_settings_loaded = true
+	var saved_preset: String = str(data.get("preset", _current_preset))
+	if PRESETS.has(saved_preset):
+		_current_preset = saved_preset
+	if data.has("dynamicResolution"):
+		_loaded_dynamic = bool(data["dynamicResolution"])
+	if data.has("master"):
+		_audio_values[0] = clampf(float(data["master"]), 0.0, 1.0)
+	if data.has("music"):
+		_audio_values[1] = clampf(float(data["music"]), 0.0, 1.0)
+	if data.has("sfx"):
+		_audio_values[2] = clampf(float(data["sfx"]), 0.0, 1.0)
+	var saved_lang: String = str(data.get("language", ""))
+	if saved_lang == "fa" or saved_lang == "en":
+		_locale = saved_lang
+		TranslationServer.set_locale(saved_lang)
+	var saved_kb: Variant = data.get("keybinds", {})
+	if typeof(saved_kb) == TYPE_DICTIONARY:
+		for action in (saved_kb as Dictionary).keys():
+			if _keybinds.has(str(action)):
+				var v: Variant = (saved_kb as Dictionary)[action]
+				if typeof(v) == TYPE_ARRAY:
+					_keybinds[str(action)] = (v as Array).duplicate()
+	_apply_keybinds()
+	if bool(data.get("fullscreen", false)):
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+func _save_settings() -> void:
+	var data: Dictionary = {
+		"version": SETTINGS_VERSION,
+		"preset": _current_preset,
+		"dynamicResolution": _dynamic_enabled,
+		"fullscreen": DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN,
+		"master": float(_audio_values[0]) if _audio_values.size() > 0 else 1.0,
+		"music": float(_audio_values[1]) if _audio_values.size() > 1 else 0.7,
+		"sfx": float(_audio_values[2]) if _audio_values.size() > 2 else 0.85,
+		"language": _locale,
+		"keybinds": _keybinds.duplicate(true),
+	}
+	var f: FileAccess = FileAccess.open("user://triadia_settings.json", FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(data))
+		f.close()
+		print("TRIADIA_SETTINGS_SAVED:%s:%s" % [_current_preset, _locale])
+
+func _apply_keybinds() -> void:
+	for action in _keybinds.keys():
+		var action_name: String = str(action)
+		if not InputMap.has_action(action_name):
+			continue
+		InputMap.action_erase_events(action_name)
+		var keys: Variant = _keybinds[action]
+		if typeof(keys) != TYPE_ARRAY:
+			continue
+		for k in (keys as Array):
+			var code: int = int(KEYCODES.get(str(k), 0))
+			if code > 0:
+				var ev: InputEventKey = InputEventKey.new()
+				ev.physical_keycode = code
+				InputMap.action_add_event(action_name, ev)
+
+func set_keybind(action: String, key: String) -> void:
+	if not _keybinds.has(action):
+		return
+	_keybinds[action] = [key]
+	_apply_keybinds()
+	_save_settings()
+
+func _set_language(lang: String) -> void:
+	if lang != "fa" and lang != "en":
+		return
+	_locale = lang
+	TranslationServer.set_locale(lang)
+	_save_settings()
+	_root.queue_free()
+	_build_ui()
+	_refresh_quality_buttons()
+	_root.visible = true
+	print("TRIADIA_LANGUAGE:%s" % lang)
+"#,
+    );
+}
+
+pub fn hud_custom_widget_decls(project: &Project) -> Vec<String> {
+    let mut out = Vec::new();
+    if project.state_ui.hud.widgets.is_empty() {
+        return out;
+    }
+    out.push("var _custom_widgets: Array = []".into());
+    for w in &project.state_ui.hud.widgets {
+        let safe = card_safe(&w.id);
+        out.push(format!("var _w_{safe}_node: Control = null"));
+        if w.kind != "minimap_stub" {
+            out.push(format!("var _w_{safe}_label: Label = null"));
+        }
+        if w.kind == "bar" {
+            out.push(format!("var _w_{safe}_bar: ProgressBar = null"));
+        }
+    }
+    out
+}
+
+pub fn hud_custom_widgets_code(project: &Project) -> String {
+    if project.state_ui.hud.widgets.is_empty() {
+        return String::new();
+    }
+    let mut g = GdScript::new();
+    g.blank();
+    g.block("func _build_custom_widgets(root: Control) -> void:", |g| {
+        g.line("var gs: Node = get_node_or_null(\"/root/GameState\")");
+        g.line("if gs != null and gs.has_signal(\"variable_changed\") and not gs.variable_changed.is_connected(_on_variable_changed):");
+        g.line("\tgs.variable_changed.connect(_on_variable_changed)");
+        for w in &project.state_ui.hud.widgets {
+            let safe = card_safe(&w.id);
+            g.line(format!(
+                "_w_{safe}_node = Control.new()"
+            ));
+            g.line(format!("_w_{safe}_node.name = \"HudWidget_{safe}\""));
+            g.line(format!("_w_{safe}_node.mouse_filter = Control.MOUSE_FILTER_IGNORE"));
+            let (al, ar, at, ab) = match w.anchor.as_str() {
+                "top_center" => (0.5, 0.5, 0.0, 0.0),
+                "top_right" => (1.0, 1.0, 0.0, 0.0),
+                "bottom_left" => (0.0, 0.0, 1.0, 1.0),
+                "bottom_center" => (0.5, 0.5, 1.0, 1.0),
+                "bottom_right" => (1.0, 1.0, 1.0, 1.0),
+                _ => (0.0, 0.0, 0.0, 0.0),
+            };
+            g.line(format!("_w_{safe}_node.anchor_left = {al}"));
+            g.line(format!("_w_{safe}_node.anchor_right = {ar}"));
+            g.line(format!("_w_{safe}_node.anchor_top = {at}"));
+            g.line(format!("_w_{safe}_node.anchor_bottom = {ab}"));
+            g.line(format!("_w_{safe}_node.offset_left = {}", w.x));
+            g.line(format!("_w_{safe}_node.offset_top = {}", w.y));
+            g.line(format!("_w_{safe}_node.offset_right = {}", w.x + w.width));
+            g.line(format!("_w_{safe}_node.offset_bottom = {}", w.y + w.height));
+            g.line(format!("root.add_child(_w_{safe}_node)"));
+            g.line(format!("_custom_widgets.append(_w_{safe}_node)"));
+            if w.kind == "bar" {
+                g.line(format!("_w_{safe}_label = _make_label(_w_{safe}_node, HORIZONTAL_ALIGNMENT_RIGHT if _locale == \"fa\" else HORIZONTAL_ALIGNMENT_LEFT, 15)"));
+                g.line(format!("_w_{safe}_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)"));
+                g.line(format!("_w_{safe}_label.offset_bottom = -22.0"));
+                g.line(format!("_w_{safe}_bar = ProgressBar.new()"));
+                g.line(format!("_w_{safe}_bar.min_value = 0.0"));
+                g.line(format!("_w_{safe}_bar.max_value = {}", w.max));
+                g.line(format!("_w_{safe}_bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)"));
+                g.line(format!("_w_{safe}_bar.offset_top = -22.0"));
+                g.line(format!("_w_{safe}_bar.offset_bottom = 0.0"));
+                g.line(format!("_w_{safe}_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE"));
+                g.line(format!("_w_{safe}_node.add_child(_w_{safe}_bar)"));
+            } else if w.kind == "minimap_stub" {
+                g.line(format!("var __panel_{safe}: Panel = Panel.new()"));
+                g.line(format!("__panel_{safe}.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)"));
+                g.line(format!("__panel_{safe}.mouse_filter = Control.MOUSE_FILTER_IGNORE"));
+                g.line(format!("_w_{safe}_node.add_child(__panel_{safe})"));
+                g.line(format!("var __lbl_{safe}: Label = _make_label(_w_{safe}_node, HORIZONTAL_ALIGNMENT_CENTER, 13)"));
+                g.line(format!("__lbl_{safe}.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)"));
+                g.line(format!("__lbl_{safe}.text = _t(\"hud.minimapStub\")"));
+            } else {
+                g.line(format!("_w_{safe}_label = _make_label(_w_{safe}_node, HORIZONTAL_ALIGNMENT_RIGHT if _locale == \"fa\" else HORIZONTAL_ALIGNMENT_LEFT, 17)"));
+                g.line(format!("_w_{safe}_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)"));
+            }
+        }
+        g.line("_refresh_custom_widgets()");
+    });
+    g.blank();
+    g.block("func _widget_var_value(name: String) -> Variant:", |g| {
+        g.line("var gs: Node = get_node_or_null(\"/root/GameState\")");
+        g.line("if gs != null and gs.has_method(\"get_variable\"):");
+        g.line("\treturn gs.get_variable(name, 0)");
+        g.line("return 0");
+    });
+    g.blank();
+    g.block("func _format_widget_value(value: Variant, label: String, en_label: String) -> String:", |g| {
+        g.line("var lbl: String = en_label if _locale == \"en\" else label");
+        g.line("var text: String = \"\"");
+        g.line("if typeof(value) == TYPE_FLOAT or typeof(value) == TYPE_INT:");
+        g.line("\tvar n: float = float(value)");
+        g.line("\tif absf(n - round(n)) < 0.001:");
+        g.line("\t\ttext = str(int(round(n)))");
+        g.line("\telse:");
+        g.line("\t\ttext = str(snappedf(n, 0.01))");
+        g.line("elif typeof(value) == TYPE_BOOL:");
+        g.line("\ttext = (\"بله\" if bool(value) else \"خیر\") if _locale == \"fa\" else (\"yes\" if bool(value) else \"no\")");
+        g.line("else:");
+        g.line("\ttext = str(value)");
+        g.line("var out: String = \"%s: %s\" % [lbl, text]");
+        g.line("return _fa_digits(out)");
+    });
+    g.blank();
+    g.block("func _refresh_custom_widgets() -> void:", |g| {
+        for w in &project.state_ui.hud.widgets {
+            let safe = card_safe(&w.id);
+            match w.kind.as_str() {
+                "bar" => {
+                    let fa = escape_gd(&w.label_fa);
+                    let en = escape_gd(&w.label_en);
+                    g.line(format!("var __v_{safe}: Variant = _widget_var_value(\"{}\")", escape_gd(&w.variable)));
+                    g.line(format!("if _w_{safe}_label != null:"));
+                    g.line(format!("\t_w_{safe}_label.text = _format_widget_value(__v_{safe}, \"{fa}\", \"{en}\")"));
+                    g.line(format!("if _w_{safe}_bar != null:"));
+                    g.line(format!("\t_w_{safe}_bar.value = clampf(float(__v_{safe}), 0.0, float(_w_{safe}_bar.max_value))"));
+                }
+                "minimap_stub" => {}
+                _ => {
+                    let fa = escape_gd(&w.label_fa);
+                    let en = escape_gd(&w.label_en);
+                    let prefix = if w.kind == "counter" && !w.icon.is_empty() {
+                        format!("{} ", w.icon)
+                    } else {
+                        String::new()
+                    };
+                    g.line(format!("var __v_{safe}: Variant = _widget_var_value(\"{}\")", escape_gd(&w.variable)));
+                    g.line(format!("if _w_{safe}_label != null:"));
+                    g.line(format!("\t_w_{safe}_label.text = \"{prefix}\" + _format_widget_value(__v_{safe}, \"{fa}\", \"{en}\")"));
+                }
+            }
+        }
+    });
+    g.blank();
+    g.block("func _on_variable_changed(_name: String, _old_value: Variant, _new_value: Variant) -> void:", |g| {
+        g.line("_refresh_custom_widgets()");
+    });
+    g.finish()
+}
+
 /// Build the bilingual HUD script with the project's fa/en strings embedded
 /// as a deterministic GDScript dictionary.
 pub fn hud_script(project: &Project) -> String {
@@ -1894,6 +3042,16 @@ pub fn hud_script(project: &Project) -> String {
                 for (k, v) in custom {
                     table.insert(k.clone(), v.clone());
                 }
+            }
+            if !project.state_ui.hud.widgets.is_empty() {
+                table.insert(
+                    "hud.minimapStub".into(),
+                    if locale == "fa" {
+                        "نقشهٔ کوچک".into()
+                    } else {
+                        "Minimap stub".into()
+                    },
+                );
             }
             out.insert(locale.to_string(), table);
         }
@@ -1924,6 +3082,9 @@ pub fn hud_script(project: &Project) -> String {
     gd.line("var _win_label: Label");
     gd.line("var _message_label: Label");
     gd.line("var _message_timer: float = 0.0");
+    for decl in hud_custom_widget_decls(project) {
+        gd.line(decl);
+    }
     gd.blank();
     gd.block("func _ready() -> void:", |g| {
         g.line("add_to_group(\"hud\")");
@@ -1967,6 +3128,9 @@ pub fn hud_script(project: &Project) -> String {
         g.line("_message_label.visible = false");
         g.line("_controls_label.text = _t(\"hud.controls\")");
         g.line("_refresh()");
+        if !project.state_ui.hud.widgets.is_empty() {
+            g.line("_build_custom_widgets(root)");
+        }
     });
     gd.blank();
     gd.block("func _process(delta: float) -> void:", |g| {
@@ -2054,6 +3218,11 @@ pub fn hud_script(project: &Project) -> String {
         g.line("return _score");
     });
     gd.blank();
+    gd.block("func set_score(value: int) -> void:", |g| {
+        g.line("_score = value");
+        g.line("_refresh()");
+    });
+    gd.blank();
     gd.block("func _build_touch_controls(root: Control) -> void:", |g| {
         g.line("var pad: Control = Control.new()");
         g.line("pad.name = \"TouchStickStub\"");
@@ -2083,7 +3252,11 @@ pub fn hud_script(project: &Project) -> String {
         g.line("btn.button_up.connect(func() -> void: Input.action_release(action))");
         g.line("parent.add_child(btn)");
     });
-    gd.finish()
+    let mut out = gd.finish();
+    if !project.state_ui.hud.widgets.is_empty() {
+        out.push_str(&hud_custom_widgets_code(project));
+    }
+    out
 }
 
 pub fn terrain_script() -> String {

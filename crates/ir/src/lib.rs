@@ -13,6 +13,7 @@ pub mod lighting;
 pub mod materials;
 pub mod migrate;
 pub mod sentences;
+pub mod state_ui;
 pub mod templates;
 pub mod terrain;
 pub mod types;
@@ -33,6 +34,7 @@ pub use migrate::{
     save_canonical, IrError, Migration,
 };
 pub use sentences::*;
+pub use state_ui::*;
 pub use templates::{
     blank_project, default_game_strings, graphics_menu_strings, slice_project, stable_id,
 };

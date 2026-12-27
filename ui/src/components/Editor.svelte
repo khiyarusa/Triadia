@@ -35,6 +35,7 @@
   import LightingPanel from './LightingPanel.svelte';
   import GraphicsPanel from './GraphicsPanel.svelte';
   import SentencePanel from './SentencePanel.svelte';
+  import StatePanel from './StatePanel.svelte';
   import { togglePlay } from '../lib/play.svelte';
   import { viewportBridge } from '../lib/viewport-bridge';
 
@@ -217,7 +218,8 @@
     graphics: 'graphics.panel',
     play: 'play.panel',
     export: 'export.panel',
-    sentences: 'sentences.panel'
+    sentences: 'sentences.panel',
+    state: 'state.panel'
   };
   const railTabs = [
     { id: 'inspector', glyph: '◈', label: 'editor.inspector' },
@@ -230,7 +232,8 @@
     { id: 'graphics', glyph: '◫', label: 'graphics.panel' },
     { id: 'play', glyph: '▶', label: 'play.panel' },
     { id: 'export', glyph: '⇩', label: 'export.panel' },
-    { id: 'sentences', glyph: '✎', label: 'sentences.panel' }
+    { id: 'sentences', glyph: '✎', label: 'sentences.panel' },
+    { id: 'state', glyph: '▣', label: 'state.panel' }
   ] as const;
 </script>
 
@@ -343,6 +346,8 @@
             <PlayPanel />
           {:else if editor.layout.rightTab === 'sentences'}
             <SentencePanel />
+          {:else if editor.layout.rightTab === 'state'}
+            <StatePanel />
           {:else}
             <ExportPanel />
           {/if}

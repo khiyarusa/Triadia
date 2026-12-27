@@ -176,6 +176,74 @@ export interface Settings {
   export: Record<string, unknown>;
 }
 
+export interface VariableDef {
+  id: string;
+  name: string;
+  kind: 'number' | 'bool' | 'text';
+  default: unknown;
+  scope: 'global' | 'entity';
+  entityId?: string | null;
+  saveable?: boolean;
+  watched?: boolean;
+}
+
+export interface HudWidget {
+  id: string;
+  kind: string;
+  variable: string;
+  labelFa: string;
+  labelEn: string;
+  anchor: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  color: string;
+  max: number;
+  icon: string;
+  visible?: boolean;
+}
+
+export interface MenuButtonDef {
+  id: string;
+  labelFa: string;
+  labelEn: string;
+  action: string;
+  args?: Record<string, unknown>;
+}
+
+export interface MenuScreenDef {
+  id: string;
+  kind: string;
+  titleFa: string;
+  titleEn: string;
+  buttons: MenuButtonDef[];
+}
+
+export interface MenusConfig {
+  screens: MenuScreenDef[];
+  showMainOnStart: boolean;
+  resumeCountdownSecs: number;
+  accentColor: string;
+  backgroundColor: string;
+}
+
+export interface SaveConfig {
+  enabled: boolean;
+  autosave: boolean;
+  autosaveIntervalSecs: number;
+  slots: number;
+  saveableEntities: string[];
+  formatVersion: number;
+}
+
+export interface StateUiConfig {
+  variables?: VariableDef[];
+  hud?: { widgets?: HudWidget[] };
+  menus?: MenusConfig;
+  save?: SaveConfig;
+}
+
 export interface Project {
   irVersion: number;
   id: string;
@@ -191,6 +259,7 @@ export interface Project {
   materials?: MaterialDef[];
   strings: Record<string, Record<string, string>>;
   meta: Record<string, unknown>;
+  stateUi?: StateUiConfig;
 }
 
 export interface ValidationIssue {
