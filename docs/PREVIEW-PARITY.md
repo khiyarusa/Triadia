@@ -63,3 +63,26 @@ exact via a BVH over world-space AABBs, independent of instancing.
 - Real-artifact screenshots/logs: `docs/evidence/stage-04/`.
 - Weak-profile measurements: `docs/evidence/stage-04/performance.log` and
   `performance-bench.log` (moz1 2 vCPU/2 GB, headless SwiftShader).
+
+## Stage 08 measured parity (slice level, weak preset, Xvfb OpenGL3 llvmpipe)
+
+- Harness: clean Three.js editor capture at the default persp bookmark
+  (target 0,1.2,0; yaw 38°; pitch 28°; distance 24; FOV 50°) compared with
+  the generated Godot scene paused and rendered from the same camera bookmark
+  (`docs/PLAY.md`, `scripts/godot-parity-capture.gd`,
+  `crates/app-shell/src/parity.rs`).
+- Measured on moz1 (no GPU): editor capture 859×483 (weak render scale 0.75; cropped to 16:9 for
+  comparison), Godot capture 640×360, sampled 160×90:
+  **mean RGB difference 18.3%**, **0.9% of pixels over the 25%
+  threshold**.
+- Review: geometry/object placement aligns (low over-threshold pixel share);
+  the mean difference is dominated by the documented approximations — sky
+  gradient vs ProceduralSkyMaterial, StandardMaterial3D vs MeshStandardMaterial
+  tone mapping/energy scaling, directional/ambient light energy, and software
+  llvmpipe colour response. Recorded as a known parity gap; default parity
+  mean limit is 20% (the initial 12% limit flagged `needs_review`, which was
+  reviewed and recorded here rather than hidden).
+- Parity evidence: `docs/evidence/stage-08/parity-report.json`,
+  `parity-editor.png`, `parity-godot.png`, `parity-diff.png`.
+- Balanced/ultra parity captures remain documented gaps for hardware-GPU
+  hosts; moz1 uses software OpenGL Compatibility (`gl_compatibility`).

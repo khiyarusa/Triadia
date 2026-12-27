@@ -1,0 +1,11 @@
+agent play_test start status=200 pid=1107857 project=proj-532bdeca
+game ready=true
+xdotool window=2097155
+running=true lines=17 perfOverlay=true perfLines=1 lastPerf=TRIADIA_PERF:fps=2:frame_ms=500.0:draw_calls=63:mem_mb=58.3
+replayLines=8
+tweak status=200 persistent=false
+tweak applied in Godot=true
+agent play_test stop status=200 clean=true orphan=false
+IR hash unchanged=true
+agent capture status=200 bytes=144246
+replay events: {"event":"start"} | {"code":87,"event":"key","frame":80,"pressed":true} | {"code":87,"event":"key","frame":96,"pressed":true} | {"code":87,"event":"key","frame":96,"pressed":true} | {"code":87,"event":"key","frame":96,"pressed":true} | {"code":87,"event":"key","frame":96,"pressed":false} | {"code":32,"event":"key","frame":96,"pressed":true} | {"code":32,"event":"key","frame":96,"pressed":false}

@@ -16,7 +16,7 @@ import type {
   ValidationIssue
 } from './types';
 
-export type RightTab = 'inspector' | 'assets' | 'behaviors';
+export type RightTab = 'inspector' | 'assets' | 'behaviors' | 'play';
 
 export interface ConfirmState {
   commands: unknown[];
@@ -76,7 +76,17 @@ export const editor = $state({
   snapVertexEdge: false,
   gizmoSpace: 'world' as 'world' | 'local',
   isolateSelected: false,
-  axisLock: 'all' as 'all' | 'x' | 'y' | 'z'
+  axisLock: 'all' as 'all' | 'x' | 'y' | 'z',
+  playRunning: false,
+  playBusy: false,
+  playPid: 0,
+  playCrashed: false,
+  playResolution: '1280x720',
+  playWeakSimulation: false,
+  playPerfOverlay: true,
+  playRecordReplay: false,
+  playMessageFa: '',
+  playMessageEn: ''
 });
 
 let toastSeq = 1;
@@ -153,7 +163,10 @@ export function loadLayout(): void {
       editor.layout = {
         leftOpen: parsed.leftOpen ?? true,
         rightOpen: parsed.rightOpen ?? true,
-        rightTab: parsed.rightTab === 'assets' || parsed.rightTab === 'behaviors' ? parsed.rightTab : 'inspector'
+        rightTab:
+          parsed.rightTab === 'assets' || parsed.rightTab === 'behaviors' || parsed.rightTab === 'play'
+            ? parsed.rightTab
+            : 'inspector'
       };
       return;
     }

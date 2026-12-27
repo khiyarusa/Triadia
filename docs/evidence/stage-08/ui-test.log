@@ -1,0 +1,10 @@
+$ vitest run
+
+ RUN  v5.1.2 /home/doppel/Triadia/ui
+
+
+ Test Files  3 passed (3)
+      Tests  22 passed (22)
+   Start at  01:21:57
+   Duration  1.12s (import 36%, transform 33%, tests 27%, worker 4%)
+

@@ -1,0 +1,7 @@
+agent play start HTTP 200 pid=1096392
+agent status running=true lines=13
+agent log marker: TRIADIA_LOCALE:en
+agent log excerpt: Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org | WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver. |      at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+agent capture HTTP 200 bytes=144885
+agent stop HTTP 200 clean=true orphan=false
+Play never mutated IR: true

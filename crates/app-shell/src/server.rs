@@ -14,6 +14,7 @@ pub struct AppState {
     pub store: ProjectStore,
     pub ui_dir: PathBuf,
     pub buses: Mutex<BTreeMap<String, CommandBus>>,
+    pub play: Mutex<BTreeMap<String, crate::play::PlaySession>>,
 }
 
 impl AppState {
@@ -24,6 +25,7 @@ impl AppState {
             paths,
             ui_dir,
             buses: Mutex::new(BTreeMap::new()),
+            play: Mutex::new(BTreeMap::new()),
         })
     }
 }
@@ -1073,6 +1075,572 @@ fn handle(mut request: Request, state: &AppState) {
             return;
         }
 
+        if method == Method::Post && action == "play/start" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let resolution = body
+                .get("resolution")
+                .and_then(|v| v.as_str())
+                .unwrap_or("1280x720")
+                .to_string();
+            let weak_simulation = body
+                .get("weakSimulation")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let perf_overlay = body
+                .get("perfOverlay")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let record_replay = body
+                .get("recordReplay")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let actor: Actor = body
+                .get("actor")
+                .cloned()
+                .and_then(|v| serde_json::from_value(v).ok())
+                .unwrap_or_else(Actor::user);
+            let project = {
+                let mut buses = state.buses.lock().unwrap();
+                match ensure_bus(state, &mut buses, &id) {
+                    Ok(bus) => bus.project().clone(),
+                    Err((status, err)) => {
+                        respond_json(request, status, &err);
+                        return;
+                    }
+                }
+            };
+            let project_dir = state.store.project_dir(&id);
+            if let Err(err) = codegen::generate_for_project_dir(&project, &project_dir) {
+                respond_json(request, 422, &json!({"error": err}));
+                return;
+            }
+            let gen_dir = project_dir.join("generated").join("godot");
+            let log_path = project_dir.join(".triadia").join("play.log");
+            let tweaks_path = project_dir.join(".triadia").join("play_tweaks.json");
+            if let Some(parent) = tweaks_path.parent() {
+                let _ = fs::create_dir_all(parent);
+            }
+            let _ = fs::write(&tweaks_path, "{\n  \"tweaks\": {}\n}\n");
+            // Stop any previous session for this project first.
+            let previous = {
+                let mut map = state.play.lock().unwrap();
+                map.remove(&id)
+            };
+            if let Some(prev) = previous {
+                crate::play::stop_play(&prev);
+            }
+            let user_args = vec![format!("--live-tweak-file={}", tweaks_path.display())];
+            let replay_path = project_dir.join(".triadia/play/replay.jsonl");
+            match crate::play::spawn_play(
+                &crate::play::godot_binary_path(),
+                &gen_dir,
+                &log_path,
+                &resolution,
+                weak_simulation,
+                perf_overlay,
+                if record_replay {
+                    Some(replay_path.as_path())
+                } else {
+                    None
+                },
+                &user_args,
+            ) {
+                Ok(session) => {
+                    let info = json!({
+                        "running": true,
+                        "pid": session.pid,
+                        "startedMs": session.started_ms,
+                        "resolution": session.resolution,
+                        "weakSimulation": session.weak_simulation,
+                        "perfOverlay": session.perf_overlay,
+                        "replayPath": session.replay_path.as_ref().map(|p| p.to_string_lossy().to_string()),
+                        "logPath": session.log_path.to_string_lossy(),
+                        "liveTweaks": "non-persistent",
+                    });
+                    state.play.lock().unwrap().insert(id.clone(), session);
+                    log_event(
+                        "info",
+                        "play.start",
+                        &[
+                            ("id", &id),
+                            ("resolution", &resolution),
+                            ("actor", &actor.kind),
+                            ("tool", &actor.tool.clone().unwrap_or_default()),
+                        ],
+                    );
+                    respond_json(request, 200, &json!({ "session": info }));
+                }
+                Err(err) => respond_json(request, 422, &json!({ "error": err })),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "play/stop" {
+            let session = state.play.lock().unwrap().remove(&id);
+            match session {
+                Some(s) => {
+                    let (clean, orphan) = crate::play::stop_play(&s);
+                    let exit_code = s.buffer.lock().unwrap().exit_code;
+                    log_event(
+                        "info",
+                        "play.stop",
+                        &[("id", &id), ("clean", &clean.to_string())],
+                    );
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "stopped": true,
+                            "running": false,
+                            "clean": clean,
+                            "orphan": orphan,
+                            "exitCode": exit_code,
+                        }),
+                    );
+                }
+                None => respond_json(
+                    request,
+                    200,
+                    &json!({"stopped": false, "running": false, "clean": true, "orphan": false}),
+                ),
+            }
+            return;
+        }
+
+        if method == Method::Get && action == "play/status" {
+            let session = state.play.lock().unwrap().get(&id).cloned();
+            let Some(session) = session else {
+                respond_json(
+                    request,
+                    200,
+                    &json!({
+                        "running": false,
+                        "crashed": false,
+                        "lines": [],
+                        "messageFa": "بازی در حال اجرا نیست.",
+                        "messageEn": "Play is not running.",
+                    }),
+                );
+                return;
+            };
+            let mapping_path = state
+                .store
+                .project_dir(&id)
+                .join("generated/godot/mapping.json");
+            let mapping_json = fs::read_to_string(mapping_path).unwrap_or_else(|_| "{}".into());
+            let (lines, running, exit_code, finished_ms, stop_requested) = {
+                let b = session.buffer.lock().unwrap();
+                (
+                    b.lines.clone(),
+                    b.running,
+                    b.exit_code,
+                    b.finished_ms,
+                    b.stop_requested,
+                )
+            };
+            let mapped = crate::play::map_log_lines(&lines, &mapping_json);
+            let crashed = !running && exit_code != Some(0) && !stop_requested;
+            let (crash_fa, crash_en) = crate::play::crash_messages(exit_code);
+            let tail: Vec<_> = mapped
+                .into_iter()
+                .rev()
+                .take(250)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect();
+            let (msg_fa, msg_en) = if running {
+                (
+                    "بازی در حال اجراست.".to_string(),
+                    "Play is running.".to_string(),
+                )
+            } else if crashed {
+                (crash_fa, crash_en)
+            } else {
+                ("بازی متوقف شد.".to_string(), "Play stopped.".to_string())
+            };
+            respond_json(
+                request,
+                200,
+                &json!({
+                    "running": running,
+                    "pid": session.pid,
+                    "startedMs": session.started_ms,
+                    "finishedMs": finished_ms,
+                    "exitCode": exit_code,
+                    "resolution": session.resolution,
+                    "weakSimulation": session.weak_simulation,
+                    "perfOverlay": session.perf_overlay,
+                    "replayPath": session.replay_path.as_ref().map(|p| p.to_string_lossy().to_string()),
+                    "replayLines": session
+                        .replay_path
+                        .as_ref()
+                        .and_then(|p| std::fs::read_to_string(p).ok())
+                        .map(|s| s.lines().count())
+                        .unwrap_or(0),
+                    "crashed": crashed,
+                    "messageFa": msg_fa,
+                    "messageEn": msg_en,
+                    "lines": tail,
+                }),
+            );
+            return;
+        }
+
+        if method == Method::Post && action == "play/focus" {
+            let session = state.play.lock().unwrap().get(&id).cloned();
+            match session {
+                Some(s) if s.buffer.lock().unwrap().running => {
+                    let (focused, note) = crate::play::focus_window(s.pid);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({"focused": focused, "note": note, "pid": s.pid}),
+                    );
+                }
+                _ => respond_json(
+                    request,
+                    200,
+                    &json!({"focused": false, "note": "Play is not running."}),
+                ),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "play/tweak" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let entity_id = body
+                .get("entityId")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let property = body
+                .get("property")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let value = body.get("value").cloned().unwrap_or(Value::Null);
+            let entity_exists = {
+                let mut buses = state.buses.lock().unwrap();
+                match ensure_bus(state, &mut buses, &id) {
+                    Ok(bus) => bus
+                        .project()
+                        .scenes
+                        .iter()
+                        .any(|s| s.nodes.iter().any(|n| n.id == entity_id)),
+                    Err((status, err)) => {
+                        respond_json(request, status, &err);
+                        return;
+                    }
+                }
+            };
+            if !entity_exists {
+                respond_json(
+                    request,
+                    404,
+                    &json!({"error": {"code": "ENTITY_NOT_FOUND", "messageFa": "این جسم در پروژه نیست.", "messageEn": "That entity is not in the project."}}),
+                );
+                return;
+            }
+            match crate::play::write_tweak(
+                &state.store.project_dir(&id),
+                &entity_id,
+                &property,
+                &value,
+            ) {
+                Ok(result) => respond_json(request, 200, &json!({ "tweak": result })),
+                Err(err) => respond_json(request, 422, &json!({"error": err})),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "play/capture" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let language = body
+                .get("language")
+                .and_then(|v| v.as_str())
+                .unwrap_or("en");
+            let move_frames = body
+                .get("moveFrames")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(30)
+                .to_string();
+            let actor: Actor = body
+                .get("actor")
+                .cloned()
+                .and_then(|v| serde_json::from_value(v).ok())
+                .unwrap_or_else(Actor::user);
+            let project = {
+                let mut buses = state.buses.lock().unwrap();
+                match ensure_bus(state, &mut buses, &id) {
+                    Ok(bus) => bus.project().clone(),
+                    Err((status, err)) => {
+                        respond_json(request, status, &err);
+                        return;
+                    }
+                }
+            };
+            let project_dir = state.store.project_dir(&id);
+            if let Err(err) = codegen::generate_for_project_dir(&project, &project_dir) {
+                respond_json(request, 422, &json!({"error": err}));
+                return;
+            }
+            let gen_dir = project_dir.join("generated").join("godot");
+            let script_path = project_dir.join(".triadia/play/godot-capture.gd");
+            if let Some(parent) = script_path.parent() {
+                let _ = fs::create_dir_all(parent);
+            }
+            let _ = fs::write(&script_path, PLAY_CAPTURE_SCRIPT);
+            let stamp = command_bus::now_ms();
+            let out_png = project_dir
+                .join(".triadia/play/captures")
+                .join(format!("capture-{stamp}.png"));
+            match crate::play::run_godot_script(
+                &crate::play::godot_binary_path(),
+                &gen_dir,
+                &script_path,
+                &out_png,
+                1280,
+                720,
+                language,
+                &[move_frames],
+            ) {
+                Ok(log) => {
+                    let bytes = fs::read(&out_png).unwrap_or_default();
+                    use base64::Engine;
+                    let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
+                    log_event(
+                        "info",
+                        "play.capture",
+                        &[
+                            ("id", &id),
+                            ("bytes", &bytes.len().to_string()),
+                            ("actor", &actor.kind),
+                            ("tool", &actor.tool.clone().unwrap_or_default()),
+                        ],
+                    );
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "pngBase64": b64,
+                            "path": out_png.to_string_lossy(),
+                            "width": 1280,
+                            "height": 720,
+                            "bytes": bytes.len(),
+                            "log": log,
+                        }),
+                    );
+                }
+                Err(err) => respond_json(request, 422, &json!({"error": err})),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "play/parity" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            use base64::Engine;
+            let editor_b64 = body
+                .get("editorPngBase64")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let editor_bytes = match base64::engine::general_purpose::STANDARD.decode(editor_b64) {
+                Ok(b) => b,
+                Err(_) => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "PARITY_BAD_BASE64", "messageFa": "تصویر ویرایشگر برای مقایسه خرابه.", "messageEn": "The editor capture for comparison is not valid base64."}}),
+                    );
+                    return;
+                }
+            };
+            let editor_img = match image::load_from_memory_with_format(
+                &editor_bytes,
+                image::ImageFormat::Png,
+            ) {
+                Ok(i) => i,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        422,
+                        &json!({"error": {"code": "PARITY_BAD_PNG", "messageFa": format!("تصویر ویرایشگر خونده نشد: {e}"), "messageEn": format!("The editor PNG could not be decoded: {e}")}}),
+                    );
+                    return;
+                }
+            };
+            let width = editor_img.width().clamp(320, 1920);
+            let height = editor_img.height().clamp(180, 1080);
+            // Crop the editor capture to the generated project's 16:9 aspect
+            // around the centre so camera projection matches Godot exactly.
+            let target_aspect = 16.0 / 9.0;
+            let cur_aspect = width as f64 / height as f64;
+            let cropped = if cur_aspect > target_aspect + 0.005 {
+                let cw = ((height as f64 * target_aspect).round() as u32).min(width);
+                let x0 = (width - cw) / 2;
+                editor_img.crop_imm(x0, 0, cw, height)
+            } else if cur_aspect < target_aspect - 0.005 {
+                let ch = ((width as f64 / target_aspect).round() as u32).min(height);
+                let y0 = (height - ch) / 2;
+                editor_img.crop_imm(0, y0, width, ch)
+            } else {
+                editor_img.clone()
+            };
+            let mut editor_cmp_bytes = Vec::new();
+            {
+                use std::io::Cursor;
+                let _ = cropped.write_to(
+                    &mut Cursor::new(&mut editor_cmp_bytes),
+                    image::ImageFormat::Png,
+                );
+            }
+            // Capture Godot at 640×360 (16:9) to keep the software-GL parity
+            // render inside the weak-host memory budget.
+            let godot_w = 640u32;
+            let godot_h = 360u32;
+            let threshold = body
+                .get("threshold")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(0.25);
+            let mean_limit = body
+                .get("meanLimit")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(0.20);
+            let bookmark = body.get("bookmark").cloned().unwrap_or_else(|| {
+                json!({"mode":"persp","target":[0.0,1.2,0.0],"yawDeg":38.0,"pitchDeg":28.0,"distance":24.0,"fov":50.0})
+            });
+            let target = bookmark
+                .get("target")
+                .and_then(|v| v.as_array())
+                .cloned()
+                .unwrap_or_default();
+            let num =
+                |arr: &[Value], i: usize, d: f64| arr.get(i).and_then(|v| v.as_f64()).unwrap_or(d);
+            let tx = num(&target, 0, 0.0);
+            let ty = num(&target, 1, 1.2);
+            let tz = num(&target, 2, 0.0);
+            let yaw = bookmark
+                .get("yawDeg")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(38.0);
+            let pitch = bookmark
+                .get("pitchDeg")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(28.0);
+            let dist = bookmark
+                .get("distance")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(24.0);
+            let fov = bookmark.get("fov").and_then(|v| v.as_f64()).unwrap_or(50.0);
+            let project = {
+                let mut buses = state.buses.lock().unwrap();
+                match ensure_bus(state, &mut buses, &id) {
+                    Ok(bus) => bus.project().clone(),
+                    Err((status, err)) => {
+                        respond_json(request, status, &err);
+                        return;
+                    }
+                }
+            };
+            let project_dir = state.store.project_dir(&id);
+            if let Err(err) = codegen::generate_for_project_dir(&project, &project_dir) {
+                respond_json(request, 422, &json!({"error": err}));
+                return;
+            }
+            let gen_dir = project_dir.join("generated").join("godot");
+            let parity_dir = project_dir.join(".triadia/parity");
+            if let Some(parent) = parity_dir.parent() {
+                let _ = fs::create_dir_all(parent);
+            }
+            let _ = fs::create_dir_all(&parity_dir);
+            let script_path = parity_dir.join("godot-parity-capture.gd");
+            let _ = fs::write(&script_path, PARITY_CAPTURE_SCRIPT);
+            let godot_png = parity_dir.join("godot-capture.png");
+            let args = vec![
+                format!("{tx}"),
+                format!("{ty}"),
+                format!("{tz}"),
+                format!("{yaw}"),
+                format!("{pitch}"),
+                format!("{dist}"),
+                format!("{fov}"),
+            ];
+            if let Err(err) = crate::play::run_godot_script(
+                &crate::play::godot_binary_path(),
+                &gen_dir,
+                &script_path,
+                &godot_png,
+                godot_w,
+                godot_h,
+                "en",
+                &args,
+            ) {
+                respond_json(request, 422, &json!({"error": err}));
+                return;
+            }
+            let godot_bytes = fs::read(&godot_png).unwrap_or_default();
+            match crate::parity::compare_pngs(
+                &editor_cmp_bytes,
+                &godot_bytes,
+                threshold,
+                mean_limit,
+            ) {
+                Ok(report) => {
+                    let _ = crate::parity::write_diff_png(&report, &parity_dir.join("diff.png"));
+                    let _ = fs::write(
+                        parity_dir.join("report.json"),
+                        serde_json::to_string_pretty(&report).unwrap_or_default(),
+                    );
+                    let godot_b64 = base64::engine::general_purpose::STANDARD.encode(&godot_bytes);
+                    log_event(
+                        "info",
+                        "play.parity",
+                        &[("id", &id), ("verdict", &report.verdict)],
+                    );
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "report": report,
+                            "godotPngBase64": godot_b64,
+                            "godotPath": godot_png.to_string_lossy(),
+                            "diffPath": parity_dir.join("diff.png").to_string_lossy(),
+                        }),
+                    );
+                }
+                Err(err) => respond_json(request, 422, &json!({"error": err})),
+            }
+            return;
+        }
+
         if method == Method::Post && action == "save" {
             respond_json(
                 request,
@@ -1091,6 +1659,9 @@ fn handle(mut request: Request, state: &AppState) {
 
     let _ = request.respond(Response::from_string("not found").with_status_code(404));
 }
+
+const PLAY_CAPTURE_SCRIPT: &str = include_str!("../../../scripts/godot-capture.gd");
+const PARITY_CAPTURE_SCRIPT: &str = include_str!("../../../scripts/godot-parity-capture.gd");
 
 fn parse_query(url: &str) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();

@@ -27,6 +27,8 @@
   import AssetsPanel from './AssetsPanel.svelte';
   import BehaviorsPanel from './BehaviorsPanel.svelte';
   import SceneCanvas from './SceneCanvas.svelte';
+  import PlayPanel from './PlayPanel.svelte';
+  import { togglePlay } from '../lib/play.svelte';
   import { viewportBridge } from '../lib/viewport-bridge';
 
   let { productName }: { productName: string } = $props();
@@ -193,12 +195,14 @@
   const panelTitles: Record<string, TextKey> = {
     inspector: 'editor.inspector',
     assets: 'editor.assets',
-    behaviors: 'editor.behaviors'
+    behaviors: 'editor.behaviors',
+    play: 'play.panel'
   };
   const railTabs = [
     { id: 'inspector', glyph: '◈', label: 'editor.inspector' },
     { id: 'assets', glyph: '▤', label: 'editor.assets' },
-    { id: 'behaviors', glyph: '⚙', label: 'editor.behaviors' }
+    { id: 'behaviors', glyph: '⚙', label: 'editor.behaviors' },
+    { id: 'play', glyph: '▶', label: 'play.panel' }
   ] as const;
 </script>
 
@@ -221,6 +225,16 @@
       </button>
       <button class="icon-btn big" disabled={!editor.history.canRedo || editor.busy} onclick={redo} aria-label={t('common.redo')} title={t('common.redo')}>
         ↷
+      </button>
+      <button
+        class="ghost sm play-toggle"
+        class:active={editor.playRunning}
+        data-play-toggle
+        disabled={editor.playBusy}
+        onclick={togglePlay}
+        title={t('play.panel')}
+      >
+        {editor.playRunning ? `■ ${t('play.stop')}` : `▶ ${t('play.action')}`}
       </button>
       <span class="save-state muted small">
         {editor.busy ? t('editor.applying') : t('editor.saved')}
@@ -285,8 +299,10 @@
             <InspectorPanel />
           {:else if editor.layout.rightTab === 'assets'}
             <AssetsPanel />
-          {:else}
+          {:else if editor.layout.rightTab === 'behaviors'}
             <BehaviorsPanel />
+          {:else}
+            <PlayPanel />
           {/if}
         </aside>
       {/if}
@@ -597,6 +613,11 @@
   .ghost.sm {
     font-size: 12px;
     padding: 4px 8px;
+  }
+
+  .play-toggle.active {
+    border-color: var(--ok);
+    color: var(--ok);
   }
 
   .save-state {

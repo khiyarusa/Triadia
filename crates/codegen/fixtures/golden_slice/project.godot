@@ -7,6 +7,10 @@ config/name="Sample city"
 run/main_scene="res://scenes/scene_e1afb89e_646f_5014_9df6_42e98df968bf.tscn"
 config/features=PackedStringArray("4.8")
 
+[autoload]
+
+PlayTweaks="*res://scripts/live_tweaks.gd"
+
 [display]
 
 window/size/viewport_width=1280

@@ -11,8 +11,8 @@ pub mod gdscript;
 pub mod godot;
 
 use gdscript::{
-    escape_gd, hud_script, CHECKPOINT_GD, COLLECTIBLE_GD, GOAL_TRIGGER_GD, MOVING_PLATFORM_GD,
-    PATROL_ENEMY_GD, PLAYER_CONTROLLER_GD, THIRD_PERSON_CAMERA_GD,
+    escape_gd, hud_script, CHECKPOINT_GD, COLLECTIBLE_GD, GOAL_TRIGGER_GD, LIVE_TWEAKS_GD,
+    MOVING_PLATFORM_GD, PATROL_ENEMY_GD, PLAYER_CONTROLLER_GD, THIRD_PERSON_CAMERA_GD,
 };
 use godot::{
     build_scene, fmt_num, hex_to_rgb, sanitize_scene_filename, CodegenWarning, GeneratedAsset,
@@ -163,6 +163,8 @@ fn build_project_godot(
     out.push_str(&format!("config/name=\"{}\"\n", escape_gd(display_name)));
     out.push_str(&format!("run/main_scene=\"{main_scene_res}\"\n"));
     out.push_str("config/features=PackedStringArray(\"4.8\")\n\n");
+    out.push_str("[autoload]\n\n");
+    out.push_str("PlayTweaks=\"*res://scripts/live_tweaks.gd\"\n\n");
     out.push_str("[display]\n\n");
     out.push_str("window/size/viewport_width=1280\n");
     out.push_str("window/size/viewport_height=720\n");
@@ -274,6 +276,10 @@ fn script_files(project: &Project) -> BTreeMap<String, Vec<u8>> {
         PATROL_ENEMY_GD.as_bytes().to_vec(),
     );
     files.insert("scripts/hud.gd".into(), hud_script(project).into_bytes());
+    files.insert(
+        "scripts/live_tweaks.gd".into(),
+        LIVE_TWEAKS_GD.as_bytes().to_vec(),
+    );
     files.insert("fonts/Vazirmatn-Regular.ttf".into(), VAZIRMATN_TTF.to_vec());
     files.insert("fonts/OFL.txt".into(), VAZIRMATN_OFL.to_vec());
     files

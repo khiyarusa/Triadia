@@ -1,0 +1,17 @@
+created slice project proj-ca4b016a; weak preset commit 200
+Play running pid=1094507 resolution=1280x720 weakSim=false lines=14
+captured play-running-fa.png
+live tweak applied in running Godot: TRIADIA_TWEAK:4dd20cb6-8ed5-5334-99d3-0b782c9a8917.walk_speed=6.5
+live tweak did not mutate IR: true
+captured live-tweak-fa.png
+captured live-tweak-en.png
+focus window: {"focused":true,"note":"Focused Godot window 2097155 (windowfocus)","pid":1094507}
+Stop clean: original pid 1094507 alive=false
+captured play-stopped-fa.png
+crash surfaced: crashed=true exit=null fa=بازی با کد خطای -1 بسته شد؛ لاگ اجرا رو ببین و دوباره امتحان کن.
+captured play-crashed-fa.png
+captured parity-fa.png
+parity verdict=within_documented_parity mean=18.3% over=0.9% sizes editor=859x483 godot=640x360
+captured parity-en.png
+editor console errors: none
+agent Play path IR unchanged: true

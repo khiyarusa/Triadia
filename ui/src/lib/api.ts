@@ -155,6 +155,75 @@ export interface RegistrySearchResponse {
   sources: RegistrySource[];
 }
 
+
+export interface PlayMappedLine {
+  raw: string;
+  severity: string;
+  entityId: string | null;
+  nodePath: string | null;
+  messageFa: string;
+  messageEn: string;
+}
+
+export interface PlayStatus {
+  running: boolean;
+  pid?: number;
+  startedMs?: number;
+  finishedMs?: number;
+  exitCode?: number | null;
+  resolution?: string;
+  weakSimulation?: boolean;
+  perfOverlay?: boolean;
+  replayPath?: string | null;
+  replayLines?: number;
+  crashed: boolean;
+  messageFa: string;
+  messageEn: string;
+  lines: PlayMappedLine[];
+}
+
+export interface PlayStartResponse {
+  session: {
+    running: boolean;
+    pid: number;
+    startedMs: number;
+    resolution: string;
+    weakSimulation: boolean;
+    logPath: string;
+  };
+}
+
+export interface PlayCaptureResponse {
+  pngBase64: string;
+  path: string;
+  width: number;
+  height: number;
+  bytes: number;
+  log: string;
+}
+
+export interface ParityReport {
+  editorSize: [number, number];
+  godotSize: [number, number];
+  sampleSize: [number, number];
+  meanDifference: number;
+  maxDifference: number;
+  percentOverThreshold: number;
+  threshold: number;
+  meanLimit: number;
+  verdict: string;
+  summaryFa: string;
+  summaryEn: string;
+  diffPngBase64: string;
+}
+
+export interface PlayParityResponse {
+  report: ParityReport;
+  godotPngBase64: string;
+  godotPath: string;
+  diffPath: string;
+}
+
 export const api = {
   health: () => request<Health>('/api/health'),
   logs: () => request<{ lines: string[] }>('/api/logs'),
@@ -188,6 +257,42 @@ export const api = {
       hash: string;
       audit: AuditEntry[];
     }>(`/api/projects/${id}/undo`),
+  playStart: (
+    id: string,
+    payload: {
+      resolution?: string;
+      weakSimulation?: boolean;
+      perfOverlay?: boolean;
+      recordReplay?: boolean;
+      actor?: unknown;
+    }
+  ) => post<PlayStartResponse>(`/api/projects/${id}/play/start`, payload),
+  playStop: (id: string) => post<{ stopped: boolean; clean: boolean; orphan: boolean }>(`/api/projects/${id}/play/stop`),
+  playStatus: (id: string) => request<PlayStatus>(`/api/projects/${id}/play/status`),
+  playFocus: (id: string) =>
+    post<{ focused: boolean; note: string; pid?: number }>(`/api/projects/${id}/play/focus`),
+  playTweak: (
+    id: string,
+    payload: { entityId: string; property: string; value: number | boolean }
+  ) => post<{ tweak: { applied: boolean; persistent: boolean; noteFa: string; noteEn: string } }>(`/api/projects/${id}/play/tweak`, payload),
+  playCapture: (id: string, payload?: { language?: string; moveFrames?: number }) =>
+    post<PlayCaptureResponse>(`/api/projects/${id}/play/capture`, payload ?? {}),
+  playParity: (
+    id: string,
+    payload: {
+      editorPngBase64: string;
+      bookmark?: {
+        mode: string;
+        target: [number, number, number];
+        yawDeg: number;
+        pitchDeg: number;
+        distance: number;
+        fov: number;
+      };
+      threshold?: number;
+      meanLimit?: number;
+    }
+  ) => post<PlayParityResponse>(`/api/projects/${id}/play/parity`, payload),
   registrySearch: (q: string, source = 'all', kind = 'all') =>
     request<RegistrySearchResponse>(
       `/api/registry/search?q=${encodeURIComponent(q)}&source=${encodeURIComponent(source)}&kind=${encodeURIComponent(kind)}&limit=20`

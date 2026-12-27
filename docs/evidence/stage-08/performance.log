@@ -1,0 +1,2 @@
+Play start from editor button to Godot logs visible: 7804 ms (moz1, 960x540/1280x720 preset)
+parity capture+diff via editor UI: 6754 ms; Godot capture + Rust diff on moz1
