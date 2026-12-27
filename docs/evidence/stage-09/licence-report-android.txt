@@ -1,0 +1,10 @@
+Triadia — Licence and provenance report
+Project: Final slice / بستهٔ نهایی
+IR version: 1
+Engine: Godot Engine 4.8-stable — MIT licence (engine, Play and export runtime)
+Fonts: Vazirmatn v33.003 — SIL Open Font License 1.1 (bundled fa/en font)
+Assets: 0
+
+Warnings: none
+
+Export gate: clear

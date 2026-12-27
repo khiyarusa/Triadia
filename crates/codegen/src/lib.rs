@@ -226,6 +226,7 @@ fn build_project_godot(
         Preset::Ultra => "forward_plus",
     };
     out.push_str(&format!("renderer/rendering_method=\"{method}\"\n"));
+    out.push_str("textures/vram_compression/import_etc2_astc=true\n");
     let clear = project
         .scenes
         .first()

@@ -1,0 +1,65 @@
+use app_shell::export::{snapshot, start_export_job};
+use ir::types::Preset;
+use std::fs;
+use std::path::PathBuf;
+use std::thread;
+use std::time::Duration;
+
+fn copy_dir(src: &std::path::Path, dst: &std::path::Path) -> std::io::Result<()> {
+    fs::create_dir_all(dst)?;
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let path = entry.path();
+        let target = dst.join(entry.file_name());
+        if path.is_dir() {
+            copy_dir(&path, &target)?;
+        } else {
+            fs::copy(&path, &target)?;
+        }
+    }
+    Ok(())
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let target = args.get(1).cloned().unwrap_or_else(|| "windows".into());
+    let out_dir = PathBuf::from(args.get(2).cloned().unwrap_or_else(|| "dist/export".into()));
+    let mut project = ir::slice_project("proj-ci-export", "برش نهایی", "Slice export");
+    project.settings.preset = Preset::Weak;
+    project.settings.export.windows.name = "slice".into();
+    project.settings.export.windows.version = "0.1.0".into();
+    project.settings.export.android.name = "slice".into();
+    project.settings.export.android.package_id = "com.triadia.slice".into();
+    project.settings.export.android.version = "0.1.0".into();
+    let work = std::env::temp_dir().join(format!("triadia-ci-export-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&work);
+    fs::create_dir_all(work.join("assets")).unwrap();
+    let job = start_export_job(project, work.clone(), &target);
+    let snap = loop {
+        let s = snapshot(&job);
+        if s.status != "running" {
+            break s;
+        }
+        thread::sleep(Duration::from_millis(250));
+    };
+    if snap.status != "done" {
+        eprintln!("export failed: {:?}", snap.error);
+        std::process::exit(1);
+    }
+    let result = snap.result.expect("result");
+    copy_dir(std::path::Path::new(&result.output_dir), &out_dir).unwrap();
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&serde_json::json!({
+            "target": result.target,
+            "artifactPath": result.artifact_path,
+            "outputDir": result.output_dir,
+            "copiedTo": out_dir,
+            "totalBytes": result.size_report.total_bytes,
+            "licenceReport": result.licence_report_path,
+            "files": result.files,
+        }))
+        .unwrap()
+    );
+    let _ = fs::remove_dir_all(&work);
+}

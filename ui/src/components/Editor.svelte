@@ -28,6 +28,7 @@
   import BehaviorsPanel from './BehaviorsPanel.svelte';
   import SceneCanvas from './SceneCanvas.svelte';
   import PlayPanel from './PlayPanel.svelte';
+  import ExportPanel from './ExportPanel.svelte';
   import { togglePlay } from '../lib/play.svelte';
   import { viewportBridge } from '../lib/viewport-bridge';
 
@@ -196,13 +197,15 @@
     inspector: 'editor.inspector',
     assets: 'editor.assets',
     behaviors: 'editor.behaviors',
-    play: 'play.panel'
+    play: 'play.panel',
+    export: 'export.panel'
   };
   const railTabs = [
     { id: 'inspector', glyph: '◈', label: 'editor.inspector' },
     { id: 'assets', glyph: '▤', label: 'editor.assets' },
     { id: 'behaviors', glyph: '⚙', label: 'editor.behaviors' },
-    { id: 'play', glyph: '▶', label: 'play.panel' }
+    { id: 'play', glyph: '▶', label: 'play.panel' },
+    { id: 'export', glyph: '⇩', label: 'export.panel' }
   ] as const;
 </script>
 
@@ -301,8 +304,10 @@
             <AssetsPanel />
           {:else if editor.layout.rightTab === 'behaviors'}
             <BehaviorsPanel />
-          {:else}
+          {:else if editor.layout.rightTab === 'play'}
             <PlayPanel />
+          {:else}
+            <ExportPanel />
           {/if}
         </aside>
       {/if}

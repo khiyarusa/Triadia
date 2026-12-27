@@ -224,6 +224,80 @@ export interface PlayParityResponse {
   diffPath: string;
 }
 
+
+export interface ExportLogLine {
+  level: string;
+  messageFa: string;
+  messageEn: string;
+  raw?: string | null;
+}
+
+export interface BuildSizeEntry {
+  category: string;
+  bytes: number;
+  percent: number;
+  hintFa: string;
+  hintEn: string;
+}
+
+export interface BuildSizeReport {
+  totalBytes: number;
+  entries: BuildSizeEntry[];
+  notesFa: string;
+  notesEn: string;
+}
+
+export interface ExportArtifactFile {
+  name: string;
+  path: string;
+  bytes: number;
+  sha256?: string;
+}
+
+export interface ExportResult {
+  target: string;
+  outputDir: string;
+  artifactPath: string;
+  version: string;
+  packageId: string;
+  buildName: string;
+  files: ExportArtifactFile[];
+  sizeReport: BuildSizeReport;
+  licenceReportPath: string;
+  licenceJsonPath: string;
+  reportJsonPath?: string;
+  artifactSha256?: string;
+  verificationFa?: string;
+  verificationEn?: string;
+  unsignedNoteFa: string | null;
+  unsignedNoteEn: string | null;
+  testSignedNoteFa: string | null;
+  testSignedNoteEn: string | null;
+  logPath: string;
+  testedNoteFa: string;
+  testedNoteEn: string;
+}
+
+export interface ExportJobError {
+  code: string;
+  messageFa: string;
+  messageEn: string;
+  suggestionFa: string;
+  suggestionEn: string;
+}
+
+export interface ExportSnapshot {
+  jobId: string;
+  projectId: string;
+  target: string;
+  status: 'running' | 'done' | 'error' | 'cancelled';
+  startedMs: number;
+  finishedMs: number | null;
+  lines: ExportLogLine[];
+  result: ExportResult | null;
+  error: ExportJobError | null;
+}
+
 export const api = {
   health: () => request<Health>('/api/health'),
   logs: () => request<{ lines: string[] }>('/api/logs'),
@@ -257,6 +331,23 @@ export const api = {
       hash: string;
       audit: AuditEntry[];
     }>(`/api/projects/${id}/undo`),
+  exportStart: (
+    id: string,
+    target: 'windows' | 'android',
+    actor?: unknown,
+    confirmed = false
+  ) =>
+    post<{ job: ExportSnapshot }>(`/api/projects/${id}/export/start`, {
+      target,
+      actor,
+      confirmed
+    }),
+  exportStatus: (id: string) =>
+    request<{ job: ExportSnapshot | null; last: Record<string, unknown> | null }>(
+      `/api/projects/${id}/export/status`
+    ),
+  exportCancel: (id: string) =>
+    post<{ cancelled: boolean; job: ExportSnapshot | null }>(`/api/projects/${id}/export/cancel`),
   playStart: (
     id: string,
     payload: {

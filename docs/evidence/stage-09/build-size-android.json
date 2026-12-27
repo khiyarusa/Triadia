@@ -1,0 +1,49 @@
+{
+  "totalBytes": 77880635,
+  "entries": [
+    {
+      "category": "Native engine libraries (lib/)",
+      "bytes": 71313536,
+      "percent": 91.57,
+      "hintFa": "کتابخانه‌های موتور Godot برای ARM64؛ با حذف معماری‌های اضافه می‌تونی حجم رو کم کنی.",
+      "hintEn": "Godot engine libraries for ARM64; dropping extra architectures reduces size."
+    },
+    {
+      "category": "Android bytecode (classes.dex)",
+      "bytes": 6193276,
+      "percent": 7.95,
+      "hintFa": "کد جاوا اندروید قالب گودو.",
+      "hintEn": "Godot template Android Java bytecode."
+    },
+    {
+      "category": "Game data & assets pack (assets/)",
+      "bytes": 148004,
+      "percent": 0.19,
+      "hintFa": "داده‌های بازی داخل APK؛ کوچک‌کردن بافت‌ها و فشرده‌کردن صداها بیشترین اثر رو داره.",
+      "hintEn": "Game data inside the APK; resizing textures and compressing audio has the biggest effect."
+    },
+    {
+      "category": "Icons & Android resources (res/)",
+      "bytes": 115602,
+      "percent": 0.15,
+      "hintFa": "آیکون‌ها و منابع اندروید.",
+      "hintEn": "Android icons and resources."
+    },
+    {
+      "category": "Other",
+      "bytes": 81409,
+      "percent": 0.1,
+      "hintFa": "سایر فایل‌های بسته.",
+      "hintEn": "Other package files."
+    },
+    {
+      "category": "APK signature (META-INF/)",
+      "bytes": 28808,
+      "percent": 0.04,
+      "hintFa": "امضای دیجیتال بسته.",
+      "hintEn": "Package signature."
+    }
+  ],
+  "notesFa": "گزارش حجم APK بر اساس محتوای واقعی بسته؛ بسته با کلید تست امضا شده و برای انتشار فروشگاهی نیست.",
+  "notesEn": "APK size report from the real package contents; signed with a test key and not for store publishing."
+}

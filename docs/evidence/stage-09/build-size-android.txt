@@ -1,0 +1,11 @@
+Build size report — slice (android)
+Total: 77880635 bytes
+- Native engine libraries (lib/): 71313536 bytes (91.6%)
+- Android bytecode (classes.dex): 6193276 bytes (8.0%)
+- Game data & assets pack (assets/): 148004 bytes (0.2%)
+- Icons & Android resources (res/): 115602 bytes (0.1%)
+- Other: 81409 bytes (0.1%)
+- APK signature (META-INF/): 28808 bytes (0.0%)
+
+گزارش حجم APK بر اساس محتوای واقعی بسته؛ بسته با کلید تست امضا شده و برای انتشار فروشگاهی نیست.
+APK size report from the real package contents; signed with a test key and not for store publishing.

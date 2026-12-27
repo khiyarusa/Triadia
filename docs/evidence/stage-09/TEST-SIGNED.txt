@@ -1,0 +1,3 @@
+TEST-SIGNED APK — این بستهٔ APK فقط با کلید تست/دیباگ امضا شده و برای آزمایش محلی‌ست؛ برای انتشار در فروشگاه باید با کلید انتشار خودت امضا کنی.
+
+TEST-SIGNED APK — This APK is signed with a debug/test key for local testing only; sign with your own release key before store publishing.

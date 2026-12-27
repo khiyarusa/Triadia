@@ -1,0 +1,14 @@
+{
+  "totalBytes": 104564888,
+  "entries": [
+    {
+      "category": "Executable / engine template",
+      "bytes": 104564888,
+      "percent": 100.0,
+      "hintFa": "موتور Godot داخل فایل اجراییه و معمولاً قابل کوچک‌شدن نیست.",
+      "hintEn": "The Godot engine lives in the executable and is usually not reducible."
+    }
+  ],
+  "notesFa": "گزارش حجم خروجی ویندوز؛ پوشهٔ خروجی شامل اجرایی، بستهٔ داده و گزارش مجوزهاست.",
+  "notesEn": "Windows build size report; the output folder contains the executable, data pack and licence report."
+}

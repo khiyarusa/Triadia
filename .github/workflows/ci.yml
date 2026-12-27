@@ -93,6 +93,75 @@ jobs:
           TRIADIA_REQUIRE_GODOT: "1"
         run: cargo test -p codegen --tests -- --nocapture
 
+  export-slice:
+    name: Export Windows build and Android test APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.92.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: rust-${{ hashFiles('Cargo.lock') }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Cache pinned Godot binary and templates
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/triadia/tools/godot-4.8-stable
+            ~/.local/share/godot/export_templates/4.8.stable
+          key: godot-4.8-stable-export-linux
+      - run: bash scripts/fetch-godot.sh --templates || true
+      - name: Ensure Godot templates present
+        run: |
+          test -f ~/.local/share/godot/export_templates/4.8.stable/version.txt
+          test -f ~/.local/share/godot/export_templates/4.8.stable/windows_release_x86_64.exe
+          test -f ~/.local/share/godot/export_templates/4.8.stable/android_debug.apk
+      - name: Ensure Android SDK API 36
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "TRIADIA_ANDROID_SDK=$SDK" >> "$GITHUB_ENV"
+          if [ -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" --licenses > /dev/null 2>&1 || true
+            "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" "platforms;android-36" "build-tools;36.1.0" > /dev/null 2>&1 || true
+          fi
+      - name: Export Windows build
+        run: cargo run -p app-shell --example export_slice -- windows dist/export-windows
+      - name: Export Android test APK
+        run: cargo run -p app-shell --example export_slice -- android dist/export-android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: triadia-slice-windows
+          path: dist/export-windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: triadia-slice-android
+          path: dist/export-android
+
+  windows-clean-run:
+    name: Clean-machine Windows build run (no Godot installed)
+    runs-on: windows-latest
+    needs: [export-slice]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: triadia-slice-windows
+          path: winbuild
+      - name: Run exported exe standalone
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path winbuild -Recurse -Filter *.exe | Where-Object { $_.Name -notlike "*console*" } | Select-Object -First 1
+          if (-not $exe) { throw "exported exe missing" }
+          Write-Host "Running $($exe.FullName)"
+          $out = & $exe.FullName --headless --quit-after 40 2>&1 | Out-String
+          Write-Host $out
+          if ($LASTEXITCODE -ne 0) { throw "exported build exited $LASTEXITCODE" }
+          if ($out -match "SCRIPT ERROR|ERROR:") { throw "exported build reported runtime errors" }
+
   windows-artifact:
     name: Windows app-shell artifact
     runs-on: windows-latest

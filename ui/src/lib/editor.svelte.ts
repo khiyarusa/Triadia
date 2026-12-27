@@ -16,7 +16,7 @@ import type {
   ValidationIssue
 } from './types';
 
-export type RightTab = 'inspector' | 'assets' | 'behaviors' | 'play';
+export type RightTab = 'inspector' | 'assets' | 'behaviors' | 'play' | 'export';
 
 export interface ConfirmState {
   commands: unknown[];
@@ -164,7 +164,10 @@ export function loadLayout(): void {
         leftOpen: parsed.leftOpen ?? true,
         rightOpen: parsed.rightOpen ?? true,
         rightTab:
-          parsed.rightTab === 'assets' || parsed.rightTab === 'behaviors' || parsed.rightTab === 'play'
+          parsed.rightTab === 'assets' ||
+          parsed.rightTab === 'behaviors' ||
+          parsed.rightTab === 'play' ||
+          parsed.rightTab === 'export'
             ? parsed.rightTab
             : 'inspector'
       };

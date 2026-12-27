@@ -215,6 +215,23 @@ pub fn catalogue() -> Vec<ToolSpec> {
             caps_en: "1280×720 capture; clean process-tree stop".into(),
         },
         ToolSpec {
+            id: "export_build".into(),
+            name_fa: "گرفتن خروجی بازی".into(),
+            name_en: "Export game build".into(),
+            summary_fa: "از IR جاری خروجی ویندوز یا APK آزمایشی اندروید می‌گیرد؛ اول مجوزها و بودجه را بررسی می‌کند و IR را تغییر نمی‌دهد.".into(),
+            summary_en: "Exports a Windows build or Android test APK from the current IR after licence/budget gates; never mutates IR.".into(),
+            inputs: vec![
+                input("target", "enum(windows,android)", true, "هدف خروجی", "Export target"),
+                input("version", "string semver", false, "نسخه", "Version"),
+            ],
+            outputs: vec!["artifactPath".into(), "licenceReport".into(), "sizeReport".into()],
+            cost_estimate_tokens: 20,
+            confirmation: ConfirmationClass::Broad,
+            command_kinds: vec!["setExportSettings".into()],
+            caps_fa: "قالب‌های پین‌شدهٔ ۴٫۸؛ APK با کلید تست".into(),
+            caps_en: "Pinned 4.8 templates; test-signed APK".into(),
+        },
+        ToolSpec {
             id: "query_scene".into(),
             name_fa: "پرسش از صحنه".into(),
             name_en: "Query scene".into(),

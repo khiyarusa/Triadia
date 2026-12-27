@@ -1,4 +1,5 @@
 pub mod datadir;
+pub mod export;
 pub mod logging;
 pub mod parity;
 pub mod play;

@@ -15,6 +15,7 @@ pub struct AppState {
     pub ui_dir: PathBuf,
     pub buses: Mutex<BTreeMap<String, CommandBus>>,
     pub play: Mutex<BTreeMap<String, crate::play::PlaySession>>,
+    pub exports: Mutex<BTreeMap<String, crate::export::ExportJob>>,
 }
 
 impl AppState {
@@ -26,6 +27,7 @@ impl AppState {
             ui_dir,
             buses: Mutex::new(BTreeMap::new()),
             play: Mutex::new(BTreeMap::new()),
+            exports: Mutex::new(BTreeMap::new()),
         })
     }
 }
@@ -1638,6 +1640,139 @@ fn handle(mut request: Request, state: &AppState) {
                 }
                 Err(err) => respond_json(request, 422, &json!({"error": err})),
             }
+            return;
+        }
+
+        if method == Method::Post && action == "export/start" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let target = body
+                .get("target")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            if target != "windows" && target != "android" {
+                respond_json(
+                    request,
+                    400,
+                    &json!({"error": {"code": "EXPORT_BAD_TARGET", "messageFa": "هدف خروجی باید windows یا android باشه.", "messageEn": "Export target must be windows or android."}}),
+                );
+                return;
+            }
+            let project = {
+                let mut buses = state.buses.lock().unwrap();
+                match ensure_bus(state, &mut buses, &id) {
+                    Ok(bus) => bus.project().clone(),
+                    Err((status, err)) => {
+                        respond_json(request, status, &err);
+                        return;
+                    }
+                }
+            };
+            let actor: Actor = body
+                .get("actor")
+                .cloned()
+                .and_then(|v| serde_json::from_value(v).ok())
+                .unwrap_or_else(Actor::user);
+            let confirmed = body
+                .get("confirmed")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            if actor.kind == "agent" && !confirmed {
+                respond_json(
+                    request,
+                    409,
+                    &json!({"error": {
+                        "code": "CONFIRMATION_REQUIRED",
+                        "messageFa": "ایجنت برای ساختن خروجی باید اول از کاربر تأیید بگیره.",
+                        "messageEn": "The agent needs the user's confirmation before starting an export."
+                    }}),
+                );
+                return;
+            }
+            let project_dir = state.store.project_dir(&id);
+            let existing = crate::export::existing_output_dir(&project, &project_dir, &target);
+            if existing.exists() && !confirmed {
+                respond_json(
+                    request,
+                    409,
+                    &json!({"error": {
+                    "code": "CONFIRMATION_REQUIRED",
+                    "messageFa": "برای این هدف از قبل خروجی وجود داره؛ برای جایگزینی دوباره تأیید کن.",
+                    "messageEn": "A build already exists for this target; confirm to overwrite it."
+                }, "existing": existing.to_string_lossy()}),
+                );
+                return;
+            }
+            let job = crate::export::start_export_job(project, project_dir, &target);
+            let snap = crate::export::snapshot(&job);
+            {
+                let mut map = state.exports.lock().unwrap();
+                if let Some(prev) = map.insert(id.clone(), job) {
+                    crate::export::cancel_export(&prev);
+                }
+            }
+            log_event(
+                "info",
+                "export.start",
+                &[
+                    ("id", &id),
+                    ("target", &target),
+                    ("actor", &actor.kind),
+                    ("tool", &actor.tool.clone().unwrap_or_default()),
+                    ("job", &snap.job_id),
+                ],
+            );
+            respond_json(request, 200, &json!({ "job": snap }));
+            return;
+        }
+
+        if method == Method::Get && action == "export/status" {
+            let snap = state
+                .exports
+                .lock()
+                .unwrap()
+                .get(&id)
+                .map(crate::export::snapshot);
+            let last = {
+                let mut buses = state.buses.lock().unwrap();
+                match ensure_bus(state, &mut buses, &id) {
+                    Ok(bus) => {
+                        let p = bus.project();
+                        serde_json::json!({
+                            "windows": crate::export::latest_result_json(p, &state.store.project_dir(&id), "windows"),
+                            "android": crate::export::latest_result_json(p, &state.store.project_dir(&id), "android"),
+                        })
+                    }
+                    Err(_) => Value::Null,
+                }
+            };
+            respond_json(request, 200, &json!({ "job": snap, "last": last }));
+            return;
+        }
+
+        if method == Method::Post && action == "export/cancel" {
+            let snap = {
+                let map = state.exports.lock().unwrap();
+                match map.get(&id) {
+                    Some(job) => {
+                        crate::export::cancel_export(job);
+                        Some(crate::export::snapshot(job))
+                    }
+                    None => None,
+                }
+            };
+            respond_json(
+                request,
+                200,
+                &json!({"cancelled": snap.is_some(), "job": snap}),
+            );
             return;
         }
 
