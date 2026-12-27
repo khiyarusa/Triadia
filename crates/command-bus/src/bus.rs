@@ -1,7 +1,9 @@
 use crate::audit::{AuditEntry, AuditLog};
-use crate::command::{component_type_name, Command};
+use crate::command::{component_type_name, Command, TerrainGridTile};
 use crate::diff::{compute_diff, Diff};
 use crate::error::{BusError, BusResult};
+use base64::Engine;
+use ir::terrain::*;
 use ir::types::*;
 use ir::validate::{has_errors, validate_project, IssueSeverity, ValidationIssue};
 use serde::{Deserialize, Serialize};
@@ -1542,5 +1544,562 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
             }
             Ok(vec![Command::RestoreComponents { entries }])
         }
+        Command::CreateTerrain {
+            scene_id,
+            resolution,
+            size,
+            height_scale,
+            seed,
+        } => {
+            let si = scene_index(project, scene_id.as_deref())?;
+            if project.scenes[si].terrain.is_some() {
+                return Err(terrain_cmd_error(
+                    "TERRAIN_EXISTS",
+                    "این صحنه از قبل زمین داره؛ اول زمین قبلی رو پاک کن.",
+                    "This scene already has a terrain; delete the old one first.",
+                ));
+            }
+            if !(TERRAIN_MIN_RES..=TERRAIN_MAX_RES).contains(resolution) {
+                return Err(terrain_cmd_error(
+                    "TERRAIN_RESOLUTION",
+                    &format!("رزولوشن زمین باید بین {TERRAIN_MIN_RES} تا {TERRAIN_MAX_RES} باشه."),
+                    &format!(
+                        "Terrain resolution must be between {TERRAIN_MIN_RES} and {TERRAIN_MAX_RES}."
+                    ),
+                ));
+            }
+            let terrain = Terrain::flat(*resolution, *size, *height_scale, *seed);
+            project.scenes[si].terrain = Some(terrain);
+            Ok(vec![Command::RestoreTerrain {
+                scene_id: Some(project.scenes[si].id.clone()),
+                terrain: None,
+            }])
+        }
+        Command::DeleteTerrain { scene_id } => {
+            let si = scene_index(project, scene_id.as_deref())?;
+            let old = project.scenes[si].terrain.take().ok_or_else(|| {
+                terrain_cmd_error(
+                    "NO_TERRAIN",
+                    "این صحنه زمینی برای حذف نداره.",
+                    "This scene has no terrain to delete.",
+                )
+            })?;
+            Ok(vec![Command::RestoreTerrain {
+                scene_id: Some(project.scenes[si].id.clone()),
+                terrain: Some(old),
+            }])
+        }
+        Command::TerrainSculpt { scene_id, stroke } => {
+            let si = scene_index(project, scene_id.as_deref())?;
+            let scene_ref = &mut project.scenes[si];
+            let scene_id_value = scene_ref.id.clone();
+            let terrain = scene_ref.terrain.as_mut().ok_or_else(no_terrain_error)?;
+            let before_heights = terrain.heights().map_err(terrain_cmd_error_ptr)?;
+            let resolution = terrain.resolution;
+            apply_sculpt(terrain, stroke).map_err(terrain_cmd_error_ptr)?;
+            let after_heights = terrain.heights().map_err(terrain_cmd_error_ptr)?;
+            let inverse =
+                height_tile_inverse(&scene_id_value, resolution, &before_heights, &after_heights)?;
+            Ok(vec![inverse])
+        }
+        Command::TerrainPaint { scene_id, stroke } => {
+            let si = scene_index(project, scene_id.as_deref())?;
+            let scene_ref = &mut project.scenes[si];
+            let scene_id_value = scene_ref.id.clone();
+            let terrain = scene_ref.terrain.as_mut().ok_or_else(no_terrain_error)?;
+            let layers = terrain.layers.len();
+            let resolution = terrain.resolution;
+            let before = terrain.splat(layers).map_err(terrain_cmd_error_ptr)?;
+            apply_paint(terrain, stroke).map_err(terrain_cmd_error_ptr)?;
+            let after = terrain.splat(layers).map_err(terrain_cmd_error_ptr)?;
+            let inverse = u8_tile_inverse(
+                &scene_id_value,
+                "splat",
+                resolution,
+                layers as u32,
+                &before,
+                &after,
+            )?;
+            Ok(vec![inverse])
+        }
+        Command::TerrainHoleBrush {
+            scene_id,
+            dabs,
+            hole,
+        } => {
+            let si = scene_index(project, scene_id.as_deref())?;
+            let scene_ref = &mut project.scenes[si];
+            let scene_id_value = scene_ref.id.clone();
+            let terrain = scene_ref.terrain.as_mut().ok_or_else(no_terrain_error)?;
+            let resolution = terrain.resolution;
+            let before = terrain.holes().map_err(terrain_cmd_error_ptr)?;
+            apply_hole_brush(terrain, dabs, *hole).map_err(terrain_cmd_error_ptr)?;
+            let after = terrain.holes().map_err(terrain_cmd_error_ptr)?;
+            let inverse =
+                u8_tile_inverse(&scene_id_value, "holes", resolution, 1, &before, &after)?;
+            Ok(vec![inverse])
+        }
+        Command::TerrainFlattenPad {
+            scene_id,
+            center,
+            radius,
+            blend_radius,
+            target_height,
+            node_id,
+        } => {
+            let si = scene_index(project, scene_id.as_deref())?;
+            let scene_ref = &mut project.scenes[si];
+            let scene_id_value = scene_ref.id.clone();
+            if !radius.is_finite() || !blend_radius.is_finite() {
+                return Err(terrain_cmd_error(
+                    "TERRAIN_PAD",
+                    "شعاع و حاشیهٔ پد باید عدد معتبر باشن.",
+                    "Pad radius and blend radius must be finite numbers.",
+                ));
+            }
+            let computed_center = if let Some(c) = center {
+                *c
+            } else if let Some(nid) = node_id {
+                let node = scene_ref
+                    .nodes
+                    .iter()
+                    .find(|n| &n.id == nid)
+                    .ok_or_else(|| node_not_found(nid))?;
+                let mut pos = node.transform.position;
+                let mut parent = node.parent_id.clone();
+                let mut guard = 0usize;
+                while let Some(pid) = parent {
+                    guard += 1;
+                    if guard > scene_ref.nodes.len() + 1 {
+                        break;
+                    }
+                    if let Some(p) = scene_ref.nodes.iter().find(|n| n.id == pid) {
+                        pos[0] += p.transform.position[0];
+                        pos[1] += p.transform.position[1];
+                        pos[2] += p.transform.position[2];
+                        parent = p.parent_id.clone();
+                    } else {
+                        break;
+                    }
+                }
+                [pos[0], pos[2]]
+            } else {
+                return Err(terrain_cmd_error(
+                    "TERRAIN_PAD",
+                    "برای پد تسطیح یا مرکز یا یک جسم انتخاب‌شده لازمه.",
+                    "A flatten pad needs a centre or a selected entity.",
+                ));
+            };
+            let target_m = if let Some(h) = target_height {
+                *h
+            } else if let Some(nid) = node_id {
+                let node = scene_ref
+                    .nodes
+                    .iter()
+                    .find(|n| &n.id == nid)
+                    .ok_or_else(|| node_not_found(nid))?;
+                node.transform.position[1]
+            } else {
+                0.0
+            };
+            if !target_m.is_finite() || !computed_center[0].is_finite() {
+                return Err(terrain_cmd_error(
+                    "TERRAIN_PAD",
+                    "ارتفاع یا مرکز پد معتبر نیست.",
+                    "Pad height or centre is not a finite number.",
+                ));
+            }
+            let scene_ref = &mut project.scenes[si];
+            let terrain = scene_ref.terrain.as_mut().ok_or_else(no_terrain_error)?;
+            let before_heights = terrain.heights().map_err(terrain_cmd_error_ptr)?;
+            let resolution = terrain.resolution;
+            let normalized = flatten_pad_target(terrain, target_m);
+            flatten_pad(terrain, computed_center, *radius, *blend_radius, normalized)
+                .map_err(terrain_cmd_error_ptr)?;
+            let after_heights = terrain.heights().map_err(terrain_cmd_error_ptr)?;
+            let inverse =
+                height_tile_inverse(&scene_id_value, resolution, &before_heights, &after_heights)?;
+            Ok(vec![inverse])
+        }
+        Command::TerrainGenerate {
+            scene_id,
+            preset,
+            seed,
+            amplitude,
+            erosion_passes,
+        } => {
+            let si = scene_index(project, scene_id.as_deref())?;
+            let scene_ref = &mut project.scenes[si];
+            let scene_id_value = scene_ref.id.clone();
+            let before_terrain = scene_ref.terrain.clone().ok_or_else(no_terrain_error)?;
+            let terrain = scene_ref.terrain.as_mut().expect("checked terrain");
+            generate_terrain(terrain, preset, *seed, *amplitude, *erosion_passes)
+                .map_err(terrain_cmd_error_ptr)?;
+            Ok(vec![Command::RestoreTerrain {
+                scene_id: Some(scene_id_value),
+                terrain: Some(before_terrain),
+            }])
+        }
+        Command::TerrainSetLayers { scene_id, layers } => {
+            let si = scene_index(project, scene_id.as_deref())?;
+            let scene_ref = &mut project.scenes[si];
+            let scene_id_value = scene_ref.id.clone();
+            let before_terrain = scene_ref.terrain.clone().ok_or_else(no_terrain_error)?;
+            if layers.is_empty() || layers.len() > TERRAIN_MAX_LAYERS {
+                return Err(terrain_cmd_error(
+                    "TERRAIN_LAYER_COUNT",
+                    "زمین باید بین ۱ تا ۸ لایه رنگ داشته باشه.",
+                    "Terrain must have between 1 and 8 paint layers.",
+                ));
+            }
+            let terrain = scene_ref.terrain.as_mut().expect("checked terrain");
+            set_layers(terrain, layers.clone()).map_err(terrain_cmd_error_ptr)?;
+            Ok(vec![Command::RestoreTerrain {
+                scene_id: Some(scene_id_value),
+                terrain: Some(before_terrain),
+            }])
+        }
+        Command::TerrainAutoPaint {
+            scene_id,
+            slope_threshold_deg,
+            water_level,
+        } => {
+            let si = scene_index(project, scene_id.as_deref())?;
+            let scene_ref = &mut project.scenes[si];
+            let scene_id_value = scene_ref.id.clone();
+            let before_terrain = scene_ref.terrain.clone().ok_or_else(no_terrain_error)?;
+            let terrain = scene_ref.terrain.as_mut().expect("checked terrain");
+            auto_paint_terrain(terrain, *slope_threshold_deg, *water_level)
+                .map_err(terrain_cmd_error_ptr)?;
+            Ok(vec![Command::RestoreTerrain {
+                scene_id: Some(scene_id_value),
+                terrain: Some(before_terrain),
+            }])
+        }
+        Command::TerrainSetResolution {
+            scene_id,
+            resolution,
+        } => {
+            let si = scene_index(project, scene_id.as_deref())?;
+            let scene_ref = &mut project.scenes[si];
+            let scene_id_value = scene_ref.id.clone();
+            let before_terrain = scene_ref.terrain.clone().ok_or_else(no_terrain_error)?;
+            let terrain = scene_ref.terrain.as_mut().expect("checked terrain");
+            resample_terrain(terrain, *resolution).map_err(terrain_cmd_error_ptr)?;
+            Ok(vec![Command::RestoreTerrain {
+                scene_id: Some(scene_id_value),
+                terrain: Some(before_terrain),
+            }])
+        }
+        Command::TerrainSetScatter { scene_id, scatter } => {
+            let si = scene_index(project, scene_id.as_deref())?;
+            let scene_ref = &mut project.scenes[si];
+            let terrain = scene_ref.terrain.as_mut().ok_or_else(no_terrain_error)?;
+            let old = std::mem::replace(&mut terrain.scatter, scatter.clone());
+            Ok(vec![Command::TerrainSetScatter {
+                scene_id: Some(scene_ref.id.clone()),
+                scatter: old,
+            }])
+        }
+        Command::RestoreTerrain { scene_id, terrain } => {
+            let si = scene_index(project, scene_id.as_deref())?;
+            let old = std::mem::replace(&mut project.scenes[si].terrain, terrain.clone());
+            Ok(vec![Command::RestoreTerrain {
+                scene_id: Some(project.scenes[si].id.clone()),
+                terrain: old,
+            }])
+        }
+        Command::TerrainRestoreGrid {
+            scene_id,
+            grid,
+            tile_size,
+            channels,
+            tiles,
+        } => {
+            let si = scene_index(project, scene_id.as_deref())?;
+            let scene_ref = &mut project.scenes[si];
+            let terrain = scene_ref.terrain.as_mut().ok_or_else(no_terrain_error)?;
+            restore_grid_tiles(terrain, grid, *tile_size, *channels, tiles)?;
+            Ok(Vec::new())
+        }
     }
+}
+
+fn no_terrain_error() -> BusError {
+    terrain_cmd_error(
+        "NO_TERRAIN",
+        "این صحنه هنوز زمین نداره؛ اول یک زمین بساز.",
+        "This scene has no terrain yet; create one first.",
+    )
+}
+
+fn terrain_cmd_error(code: &str, fa: &str, en: &str) -> BusError {
+    BusError::new(
+        code,
+        fa,
+        en,
+        "مقدارهای زمین رو درست کن و دوباره امتحان کن.",
+        "Adjust the terrain values and try again.",
+    )
+}
+
+fn terrain_cmd_error_ptr(err: String) -> BusError {
+    terrain_cmd_error(
+        "TERRAIN_INVALID",
+        &format!("عملیات زمین انجام نشد: {err}"),
+        &format!("The terrain operation could not be applied: {err}"),
+    )
+}
+
+const TERRAIN_TILE: u32 = 8;
+
+fn height_tile_inverse(
+    scene_id: &str,
+    resolution: u32,
+    before: &[f32],
+    after: &[f32],
+) -> BusResult<Command> {
+    let tiles = diff_tiles_f32(resolution, before, after, TERRAIN_TILE)?;
+    Ok(Command::TerrainRestoreGrid {
+        scene_id: Some(scene_id.to_string()),
+        grid: "heightmap".into(),
+        tile_size: TERRAIN_TILE,
+        channels: 1,
+        tiles,
+    })
+}
+
+fn u8_tile_inverse(
+    scene_id: &str,
+    grid: &str,
+    resolution: u32,
+    channels: u32,
+    before: &[u8],
+    after: &[u8],
+) -> BusResult<Command> {
+    let tiles = diff_tiles_u8(resolution, channels, before, after, TERRAIN_TILE)?;
+    Ok(Command::TerrainRestoreGrid {
+        scene_id: Some(scene_id.to_string()),
+        grid: grid.into(),
+        tile_size: TERRAIN_TILE,
+        channels,
+        tiles,
+    })
+}
+
+fn for_each_dirty_tile(
+    res: u32,
+    tile: u32,
+    changed: impl Fn(usize, usize) -> bool,
+) -> Vec<(u32, u32, u32, u32)> {
+    let mut out = Vec::new();
+    let tiles = (res + tile - 1) / tile.max(1);
+    for ty in 0..tiles {
+        for tx in 0..tiles {
+            let x0 = tx * tile;
+            let y0 = ty * tile;
+            let x1 = (x0 + tile).min(res);
+            let y1 = (y0 + tile).min(res);
+            let mut dirty = false;
+            'scan: for y in y0..y1 {
+                for x in x0..x1 {
+                    if changed(x as usize, y as usize) {
+                        dirty = true;
+                        break 'scan;
+                    }
+                }
+            }
+            if dirty {
+                out.push((x0, y0, x1 - x0, y1 - y0));
+            }
+        }
+    }
+    out
+}
+
+fn diff_tiles_f32(
+    res: u32,
+    before: &[f32],
+    after: &[f32],
+    tile: u32,
+) -> BusResult<Vec<TerrainGridTile>> {
+    let r = res as usize;
+    let rects = for_each_dirty_tile(res, tile, |x, y| {
+        before[y * r + x].to_bits() != after[y * r + x].to_bits()
+    });
+    let mut out = Vec::with_capacity(rects.len());
+    for (x, y, w, h) in rects {
+        let mut raw = Vec::with_capacity(w as usize * h as usize * 4);
+        for row in y..y + h {
+            for col in x..x + w {
+                raw.extend_from_slice(&before[row as usize * r + col as usize].to_le_bytes());
+            }
+        }
+        out.push(TerrainGridTile {
+            x,
+            y,
+            width: w,
+            height: h,
+            data: base64::engine::general_purpose::STANDARD.encode(raw),
+        });
+    }
+    Ok(out)
+}
+
+fn diff_tiles_u8(
+    res: u32,
+    channels: u32,
+    before: &[u8],
+    after: &[u8],
+    tile: u32,
+) -> BusResult<Vec<TerrainGridTile>> {
+    let r = res as usize;
+    let ch = channels as usize;
+    let rects = for_each_dirty_tile(res, tile, |x, y| {
+        let base = (y * r + x) * ch;
+        before[base..base + ch] != after[base..base + ch]
+    });
+    let mut out = Vec::with_capacity(rects.len());
+    for (x, y, w, h) in rects {
+        let mut raw = Vec::with_capacity(w as usize * h as usize * ch);
+        for row in y..y + h {
+            for col in x..x + w {
+                let base = (row as usize * r + col as usize) * ch;
+                raw.extend_from_slice(&before[base..base + ch]);
+            }
+        }
+        out.push(TerrainGridTile {
+            x,
+            y,
+            width: w,
+            height: h,
+            data: base64::engine::general_purpose::STANDARD.encode(raw),
+        });
+    }
+    Ok(out)
+}
+
+fn restore_grid_tiles(
+    terrain: &mut Terrain,
+    grid: &str,
+    _tile_size: u32,
+    channels: u32,
+    tiles: &[TerrainGridTile],
+) -> BusResult<()> {
+    let res = terrain.resolution;
+    let r = res as usize;
+    match grid {
+        "heightmap" => {
+            let mut heights = terrain.heights().map_err(terrain_cmd_error_ptr)?;
+            for tile in tiles {
+                let raw = base64::engine::general_purpose::STANDARD
+                    .decode(tile.data.as_bytes())
+                    .map_err(|_| {
+                        terrain_cmd_error(
+                            "TERRAIN_TILE",
+                            "دادهٔ تکهٔ زمین معتبر نیست.",
+                            "Terrain tile payload is not valid base64.",
+                        )
+                    })?;
+                let expected = tile.width as usize * tile.height as usize * 4;
+                if raw.len() != expected {
+                    return Err(terrain_cmd_error(
+                        "TERRAIN_TILE",
+                        "اندازهٔ دادهٔ تکهٔ زمین با ابعادش نمی‌خونه.",
+                        "Terrain tile payload size does not match its dimensions.",
+                    ));
+                }
+                for row in 0..tile.height {
+                    for col in 0..tile.width {
+                        let x = (tile.x + col) as usize;
+                        let y = (tile.y + row) as usize;
+                        if x >= r || y >= r {
+                            return Err(terrain_cmd_error(
+                                "TERRAIN_TILE",
+                                "تکهٔ زمین از محدودهٔ رزولوشن بیرونه.",
+                                "Terrain tile is outside the grid resolution.",
+                            ));
+                        }
+                        let off = ((row * tile.width + col) * 4) as usize;
+                        let v = f32::from_le_bytes([
+                            raw[off],
+                            raw[off + 1],
+                            raw[off + 2],
+                            raw[off + 3],
+                        ]);
+                        heights[y * r + x] = v;
+                    }
+                }
+            }
+            terrain.heightmap = encode_f32_grid(res, res, &heights);
+        }
+        "splat" | "holes" => {
+            let old_layers = terrain.layers.len();
+            let ch = if grid == "splat" {
+                channels as usize
+            } else {
+                1
+            };
+            if grid == "splat" && ch != old_layers {
+                return Err(terrain_cmd_error(
+                    "TERRAIN_TILE",
+                    "تعداد کانال‌های رنگ زمین با لایه‌ها نمی‌خونه.",
+                    "Terrain splat channels do not match layer count.",
+                ));
+            }
+            let mut bytes = if grid == "splat" {
+                terrain.splat(old_layers).map_err(terrain_cmd_error_ptr)?
+            } else {
+                terrain.holes().map_err(terrain_cmd_error_ptr)?
+            };
+            for tile in tiles {
+                let raw = base64::engine::general_purpose::STANDARD
+                    .decode(tile.data.as_bytes())
+                    .map_err(|_| {
+                        terrain_cmd_error(
+                            "TERRAIN_TILE",
+                            "دادهٔ تکهٔ زمین معتبر نیست.",
+                            "Terrain tile payload is not valid base64.",
+                        )
+                    })?;
+                let expected = tile.width as usize * tile.height as usize * ch;
+                if raw.len() != expected {
+                    return Err(terrain_cmd_error(
+                        "TERRAIN_TILE",
+                        "اندازهٔ دادهٔ تکهٔ زمین با ابعادش نمی‌خونه.",
+                        "Terrain tile payload size does not match its dimensions.",
+                    ));
+                }
+                for row in 0..tile.height {
+                    for col in 0..tile.width {
+                        let x = (tile.x + col) as usize;
+                        let y = (tile.y + row) as usize;
+                        if x >= r || y >= r {
+                            return Err(terrain_cmd_error(
+                                "TERRAIN_TILE",
+                                "تکهٔ زمین از محدودهٔ رزولوشن بیرونه.",
+                                "Terrain tile is outside the grid resolution.",
+                            ));
+                        }
+                        let src = ((row * tile.width + col) * ch as u32) as usize;
+                        let dst = (y * r + x) * ch;
+                        bytes[dst..dst + ch].copy_from_slice(&raw[src..src + ch]);
+                    }
+                }
+            }
+            if grid == "splat" {
+                terrain.splat = encode_u8_grid(res, res, old_layers as u32, &bytes);
+            } else {
+                terrain.holes = encode_u8_grid(res, res, 1, &bytes);
+            }
+        }
+        other => {
+            return Err(terrain_cmd_error(
+                "TERRAIN_TILE",
+                &format!("نوع شبکهٔ زمین «{other}» شناخته نشد."),
+                &format!("Unknown terrain grid \"{other}\"."),
+            ));
+        }
+    }
+    Ok(())
 }

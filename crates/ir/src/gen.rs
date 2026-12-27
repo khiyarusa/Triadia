@@ -239,6 +239,7 @@ pub fn project_strategy() -> impl Strategy<Value = Project> {
                     nodes,
                     environment: Environment::default(),
                     spawn_points: Vec::new(),
+                    terrain: None,
                 }],
                 assets,
                 behaviors,

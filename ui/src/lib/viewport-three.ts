@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import type { Transform, Vec3 } from './types';
+import { sampleHeight, type DecodedTerrain } from './terrain';
 import {
   applyWorldDelta,
   boundsCenter,
@@ -53,6 +54,8 @@ export interface InteractionState {
   snapAngle: number;
   snapVertexEdge: boolean;
   axisLock: AxisLock;
+  terrainTool?: string;
+  terrainRadius?: number;
 }
 
 export interface DragReadout {
@@ -81,6 +84,7 @@ export interface ViewportCallbacks {
   onSnap: (snap: SnapBadge | null) => void;
   onStats: (stats: ViewportStats) => void;
   onMarquee: (rect: { x: number; y: number; w: number; h: number } | null) => void;
+  onTerrainBrush?: (hit: [number, number, number] | null, phase: 'down' | 'move' | 'up') => void;
 }
 
 interface NodeEntry {
@@ -247,6 +251,15 @@ export class ViewportThree {
   private grid: THREE.GridHelper | null = null;
   private axes: THREE.AxesHelper | null = null;
   private readonly selectionGroup = new THREE.Group();
+  private readonly terrainRoot = new THREE.Group();
+  private readonly terrainTiles = new Map<
+    string,
+    { mesh: THREE.Mesh; key: string; geometry: THREE.BufferGeometry }
+  >();
+  private terrainData: DecodedTerrain | null = null;
+  private terrainMaterial: THREE.MeshStandardMaterial | null = null;
+  private terrainBrushActive = false;
+  private brushRing: THREE.Mesh | null = null;
   private hoverLine: THREE.LineSegments | null = null;
   private hoverId: string | null = null;
   private lastVisibilityKey = '';
@@ -319,6 +332,17 @@ export class ViewportThree {
 
     this.selectionGroup.name = 'triadia-selection';
     this.scene.add(this.selectionGroup);
+    this.terrainRoot.name = 'triadia-terrain';
+    this.scene.add(this.terrainRoot);
+    const ringGeo = new THREE.RingGeometry(0.92, 1.0, 40);
+    ringGeo.rotateX(-Math.PI / 2);
+    this.brushRing = new THREE.Mesh(
+      ringGeo,
+      new THREE.MeshBasicMaterial({ color: '#ff8a3d', transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+    );
+    this.brushRing.visible = false;
+    this.brushRing.renderOrder = 5;
+    this.scene.add(this.brushRing);
 
     this.pivot = new THREE.Object3D();
     this.pivot.name = 'triadia-pivot';
@@ -555,6 +579,215 @@ export class ViewportThree {
       return new THREE.SpotLight(color, light.intensity * 8, light.range * 4, degToRad(38), 0.45, 1.4);
     }
     return new THREE.PointLight(color, light.intensity * 8, light.range, 1.8);
+  }
+
+  clearTerrain: () => void = () => {
+    for (const tile of this.terrainTiles.values()) {
+      this.terrainRoot.remove(tile.mesh);
+      tile.geometry.dispose();
+    }
+    this.terrainTiles.clear();
+    this.terrainData = null;
+    if (this.brushRing) this.brushRing.visible = false;
+  };
+
+  private ensureTerrainMaterial(): THREE.MeshStandardMaterial {
+    if (!this.terrainMaterial) {
+      this.terrainMaterial = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.92,
+        metalness: 0.02,
+        side: THREE.DoubleSide
+      });
+    }
+    return this.terrainMaterial;
+  }
+
+  setTerrain(data: DecodedTerrain | null): void {
+    if (!data) {
+      this.clearTerrain();
+      return;
+    }
+    this.terrainData = data;
+    const material = this.ensureTerrainMaterial();
+    const authored = Math.max(2, data.resolution);
+    const eff = Math.max(2, Math.min(data.effectiveResolution || authored, authored));
+    const cells = eff - 1;
+    const dx = data.size[0] / cells;
+    const dz = data.size[1] / cells;
+    const tilesPerAxis = eff >= 64 ? 4 : 2;
+    const tileCells = Math.max(1, Math.ceil(cells / tilesPerAxis));
+    const gridH = new Float32Array(eff * eff);
+    const gridHole = new Uint8Array(eff * eff);
+    const gridWeight = new Float32Array(eff * eff * Math.max(1, data.layerCount));
+    for (let gz = 0; gz < eff; gz++) {
+      for (let gx = 0; gx < eff; gx++) {
+        const wx = -data.size[0] / 2 + gx * dx;
+        const wz = -data.size[1] / 2 + gz * dz;
+        gridH[gz * eff + gx] = sampleHeight(data, wx, wz);
+        const ax = Math.min(authored - 1, Math.round((gx * (authored - 1)) / cells));
+        const az = Math.min(authored - 1, Math.round((gz * (authored - 1)) / cells));
+        gridHole[gz * eff + gx] = data.holes[az * authored + ax] ?? 0;
+        for (let l = 0; l < data.layerCount; l++) {
+          const idx = (az * authored + ax) * data.layerCount + l;
+          gridWeight[(gz * eff + gx) * data.layerCount + l] = (data.splat[idx] ?? 0) / 255;
+        }
+      }
+    }
+    const colors = data.layers.map((l) => new THREE.Color().setRGB(l.color[0], l.color[1], l.color[2]));
+    const keep = new Set<string>();
+    const fnv = (acc: number, value: number) => {
+      acc ^= value;
+      return Math.imul(acc, 16777619) >>> 0;
+    };
+    for (let ty = 0; ty < tilesPerAxis; ty++) {
+      for (let tx = 0; tx < tilesPerAxis; tx++) {
+        const gx0 = tx * tileCells;
+        const gz0 = ty * tileCells;
+        if (gx0 >= cells || gz0 >= cells) continue;
+        const gx1 = Math.min(cells, gx0 + tileCells);
+        const gz1 = Math.min(cells, gz0 + tileCells);
+        const w = gx1 - gx0 + 1;
+        const h = gz1 - gz0 + 1;
+        const key = `${tx}:${ty}:${w}x${h}`;
+        keep.add(key);
+        let fp = fnv(2166136261, eff);
+        for (let lz = 0; lz < h; lz++) {
+          for (let lx = 0; lx < w; lx++) {
+            const gx = gx0 + lx;
+            const gz = gz0 + lz;
+            fp = fnv(fp, Math.round(gridH[gz * eff + gx] * 100000));
+            fp = fnv(fp, gridHole[gz * eff + gx]);
+            for (let l = 0; l < data.layerCount; l++) {
+              fp = fnv(fp, Math.round(gridWeight[(gz * eff + gx) * data.layerCount + l] * 1000));
+            }
+          }
+        }
+        const existing = this.terrainTiles.get(key);
+        if (existing && existing.key === `${fp}`) continue;
+        const positions = new Float32Array(w * h * 3);
+        const normals = new Float32Array(w * h * 3);
+        const colorsArr = new Float32Array(w * h * 3);
+        const uvs = new Float32Array(w * h * 2);
+        for (let lz = 0; lz < h; lz++) {
+          for (let lx = 0; lx < w; lx++) {
+            const gx = gx0 + lx;
+            const gz = gz0 + lz;
+            const vi = lz * w + lx;
+            const gidx = gz * eff + gx;
+            positions[vi * 3] = -data.size[0] / 2 + gx * dx;
+            positions[vi * 3 + 1] = gridH[gidx];
+            positions[vi * 3 + 2] = -data.size[1] / 2 + gz * dz;
+            const hl = gridH[gz * eff + Math.max(0, gx - 1)];
+            const hr = gridH[gz * eff + Math.min(cells, gx + 1)];
+            const hd = gridH[Math.max(0, gz - 1) * eff + gx];
+            const hu = gridH[Math.min(cells, gz + 1) * eff + gx];
+            const nx = (hl - hr) / (2 * dx);
+            const nz = (hd - hu) / (2 * dz);
+            const len = Math.hypot(nx, 1, nz) || 1;
+            normals[vi * 3] = nx / len;
+            normals[vi * 3 + 1] = 1 / len;
+            normals[vi * 3 + 2] = nz / len;
+            let r = 0.5;
+            let g = 0.5;
+            let b = 0.5;
+            let total = 0;
+            for (let l = 0; l < data.layerCount; l++) {
+              const weight = gridWeight[gidx * data.layerCount + l];
+              const c = colors[l] ?? colors[0];
+              if (c) {
+                r += c.r * weight;
+                g += c.g * weight;
+                b += c.b * weight;
+              }
+              total += weight;
+            }
+            const denom = total > 0.0001 ? total : 1;
+            colorsArr[vi * 3] = Math.max(0, Math.min(1, r / denom));
+            colorsArr[vi * 3 + 1] = Math.max(0, Math.min(1, g / denom));
+            colorsArr[vi * 3 + 2] = Math.max(0, Math.min(1, b / denom));
+            uvs[vi * 2] = gx / cells;
+            uvs[vi * 2 + 1] = gz / cells;
+          }
+        }
+        const indices: number[] = [];
+        for (let lz = 0; lz < h - 1; lz++) {
+          for (let lx = 0; lx < w - 1; lx++) {
+            const gx = gx0 + lx;
+            const gz = gz0 + lz;
+            const i0 = lz * w + lx;
+            const i1 = i0 + 1;
+            const i2 = i0 + w;
+            const i3 = i2 + 1;
+            if (gridHole[gz * eff + gx] || gridHole[gz * eff + gx + 1] || gridHole[(gz + 1) * eff + gx]) {
+              // skip triangle touching a hole
+            } else {
+              indices.push(i0, i2, i1);
+            }
+            if (gridHole[gz * eff + gx + 1] || gridHole[(gz + 1) * eff + gx + 1] || gridHole[(gz + 1) * eff + gx]) {
+              // skip second triangle
+            } else {
+              indices.push(i1, i2, i3);
+            }
+          }
+        }
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+        geometry.setAttribute('color', new THREE.BufferAttribute(colorsArr, 3));
+        geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+        geometry.setIndex(indices);
+        geometry.computeBoundingSphere();
+        if (existing) {
+          this.terrainRoot.remove(existing.mesh);
+          existing.geometry.dispose();
+        }
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.name = `terrain-${tx}-${ty}`;
+        mesh.receiveShadow = true;
+        mesh.castShadow = false;
+        mesh.matrixAutoUpdate = false;
+        mesh.updateMatrix();
+        this.terrainRoot.add(mesh);
+        this.terrainTiles.set(key, { mesh, key: `${fp}`, geometry });
+      }
+    }
+    for (const [key, tile] of [...this.terrainTiles.entries()]) {
+      if (!keep.has(key)) {
+        this.terrainRoot.remove(tile.mesh);
+        tile.geometry.dispose();
+        this.terrainTiles.delete(key);
+      }
+    }
+    this.renderOnce();
+  }
+
+  pickTerrain(clientX: number, clientY: number): [number, number, number] | null {
+    if (!this.terrainTiles.size) return null;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const ndc = new THREE.Vector2(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1
+    );
+    this.raycaster.setFromCamera(ndc, this.activeCamera);
+    const meshes = [...this.terrainTiles.values()].map((t) => t.mesh);
+    const hits = this.raycaster.intersectObjects(meshes, false);
+    if (!hits.length) return null;
+    const p = hits[0].point;
+    return [p.x, p.y, p.z];
+  }
+
+  setBrushCursor(hit: [number, number, number] | null, radius: number): void {
+    if (!this.brushRing) return;
+    if (!hit || !this.interaction.terrainTool || this.interaction.terrainTool === 'select') {
+      this.brushRing.visible = false;
+      return;
+    }
+    this.brushRing.visible = true;
+    this.brushRing.position.set(hit[0], hit[1] + 0.08, hit[2]);
+    const r = Math.max(0.2, radius);
+    this.brushRing.scale.set(r, 1, r);
   }
 
   private removeEntry(id: string): void {
@@ -888,7 +1121,7 @@ export class ViewportThree {
       this.selectionGroup.add(line);
     }
 
-    if (s.tool === 'select' || s.selectedIds.length === 0) {
+    if (s.tool === 'select' || s.selectedIds.length === 0 || (s.terrainTool && s.terrainTool !== 'select')) {
       this.transform.detach();
       this.pivot.visible = false;
       if (!this.dragActive) this.callbacks.onDragReadout(null);
@@ -1096,6 +1329,17 @@ export class ViewportThree {
 
   private onPointerDown = (event: PointerEvent): void => {
     if (event.button !== 0) return;
+    if (this.interaction.terrainTool && this.interaction.terrainTool !== 'select' && this.terrainData) {
+      const hit = this.pickTerrain(event.clientX, event.clientY);
+      if (hit) {
+        this.terrainBrushActive = true;
+        this.orbit.enabled = false;
+        this.transform.detach();
+        this.callbacks.onTerrainBrush?.(hit, 'down');
+        this.setBrushCursor(hit, this.interaction.terrainRadius ?? 6);
+        return;
+      }
+    }
     this.gizmoDragged = false;
     const additive = event.ctrlKey || event.metaKey;
     this.pointerDown = { x: event.clientX, y: event.clientY, additive };
@@ -1113,6 +1357,22 @@ export class ViewportThree {
   };
 
   private onPointerMove = (event: PointerEvent): void => {
+    if (this.terrainBrushActive) {
+      const hit = this.pickTerrain(event.clientX, event.clientY);
+      if (hit) this.callbacks.onTerrainBrush?.(hit, 'move');
+      this.setBrushCursor(hit, this.interaction.terrainRadius ?? 6);
+      return;
+    }
+    if (
+      this.interaction.terrainTool &&
+      this.interaction.terrainTool !== 'select' &&
+      this.terrainData &&
+      event.buttons === 0 &&
+      !this.marquee
+    ) {
+      const hit = this.pickTerrain(event.clientX, event.clientY);
+      this.setBrushCursor(hit, this.interaction.terrainRadius ?? 6);
+    }
     if (this.marquee) {
       const rect = this.renderer.domElement.getBoundingClientRect();
       this.marquee.x1 = Math.max(0, Math.min(rect.width, event.clientX - rect.left));
@@ -1135,6 +1395,12 @@ export class ViewportThree {
   };
 
   private onPointerUp = (event: PointerEvent): void => {
+    if (this.terrainBrushActive) {
+      this.terrainBrushActive = false;
+      this.orbit.enabled = !this.marquee;
+      this.callbacks.onTerrainBrush?.(null, 'up');
+      return;
+    }
     if (this.marquee) {
       const rectIds = this.idsInScreenRect(this.marquee);
       const rect = marqueeRect(this.marquee);
@@ -1442,6 +1708,12 @@ export class ViewportThree {
     for (const mat of this.materialCache.values()) mat.dispose();
     for (const geo of this.markerGeoCache.values()) geo.dispose();
     for (const mat of this.markerMatCache.values()) mat.dispose();
+    this.clearTerrain();
+    this.terrainMaterial?.dispose();
+    if (this.brushRing) {
+      this.brushRing.geometry.dispose();
+      (this.brushRing.material as THREE.Material).dispose();
+    }
     this.geometryCache.clear();
     this.materialCache.clear();
     this.markerGeoCache.clear();

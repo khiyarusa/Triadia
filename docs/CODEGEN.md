@@ -130,3 +130,15 @@ all maps are `BTreeMap` and floats use fixed 6-decimal trimming.
 - Ramp/plane approximation matches the Three.js preview (box slab + node
   rotation); documented in `docs/PREVIEW-PARITY.md`.
 - Windows/Android export presets and export pipeline are stage 09.
+
+## Stage 10 terrain codegen
+
+When a scene has `terrain`, codegen adds `scripts/terrain.gd` and a
+`TerrainGround` `StaticBody3D` node carrying the effective-resolution packed
+heightmap, splat, hole mask, layer palette/textures/tiling/roughness/normal
+detail and scatter settings. At runtime the script builds the `ArrayMesh`,
+an 8-layer splat `ShaderMaterial`, exact-match `ConcavePolygonShape3D`
+collision from the same faces, a `NavigationRegion3D` with triangles ≤45°
+(excluding holes) and the `scatter_points()` hook. `mapping.json` gains a
+`terrain` block per scene. Weak caps output to 32 samples, balanced to 64,
+ultra keeps up to 128.

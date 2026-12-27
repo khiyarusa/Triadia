@@ -1,4 +1,6 @@
 use crate::gdscript::escape_gd;
+use base64::Engine;
+use ir::terrain::*;
 use ir::types::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -15,11 +17,25 @@ pub struct NodeMapping {
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
+pub struct TerrainMapping {
+    pub authored_resolution: u32,
+    pub effective_resolution: u32,
+    pub triangles: u32,
+    pub height_hash: String,
+    pub layers: usize,
+    pub node_path: String,
+    pub layer_textures: Vec<String>,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct SceneMapping {
     pub scene_id: String,
     pub file: String,
     pub root: String,
     pub nodes: Vec<NodeMapping>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terrain: Option<TerrainMapping>,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq)]
@@ -813,6 +829,215 @@ fn emit_environment(t: &mut Tscn, env: &Environment, font_script_id: &str) -> St
 }
 
 /// Build one Godot `.tscn` scene file and its entity mapping.
+#[allow(clippy::too_many_arguments)]
+fn emit_terrain_node(
+    t: &mut Tscn,
+    project: &Project,
+    _scene: &Scene,
+    terrain: &Terrain,
+    assets: &BTreeMap<String, GeneratedAsset>,
+    warnings: &mut Vec<CodegenWarning>,
+) -> Option<TerrainMapping> {
+    let preset = project.settings.preset;
+    let eff = terrain.effective_resolution(preset);
+    let heights = resampled_heights(terrain, eff).ok()?;
+    let layers = terrain.layers.len();
+    let src_splat = terrain.splat(layers).ok()?;
+    let src_holes = terrain.holes().ok()?;
+    let authored = terrain.resolution as usize;
+    let n = eff as usize;
+    let nearest = |nx: usize, nz: usize| -> (usize, usize) {
+        let fx = if n <= 1 {
+            0
+        } else {
+            ((nx as f64 * (authored - 1) as f64 / (n - 1) as f64).round() as usize)
+                .min(authored - 1)
+        };
+        let fz = if n <= 1 {
+            0
+        } else {
+            ((nz as f64 * (authored - 1) as f64 / (n - 1) as f64).round() as usize)
+                .min(authored - 1)
+        };
+        (fx, fz)
+    };
+    let mut splat = vec![0u8; n * n * layers];
+    let mut holes = vec![0u8; n * n];
+    for nz in 0..n {
+        for nx in 0..n {
+            let (fx, fz) = nearest(nx, nz);
+            for l in 0..layers {
+                splat[(nz * n + nx) * layers + l] = src_splat[(fz * authored + fx) * layers + l];
+            }
+            holes[nz * n + nx] = if src_holes[fz * authored + fx] != 0 {
+                1
+            } else {
+                0
+            };
+        }
+    }
+    let mut heights_raw = Vec::with_capacity(heights.len() * 4);
+    for h in &heights {
+        heights_raw.extend_from_slice(&h.to_le_bytes());
+    }
+    let b64 = |bytes: &[u8]| base64::engine::general_purpose::STANDARD.encode(bytes);
+    let mut layer_textures: Vec<String> = Vec::new();
+    for layer in &terrain.layers {
+        let mut path = String::new();
+        if let Some(id) = &layer.texture_asset_id {
+            if let Some(asset) = assets.get(id) {
+                if asset.exists {
+                    path = format!("res://{}", asset.generated_path);
+                } else {
+                    warnings.push(CodegenWarning::new(
+                        "TERRAIN_TEXTURE_MISSING",
+                        format!(
+                            "فایل بافت لایهٔ زمین «{}» روی دیسک نیست و با رنگ ساده رسم می‌شه.",
+                            layer.name_fa
+                        ),
+                        format!(
+                            "The texture file for terrain layer \"{}\" is missing; its flat colour is used instead.",
+                            layer.name_en
+                        ),
+                        None,
+                    ));
+                }
+            }
+        }
+        layer_textures.push(path);
+    }
+    let colors = terrain
+        .layers
+        .iter()
+        .map(|l| {
+            format!(
+                "{}, {}, {}, 1",
+                fmt_num(l.color[0].clamp(0.0, 1.0)),
+                fmt_num(l.color[1].clamp(0.0, 1.0)),
+                fmt_num(l.color[2].clamp(0.0, 1.0))
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    let tilings = terrain
+        .layers
+        .iter()
+        .map(|l| fmt_num(l.tiling))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let roughs = terrain
+        .layers
+        .iter()
+        .map(|l| fmt_num(l.roughness))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let normals = terrain
+        .layers
+        .iter()
+        .map(|l| fmt_num(l.normal_detail))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let scatter_kinds = terrain
+        .layers
+        .iter()
+        .map(|l| format!("\"{}\"", escape_gd(&l.scatter_kind)))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let textures_arr = layer_textures
+        .iter()
+        .map(|p| format!("\"{}\"", escape_gd(p)))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let props = vec![
+        ("collision_layer".into(), "1".into()),
+        ("collision_mask".into(), "0".into()),
+        (
+            "script".into(),
+            format!("ExtResource(\"{}\")", "script_terrain"),
+        ),
+        ("resolution".into(), eff.to_string()),
+        ("authored_resolution".into(), terrain.resolution.to_string()),
+        (
+            "size".into(),
+            format!(
+                "Vector2({}, {})",
+                fmt_num(terrain.size[0]),
+                fmt_num(terrain.size[1])
+            ),
+        ),
+        ("height_scale".into(), fmt_num(terrain.height_scale)),
+        ("heights_b64".into(), format!("\"{}\"", b64(&heights_raw))),
+        ("splat_b64".into(), format!("\"{}\"", b64(&splat))),
+        ("holes_b64".into(), format!("\"{}\"", b64(&holes))),
+        ("layer_count".into(), layers.to_string()),
+        ("layer_colors".into(), format!("PackedColorArray({colors})")),
+        (
+            "layer_tilings".into(),
+            format!("PackedFloat32Array({tilings})"),
+        ),
+        (
+            "layer_roughness".into(),
+            format!("PackedFloat32Array({roughs})"),
+        ),
+        (
+            "layer_normal".into(),
+            format!("PackedFloat32Array({normals})"),
+        ),
+        (
+            "layer_textures".into(),
+            format!("PackedStringArray({textures_arr})"),
+        ),
+        (
+            "layer_scatter".into(),
+            format!("PackedStringArray({scatter_kinds})"),
+        ),
+        (
+            "scatter_enabled".into(),
+            terrain.scatter.enabled.to_string(),
+        ),
+        (
+            "scatter_grass".into(),
+            fmt_num(terrain.scatter.grass_density),
+        ),
+        ("scatter_rock".into(), fmt_num(terrain.scatter.rock_density)),
+        ("scatter_seed".into(), terrain.scatter.seed.to_string()),
+    ];
+    t.add_node(
+        "name=\"TerrainGround\" type=\"StaticBody3D\" parent=\".\"",
+        &props,
+    );
+    let triangle_count = resampled_triangles(&heights, &holes, n);
+    Some(TerrainMapping {
+        authored_resolution: terrain.resolution,
+        effective_resolution: eff,
+        triangles: triangle_count,
+        height_hash: terrain.heightmap.hash.clone(),
+        layers,
+        node_path: "Main/TerrainGround".into(),
+        layer_textures,
+    })
+}
+
+fn resampled_triangles(heights: &[f32], holes: &[u8], n: usize) -> u32 {
+    let _ = heights;
+    let mut tris = 0u32;
+    for z in 0..n.saturating_sub(1) {
+        for x in 0..n.saturating_sub(1) {
+            let i0 = z * n + x;
+            let i1 = i0 + 1;
+            let i2 = i0 + n;
+            let i3 = i2 + 1;
+            if holes[i0] == 0 && holes[i1] == 0 && holes[i2] == 0 {
+                tris += 1;
+            }
+            if holes[i1] == 0 && holes[i3] == 0 && holes[i2] == 0 {
+                tris += 1;
+            }
+        }
+    }
+    tris
+}
+
 pub fn build_scene(
     project: &Project,
     scene: &Scene,
@@ -832,6 +1057,9 @@ pub fn build_scene(
         if let Some(role) = plan.script {
             scripts_used.insert(role.rel_path());
         }
+    }
+    if scene.terrain.is_some() {
+        scripts_used.insert("scripts/terrain.gd");
     }
     let mut ext_script_ids: BTreeMap<&'static str, String> = BTreeMap::new();
     let mut t = Tscn::new();
@@ -854,6 +1082,13 @@ pub fn build_scene(
 
     // Asset ext_resources referenced by materials/audio in this scene.
     let mut referenced_assets: BTreeSet<String> = BTreeSet::new();
+    if let Some(terrain) = &scene.terrain {
+        for layer in &terrain.layers {
+            if let Some(id) = &layer.texture_asset_id {
+                referenced_assets.insert(id.clone());
+            }
+        }
+    }
     for node in &scene.nodes {
         for comp in &node.components {
             if let Component::Material {
@@ -1186,6 +1421,10 @@ pub fn build_scene(
         }
     }
 
+    let terrain_mapping = scene.terrain.as_ref().and_then(|terrain| {
+        emit_terrain_node(&mut t, project, scene, terrain, assets, &mut warnings)
+    });
+
     emit_children(
         &mut t,
         scene,
@@ -1215,6 +1454,7 @@ pub fn build_scene(
             file: scene_file.to_string(),
             root: "Main".into(),
             nodes: mapping_nodes,
+            terrain: terrain_mapping,
         },
         warnings,
     }

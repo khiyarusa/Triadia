@@ -831,6 +831,85 @@ fn handle(mut request: Request, state: &AppState) {
             return;
         }
 
+        if method == Method::Get && action == "terrain" {
+            use base64::Engine;
+            let query = parse_query(&url);
+            let wanted_scene = query.get("sceneId").cloned();
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project();
+                    let scene = match &wanted_scene {
+                        Some(sid) => project.scenes.iter().find(|s| &s.id == sid),
+                        None => project.scenes.first(),
+                    };
+                    let Some(scene) = scene else {
+                        respond_json(
+                            request,
+                            404,
+                            &json!({"error": {"code": "SCENE_NOT_FOUND", "messageFa": "این صحنه پیدا نشد.", "messageEn": "Scene not found."}}),
+                        );
+                        return;
+                    };
+                    let Some(terrain) = &scene.terrain else {
+                        respond_json(request, 200, &json!({"sceneId": scene.id, "terrain": null}));
+                        return;
+                    };
+                    let layers = terrain.layers.len();
+                    let heights = match terrain.heights() {
+                        Ok(h) => h,
+                        Err(e) => {
+                            respond_json(
+                                request,
+                                422,
+                                &json!({"error": {"code": "TERRAIN_CORRUPT", "messageFa": format!("دادهٔ زمین خرابه: {e}"), "messageEn": format!("Terrain data is corrupt: {e}")}}),
+                            );
+                            return;
+                        }
+                    };
+                    let splat = terrain.splat(layers).unwrap_or_default();
+                    let holes = terrain.holes().unwrap_or_default();
+                    let mut height_bytes = Vec::with_capacity(heights.len() * 4);
+                    for h in &heights {
+                        height_bytes.extend_from_slice(&h.to_le_bytes());
+                    }
+                    let preset = project.settings.preset;
+                    let budget = terrain.budget(preset);
+                    let grass = ir::terrain::scatter_points(terrain, "grass", 512).len();
+                    let rock = ir::terrain::scatter_points(terrain, "rock", 512).len();
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "sceneId": scene.id,
+                            "terrain": {
+                                "resolution": terrain.resolution,
+                                "effectiveResolution": budget.effective_resolution,
+                                "size": terrain.size,
+                                "heightScale": terrain.height_scale,
+                                "seed": terrain.seed,
+                                "layers": terrain.layers,
+                                "scatter": terrain.scatter,
+                                "heightsBase64": base64::engine::general_purpose::STANDARD.encode(&height_bytes),
+                                "splatBase64": base64::engine::general_purpose::STANDARD.encode(&splat),
+                                "holesBase64": base64::engine::general_purpose::STANDARD.encode(&holes),
+                                "layersCount": layers,
+                                "heightHash": terrain.heightmap.hash,
+                                "splatHash": terrain.splat.hash,
+                                "holesHash": terrain.holes.hash,
+                                "budget": budget,
+                                "budgetWarnings": budget.warnings().into_iter().map(|(fa, en)| json!({"messageFa": fa, "messageEn": en})).collect::<Vec<_>>(),
+                                "scatterPreview": {"grass": grass, "rock": rock},
+                                "navWalkableHint": budget.triangles,
+                            }
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
         if method == Method::Get && action == "licence-report" {
             let q = parse_query(&url);
             let format = q.get("format").map(|s| s.as_str()).unwrap_or("txt");

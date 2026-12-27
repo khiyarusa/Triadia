@@ -1,3 +1,4 @@
+use crate::terrain::Terrain;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -66,6 +67,10 @@ pub struct Scene {
     pub environment: Environment,
     #[serde(default)]
     pub spawn_points: Vec<SpawnPoint>,
+    /// Stage 10 terrain heightmap + splat data. Omitted when absent so older
+    /// canonical project hashes stay byte-identical.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terrain: Option<Terrain>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

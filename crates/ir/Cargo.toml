@@ -11,3 +11,5 @@ blake3.workspace = true
 uuid.workspace = true
 thiserror.workspace = true
 proptest.workspace = true
+flate2.workspace = true
+base64.workspace = true

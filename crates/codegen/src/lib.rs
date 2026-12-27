@@ -283,6 +283,12 @@ fn script_files(project: &Project) -> BTreeMap<String, Vec<u8>> {
     );
     files.insert("fonts/Vazirmatn-Regular.ttf".into(), VAZIRMATN_TTF.to_vec());
     files.insert("fonts/OFL.txt".into(), VAZIRMATN_OFL.to_vec());
+    if project.scenes.iter().any(|s| s.terrain.is_some()) {
+        files.insert(
+            "scripts/terrain.gd".into(),
+            gdscript::terrain_script().into_bytes(),
+        );
+    }
     files
 }
 
@@ -575,12 +581,16 @@ pub fn generate_project(
         "codegenVersion": CODEGEN_VERSION,
         "mainScene": main_scene_res,
         "scenes": scene_mappings.iter().map(|(m, _skipped)| {
-            serde_json::json!({
+            let mut scene_json = serde_json::json!({
                 "sceneId": m.scene_id,
                 "file": format!("res://{}", m.file),
                 "root": m.root,
                 "nodes": m.nodes,
-            })
+            });
+            if let Some(terrain) = &m.terrain {
+                scene_json["terrain"] = serde_json::json!(terrain);
+            }
+            scene_json
         }).collect::<Vec<_>>(),
         "entities": entities,
         "assets": mapping_assets,

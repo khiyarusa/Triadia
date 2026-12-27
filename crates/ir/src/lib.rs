@@ -8,6 +8,7 @@ pub mod gen;
 pub mod licence;
 pub mod migrate;
 pub mod templates;
+pub mod terrain;
 pub mod types;
 pub mod validate;
 
@@ -21,6 +22,7 @@ pub use migrate::{
     save_canonical, IrError, Migration,
 };
 pub use templates::{blank_project, default_game_strings, slice_project, stable_id};
+pub use terrain::*;
 pub use types::budget_for;
 pub use types::*;
 pub use validate::{

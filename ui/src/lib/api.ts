@@ -307,6 +307,10 @@ export const api = {
   getProject: (id: string) => request<ProjectLoad>(`/api/projects/${id}`),
   previewCommands: (id: string, commands: unknown[]) =>
     post<{ preview: PreviewResponse }>(`/api/projects/${id}/commands/preview`, { commands }),
+  getTerrain: (id: string, sceneId?: string) =>
+    request<import('./terrain').TerrainResponse>(
+      `/api/projects/${id}/terrain${sceneId ? `?sceneId=${encodeURIComponent(sceneId)}` : ''}`
+    ),
   applyCommands: (
     id: string,
     commands: unknown[],

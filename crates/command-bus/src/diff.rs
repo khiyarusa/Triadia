@@ -1,4 +1,5 @@
 use crate::command::{component_label_en, component_label_fa, fa_number};
+use ir::terrain::Terrain;
 use ir::types::*;
 use ir::validate::ValidationIssue;
 use serde::{Deserialize, Serialize};
@@ -32,6 +33,8 @@ pub struct BudgetCounts {
     pub lights: u32,
     pub triangles: u32,
     pub particles: u32,
+    #[serde(default)]
+    pub terrain_triangles: u32,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
@@ -43,6 +46,8 @@ pub struct BudgetDelta {
     pub lights_delta: i64,
     pub triangles_delta: i64,
     pub particles_delta: i64,
+    #[serde(default)]
+    pub terrain_triangles_delta: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -69,6 +74,9 @@ pub struct Diff {
 pub fn budget_counts(project: &Project) -> BudgetCounts {
     let mut counts = BudgetCounts::default();
     for scene in &project.scenes {
+        if let Some(terrain) = &scene.terrain {
+            counts.terrain_triangles += terrain.triangle_count(project.settings.preset);
+        }
         for node in &scene.nodes {
             counts.nodes += 1;
             for component in &node.components {
@@ -88,6 +96,23 @@ pub fn budget_counts(project: &Project) -> BudgetCounts {
         }
     }
     counts
+}
+
+fn terrain_summary(terrain: &Option<Terrain>) -> Value {
+    match terrain {
+        None => Value::Null,
+        Some(t) => serde_json::json!({
+            "resolution": t.resolution,
+            "size": t.size,
+            "heightScale": t.height_scale,
+            "seed": t.seed,
+            "layers": t.layers.len(),
+            "heightHash": t.heightmap.hash,
+            "splatHash": t.splat.hash,
+            "holesHash": t.holes.hash,
+            "scatter": t.scatter,
+        }),
+    }
 }
 
 fn node_field_label(field: &str) -> (String, String) {
@@ -395,6 +420,61 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
                     label_en: "Scene name".into(),
                 });
             }
+            if old_scene.terrain != new_scene.terrain {
+                changed_fields.push(FieldChange {
+                    target_id: new_scene.id.clone(),
+                    target_name: new_scene.name_en.clone(),
+                    field: "terrain".into(),
+                    old: terrain_summary(&old_scene.terrain),
+                    new: terrain_summary(&new_scene.terrain),
+                    label_fa: "زمین".into(),
+                    label_en: "Terrain".into(),
+                });
+                let humans_before = human_en.len();
+                match (&old_scene.terrain, &new_scene.terrain) {
+                    (None, Some(t)) => {
+                        human_fa.push(format!("زمین با رزولوشن {} اضافه می‌شه", t.resolution));
+                        human_en.push(format!("Terrain added at resolution {}", t.resolution));
+                    }
+                    (Some(_), None) => {
+                        human_fa.push("زمین صحنه حذف می‌شه".into());
+                        human_en.push("Scene terrain is removed".into());
+                    }
+                    (Some(a), Some(b)) => {
+                        if a.heightmap.hash != b.heightmap.hash {
+                            human_fa.push("ارتفاع‌های زمین تغییر می‌کنه".into());
+                            human_en.push("Terrain heights change".into());
+                        }
+                        if a.splat.hash != b.splat.hash || a.layers != b.layers {
+                            human_fa.push("رنگ و لایه‌های زمین تغییر می‌کنن".into());
+                            human_en.push("Terrain paint and layers change".into());
+                        }
+                        if a.holes.hash != b.holes.hash {
+                            human_fa.push("سوراخ‌های زمین تغییر می‌کنن".into());
+                            human_en.push("Terrain holes change".into());
+                        }
+                        if a.resolution != b.resolution {
+                            human_fa.push(format!(
+                                "رزولوشن زمین از {} به {} تغییر می‌کنه",
+                                a.resolution, b.resolution
+                            ));
+                            human_en.push(format!(
+                                "Terrain resolution changes from {} to {}",
+                                a.resolution, b.resolution
+                            ));
+                        }
+                        if a.scatter != b.scatter {
+                            human_fa.push("پراکندگی گیاه و سنگ زمین تغییر می‌کنه".into());
+                            human_en.push("Terrain scatter settings change".into());
+                        }
+                    }
+                    _ => {}
+                }
+                if human_en.len() == humans_before {
+                    human_fa.push("تنظیمات زمین تغییر می‌کنه".into());
+                    human_en.push("Terrain settings change".into());
+                }
+            }
         }
     }
 
@@ -588,6 +668,8 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
         lights_delta: new_budget.lights as i64 - old_budget.lights as i64,
         triangles_delta: new_budget.triangles as i64 - old_budget.triangles as i64,
         particles_delta: new_budget.particles as i64 - old_budget.particles as i64,
+        terrain_triangles_delta: new_budget.terrain_triangles as i64
+            - old_budget.terrain_triangles as i64,
     };
 
     let changed = before_hash != after_hash;

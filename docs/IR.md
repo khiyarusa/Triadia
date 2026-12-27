@@ -163,3 +163,17 @@ Codes include `SCHEMA_VERSION`, `DUPLICATE_NODE_ID`, `DUPLICATE_SCENE_ID`,
 For every valid project: `canonical_json(parse(canonical_json(p))) ==
 canonical_json(p)` byte-for-byte, and save → load → save is byte-identical.
 Locale switching in the UI never changes IR content.
+
+## 11. Stage 10 terrain extension
+
+`Scene.terrain` is an optional `Terrain` document serialized only when present
+(`skip_serializing_if = "Option::is_none"`), so all earlier fixtures and
+canonical hashes remain byte-identical without an IR version bump. It stores
+authored resolution 16..128, world extent, height scale, three compressed
+grids (`heightmap` f32, `splat` u8×layers, `holes` u8) each with a BLAKE3
+content hash, 1..8 splat layers (optional CC0 texture asset id, colour,
+tiling, normal detail, roughness, scatter kind), seed and scatter settings.
+Validation adds `TERRAIN_RESOLUTION`, `TERRAIN_SIZE`, `TERRAIN_HEIGHT_SCALE`,
+`TERRAIN_LAYERS`, `TERRAIN_LAYER_ID`, `TERRAIN_LAYER_VALUE`,
+`TERRAIN_LAYER_ASSET`, `TERRAIN_CORRUPT`, `TERRAIN_SCATTER` and
+`OVER_BUDGET_TERRAIN`. See `docs/TERRAIN.md`.

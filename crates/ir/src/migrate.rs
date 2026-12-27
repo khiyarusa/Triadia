@@ -138,6 +138,7 @@ fn migrate_v0_to_v1(value: Value) -> Result<Value, String> {
             nodes,
             environment: Default::default(),
             spawn_points: Vec::new(),
+            terrain: None,
         }],
         assets: Vec::new(),
         behaviors: Vec::new(),

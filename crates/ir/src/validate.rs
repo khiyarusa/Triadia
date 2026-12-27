@@ -43,6 +43,174 @@ fn finite3(v: [f64; 3]) -> bool {
     v.iter().all(|x| x.is_finite())
 }
 
+fn validate_terrain(
+    scene: &Scene,
+    scene_path: &str,
+    asset_map: &BTreeMap<&str, &crate::types::AssetRef>,
+    preset: crate::types::Preset,
+    issues: &mut Vec<ValidationIssue>,
+) {
+    use crate::terrain::{TERRAIN_MAX_LAYERS, TERRAIN_MAX_RES, TERRAIN_MIN_RES};
+    let Some(terrain) = &scene.terrain else {
+        return;
+    };
+    let path = format!("{scene_path}.terrain");
+    if terrain.resolution < TERRAIN_MIN_RES || terrain.resolution > TERRAIN_MAX_RES {
+        issues.push(issue(
+            IssueSeverity::Error,
+            "TERRAIN_RESOLUTION",
+            None,
+            format!("{path}.resolution"),
+            format!(
+                "رزولوشن زمین باید بین {} تا {} باشه.",
+                TERRAIN_MIN_RES, TERRAIN_MAX_RES
+            ),
+            format!(
+                "Terrain resolution must be between {} and {}.",
+                TERRAIN_MIN_RES, TERRAIN_MAX_RES
+            ),
+        ));
+    }
+    if !terrain
+        .size
+        .iter()
+        .all(|v| v.is_finite() && *v >= 4.0 && *v <= 512.0)
+    {
+        issues.push(issue(
+            IssueSeverity::Error,
+            "TERRAIN_SIZE",
+            None,
+            format!("{path}.size"),
+            "اندازهٔ زمین باید بین ۴ تا ۵۱۲ متر باشه.".into(),
+            "Terrain size must be between 4 and 512 metres.".into(),
+        ));
+    }
+    if !terrain.height_scale.is_finite()
+        || terrain.height_scale < 0.5
+        || terrain.height_scale > 64.0
+    {
+        issues.push(issue(
+            IssueSeverity::Error,
+            "TERRAIN_HEIGHT_SCALE",
+            None,
+            format!("{path}.heightScale"),
+            "ارتفاع زمین باید بین ۰٫۵ تا ۶۴ متر باشه.".into(),
+            "Terrain height scale must be between 0.5 and 64 metres.".into(),
+        ));
+    }
+    if terrain.layers.is_empty() || terrain.layers.len() > TERRAIN_MAX_LAYERS {
+        issues.push(issue(
+            IssueSeverity::Error,
+            "TERRAIN_LAYERS",
+            None,
+            format!("{path}.layers"),
+            format!("زمین باید بین ۱ تا {} لایه داشته باشه.", TERRAIN_MAX_LAYERS),
+            format!(
+                "Terrain must have between 1 and {} layers.",
+                TERRAIN_MAX_LAYERS
+            ),
+        ));
+    }
+    let mut layer_ids = BTreeSet::new();
+    for (i, layer) in terrain.layers.iter().enumerate() {
+        if layer.id.trim().is_empty() || !layer_ids.insert(layer.id.as_str()) {
+            issues.push(issue(
+                IssueSeverity::Error,
+                "TERRAIN_LAYER_ID",
+                None,
+                format!("{path}.layers[{i}].id"),
+                "شناسهٔ لایهٔ زمین خالی یا تکراریه.".into(),
+                "Terrain layer id is empty or duplicated.".into(),
+            ));
+        }
+        if !layer.color.iter().all(|c| c.is_finite())
+            || !layer.tiling.is_finite()
+            || layer.tiling <= 0.0
+            || !layer.normal_detail.is_finite()
+            || !(0.0..=1.0).contains(&layer.normal_detail)
+        {
+            issues.push(issue(
+                IssueSeverity::Error,
+                "TERRAIN_LAYER_VALUE",
+                None,
+                format!("{path}.layers[{i}]"),
+                format!("مقدارهای لایهٔ «{}» معتبر نیست.", layer.name_fa),
+                format!("Values on layer \"{}\" are invalid.", layer.name_en),
+            ));
+        }
+        if let Some(asset_id) = &layer.texture_asset_id {
+            if !asset_map.contains_key(asset_id.as_str()) {
+                issues.push(issue(
+                    IssueSeverity::Error,
+                    "TERRAIN_LAYER_ASSET",
+                    None,
+                    format!("{path}.layers[{i}].textureAssetId"),
+                    format!(
+                        "بافت لایهٔ «{}» به دارایی «{}» اشاره می‌کنه که در پروژه نیست.",
+                        layer.name_fa, asset_id
+                    ),
+                    format!(
+                        "Layer \"{}\" points to texture asset \"{}\" which is not in the project.",
+                        layer.name_en, asset_id
+                    ),
+                ));
+            }
+        }
+    }
+    if let Err(e) = terrain.heights() {
+        issues.push(issue(
+            IssueSeverity::Error,
+            "TERRAIN_CORRUPT",
+            None,
+            format!("{path}.heightmap"),
+            format!("دادهٔ ارتفاع زمین خرابه: {e}"),
+            format!("Terrain heightmap data is corrupt: {e}"),
+        ));
+    } else if let Err(e) = terrain.splat(terrain.layers.len()) {
+        issues.push(issue(
+            IssueSeverity::Error,
+            "TERRAIN_CORRUPT",
+            None,
+            format!("{path}.splat"),
+            format!("نقشهٔ رنگ زمین خرابه: {e}"),
+            format!("Terrain splat data is corrupt: {e}"),
+        ));
+    } else if let Err(e) = terrain.holes() {
+        issues.push(issue(
+            IssueSeverity::Error,
+            "TERRAIN_CORRUPT",
+            None,
+            format!("{path}.holes"),
+            format!("ماسک سوراخ‌های زمین خرابه: {e}"),
+            format!("Terrain hole mask is corrupt: {e}"),
+        ));
+    }
+    if !terrain.scatter.grass_density.is_finite()
+        || !(0.0..=1.0).contains(&terrain.scatter.grass_density)
+        || !terrain.scatter.rock_density.is_finite()
+        || !(0.0..=1.0).contains(&terrain.scatter.rock_density)
+    {
+        issues.push(issue(
+            IssueSeverity::Error,
+            "TERRAIN_SCATTER",
+            None,
+            format!("{path}.scatter"),
+            "تراکم پراکندگی زمین باید بین ۰ تا ۱ باشه.".into(),
+            "Terrain scatter density must be between 0 and 1.".into(),
+        ));
+    }
+    for (fa, en) in terrain.budget(preset).warnings() {
+        issues.push(issue(
+            IssueSeverity::Warning,
+            "OVER_BUDGET_TERRAIN",
+            None,
+            path.clone(),
+            fa,
+            en,
+        ));
+    }
+}
+
 /// Full IR validation: schema, definitions, hierarchy, transforms, assets,
 /// references and preset budgets. Never panics on malformed input.
 pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
@@ -240,6 +408,14 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
                 "An environment value on this scene is not a finite number.".into(),
             ));
         }
+
+        validate_terrain(
+            scene,
+            &scene_path,
+            &asset_map,
+            project.settings.preset,
+            &mut issues,
+        );
 
         let mut seen_nodes: BTreeSet<&str> = BTreeSet::new();
         let mut node_map: BTreeMap<&str, &Node> = BTreeMap::new();

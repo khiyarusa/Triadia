@@ -29,6 +29,7 @@
   import SceneCanvas from './SceneCanvas.svelte';
   import PlayPanel from './PlayPanel.svelte';
   import ExportPanel from './ExportPanel.svelte';
+  import TerrainPanel from './TerrainPanel.svelte';
   import { togglePlay } from '../lib/play.svelte';
   import { viewportBridge } from '../lib/viewport-bridge';
 
@@ -197,6 +198,7 @@
     inspector: 'editor.inspector',
     assets: 'editor.assets',
     behaviors: 'editor.behaviors',
+    terrain: 'terrain.panel',
     play: 'play.panel',
     export: 'export.panel'
   };
@@ -204,6 +206,7 @@
     { id: 'inspector', glyph: '◈', label: 'editor.inspector' },
     { id: 'assets', glyph: '▤', label: 'editor.assets' },
     { id: 'behaviors', glyph: '⚙', label: 'editor.behaviors' },
+    { id: 'terrain', glyph: '⛰', label: 'terrain.panel' },
     { id: 'play', glyph: '▶', label: 'play.panel' },
     { id: 'export', glyph: '⇩', label: 'export.panel' }
   ] as const;
@@ -304,6 +307,8 @@
             <AssetsPanel />
           {:else if editor.layout.rightTab === 'behaviors'}
             <BehaviorsPanel />
+          {:else if editor.layout.rightTab === 'terrain'}
+            <TerrainPanel />
           {:else if editor.layout.rightTab === 'play'}
             <PlayPanel />
           {:else}

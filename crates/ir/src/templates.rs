@@ -480,6 +480,7 @@ pub fn slice_project(id: &str, name_fa: &str, name_en: &str) -> Project {
             node_id: n_player.clone(),
             name: "Start".into(),
         }],
+        terrain: None,
     };
 
     Project {
@@ -508,6 +509,7 @@ pub fn blank_project(id: &str, name_fa: &str, name_en: &str) -> Project {
         nodes: Vec::new(),
         environment: Environment::default(),
         spawn_points: Vec::new(),
+        terrain: None,
     };
     Project {
         ir_version: crate::IR_SCHEMA_VERSION,

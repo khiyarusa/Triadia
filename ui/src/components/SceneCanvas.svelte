@@ -5,7 +5,10 @@
     activeScene,
     select,
     applyTransformBatch,
-    toast
+    toast,
+    runCommands,
+    loadTerrainData,
+    terrainLoadKey
   } from '../lib/editor.svelte';
   import { i18n, localizedNumber, type TextKey } from '../lib/i18n.svelte';
   import { buildPreviewDescriptor } from '../lib/preview-scene';
@@ -42,6 +45,81 @@
   let snapBadge = $state<SnapBadge | null>(null);
   let marquee = $state<{ x: number; y: number; w: number; h: number } | null>(null);
   let viewpoints = $state<Viewpoint[]>([]);
+  let terrainStrokeId = 0;
+  let terrainFlushing = false;
+  let terrainTimer: ReturnType<typeof setTimeout> | null = null;
+  let pendingDabs: {
+    center: [number, number];
+    radius: number;
+    strength: number;
+    falloff: number;
+    mirrorX: boolean;
+  }[] = [];
+
+  async function flushTerrainDabs(): Promise<void> {
+    if (terrainFlushing || pendingDabs.length === 0) return;
+    const sc = activeScene();
+    const b = editor.terrainBrush;
+    if (!sc || !sc.terrain) {
+      pendingDabs = [];
+      return;
+    }
+    terrainFlushing = true;
+    const dabs = pendingDabs.splice(0, pendingDabs.length);
+    let cmd: Record<string, unknown>;
+    if (b.tool === 'sculpt') {
+      cmd = {
+        type: 'terrainSculpt',
+        sceneId: sc.id,
+        stroke: { mode: b.sculptMode, dabs, flattenHeight: b.flattenHeight }
+      };
+    } else if (b.tool === 'paint') {
+      cmd = {
+        type: 'terrainPaint',
+        sceneId: sc.id,
+        stroke: { layer: b.paintLayer, dabs, erase: b.paintErase, opacity: b.paintOpacity }
+      };
+    } else {
+      cmd = { type: 'terrainHoleBrush', sceneId: sc.id, dabs, hole: b.holeMode };
+    }
+    await runCommands([cmd], { coalesceKey: `terrain-${b.tool}:${sc.id}:${terrainStrokeId}` });
+    terrainFlushing = false;
+    if (pendingDabs.length) void flushTerrainDabs();
+    else await loadTerrainData(activeScene(), activePreset);
+  }
+
+  function onTerrainBrush(hit: [number, number, number] | null, phase: 'down' | 'move' | 'up'): void {
+    if (phase === 'down') {
+      terrainStrokeId += 1;
+      pendingDabs = [];
+    }
+    if (hit) {
+      const b = editor.terrainBrush;
+      pendingDabs.push({
+        center: [Math.round(hit[0] * 1000) / 1000, Math.round(hit[2] * 1000) / 1000],
+        radius: b.radius,
+        strength: b.tool === 'paint' ? b.strength : b.tool === 'hole' ? 1 : b.strength,
+        falloff: b.falloff,
+        mirrorX: b.mirrorX
+      });
+    }
+    if (phase === 'up') {
+      if (terrainTimer) {
+        clearTimeout(terrainTimer);
+        terrainTimer = null;
+      }
+      void flushTerrainDabs();
+      return;
+    }
+    if (phase === 'down') {
+      void flushTerrainDabs();
+    } else if (!terrainTimer) {
+      terrainTimer = setTimeout(() => {
+        terrainTimer = null;
+        void flushTerrainDabs();
+      }, 80);
+    }
+  }
 
   const activePreset = $derived((project?.settings.preset ?? 'balanced') as PresetName);
   const budget = $derived(GRAPHICS_BUDGETS[activePreset]);
@@ -246,7 +324,8 @@
         },
         onMarquee: (r) => {
           marquee = r;
-        }
+        },
+        onTerrainBrush: (hit, phase) => onTerrainBrush(hit, phase)
       });
       viewportBridge.focusSelected = () => vp?.focusSelected();
       viewportBridge.frameAll = () => vp?.frameAll();
@@ -295,12 +374,40 @@
     if (!sc) return;
     const desc = buildPreviewDescriptor(sc);
     sceneStats = {
-      triangles: desc.triangles,
+      triangles: desc.triangles + (editor.terrainDecoded?.budget.triangles ?? 0),
       lights: desc.lightCount,
       meshes: desc.meshCount,
       entities: desc.nodes.length
     };
     vp.sync(desc, { preset, weakUi: editor.weakUi, theme: editor.theme });
+  });
+
+  $effect(() => {
+    if (!vp || !ready) return;
+    const sc = scene;
+    const preset = activePreset;
+    const key = terrainLoadKey(sc, preset);
+    if (!key) {
+      vp.setTerrain(null);
+      if (editor.terrainDecoded) {
+        editor.terrainDecoded = null;
+        editor.terrainLoadedKey = '';
+      }
+      return;
+    }
+    if (editor.terrainDecoded && editor.terrainLoadedKey === key) {
+      vp.setTerrain(editor.terrainDecoded);
+      return;
+    }
+    void loadTerrainData(sc, preset);
+  });
+
+  $effect(() => {
+    if (!vp || !ready) return;
+    const d = editor.terrainDecoded;
+    const key = terrainLoadKey(scene, activePreset);
+    if (d && key && editor.terrainLoadedKey === key) vp.setTerrain(d);
+    else if (!scene?.terrain) vp.setTerrain(null);
   });
 
   $effect(() => {
@@ -313,7 +420,12 @@
       snapGrid: editor.snapGrid,
       snapAngle: editor.snapAngle,
       snapVertexEdge: editor.snapVertexEdge,
-      axisLock: editor.axisLock
+      axisLock: editor.axisLock,
+      terrainTool: editor.terrainBrush.tool,
+      terrainRadius:
+        editor.terrainBrush.tool === 'flatten'
+          ? editor.terrainBrush.padRadius
+          : editor.terrainBrush.radius
     };
     vp.setInteraction(state, editor.isolateSelected);
   });

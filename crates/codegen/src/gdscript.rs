@@ -728,3 +728,393 @@ pub fn hud_script(project: &Project) -> String {
     });
     gd.finish()
 }
+
+pub fn terrain_script() -> String {
+    let mut g = GdScript::new();
+    g.line("extends StaticBody3D");
+    g.blank();
+    for decl in [
+        "@export var resolution: int = 32",
+        "@export var authored_resolution: int = 32",
+        "@export var size: Vector2 = Vector2(64, 64)",
+        "@export var height_scale: float = 6.0",
+        "@export var heights_b64: String = \"\"",
+        "@export var splat_b64: String = \"\"",
+        "@export var holes_b64: String = \"\"",
+        "@export var layer_count: int = 0",
+        "@export var layer_colors: PackedColorArray = PackedColorArray()",
+        "@export var layer_tilings: PackedFloat32Array = PackedFloat32Array()",
+        "@export var layer_roughness: PackedFloat32Array = PackedFloat32Array()",
+        "@export var layer_normal: PackedFloat32Array = PackedFloat32Array()",
+        "@export var layer_textures: PackedStringArray = PackedStringArray()",
+        "@export var layer_scatter: PackedStringArray = PackedStringArray()",
+        "@export var scatter_enabled: bool = true",
+        "@export var scatter_grass: float = 0.5",
+        "@export var scatter_rock: float = 0.5",
+        "@export var scatter_seed: int = 1",
+    ] {
+        g.line(decl);
+    }
+    g.blank();
+    g.line("var heights: PackedFloat32Array = PackedFloat32Array()");
+    g.line("var splat: PackedByteArray = PackedByteArray()");
+    g.line("var holes: PackedByteArray = PackedByteArray()");
+    g.line("var built_mesh: ArrayMesh = null");
+    g.line("var nav_polygon_count: int = 0");
+    g.line("var mesh_triangle_count: int = 0");
+    g.blank();
+    g.block("func _ready() -> void:", |g| {
+        g.line("rebuild()");
+    });
+    g.blank();
+    g.block(
+        "func _sample_grid(src: PackedFloat32Array, world_x: float, world_z: float) -> float:",
+        |g| {
+            g.line("var n: int = resolution");
+            g.line("if n <= 1 or src.size() < n * n:");
+            g.line("\treturn 0.0");
+            g.line("var u: float = ((world_x / size.x) + 0.5) * float(n - 1)");
+            g.line("var v: float = ((world_z / size.y) + 0.5) * float(n - 1)");
+            g.line("u = clampf(u, 0.0, float(n - 1))");
+            g.line("v = clampf(v, 0.0, float(n - 1))");
+            g.line("var x0: int = int(floor(u))");
+            g.line("var z0: int = int(floor(v))");
+            g.line("var x1: int = mini(x0 + 1, n - 1)");
+            g.line("var z1: int = mini(z0 + 1, n - 1)");
+            g.line("var tx: float = u - float(x0)");
+            g.line("var tz: float = v - float(z0)");
+            g.line("var a: float = lerpf(src[z0 * n + x0], src[z0 * n + x1], tx)");
+            g.line("var b: float = lerpf(src[z1 * n + x0], src[z1 * n + x1], tx)");
+            g.line("return lerpf(a, b, tz) * height_scale");
+        },
+    );
+    g.blank();
+    g.block(
+        "func height_at(world_x: float, world_z: float) -> float:",
+        |g| {
+            g.line("return _sample_grid(heights, world_x, world_z)");
+        },
+    );
+    g.blank();
+    g.block("func _default_texture() -> ImageTexture:", |g| {
+        g.line("var img: Image = Image.create(1, 1, false, Image.FORMAT_RGBA8)");
+        g.line("img.fill(Color(1, 1, 1, 1))");
+        g.line("return ImageTexture.create_from_image(img)");
+    });
+    g.blank();
+    g.block(
+        "func _splat_texture(layer_offset: int) -> ImageTexture:",
+        |g| {
+            g.line("var n: int = resolution");
+            g.line("var data: PackedByteArray = PackedByteArray()");
+            g.line("data.resize(n * n * 4)");
+            g.block("for z in range(n):", |g| {
+                g.block("for x in range(n):", |g| {
+                    g.line("var dst: int = (z * n + x) * 4");
+                    g.block("for c in range(4):", |g| {
+                        g.line("var l: int = layer_offset + c");
+                        g.line("var v: int = 0");
+                        g.block(
+                            "if l < layer_count and splat.size() >= (z * n + x + 1) * layer_count:",
+                            |g| {
+                                g.line("v = splat[(z * n + x) * layer_count + l]");
+                            },
+                        );
+                        g.line("data[dst + c] = v");
+                    });
+                });
+            });
+            g.line(
+                "var img: Image = Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, data)",
+            );
+            g.line("return ImageTexture.create_from_image(img)");
+        },
+    );
+    g.blank();
+    let shader = r#"shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D splat0 : source_color, filter_linear, repeat_disable;
+uniform sampler2D splat1 : source_color, filter_linear, repeat_disable;
+uniform sampler2D albedo0 : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D albedo1 : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D albedo2 : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D albedo3 : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D albedo4 : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D albedo5 : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D albedo6 : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D albedo7 : source_color, filter_linear_mipmap, repeat_enable;
+uniform vec3 color0 : source_color = vec3(1.0);
+uniform vec3 color1 : source_color = vec3(1.0);
+uniform vec3 color2 : source_color = vec3(1.0);
+uniform vec3 color3 : source_color = vec3(1.0);
+uniform vec3 color4 : source_color = vec3(1.0);
+uniform vec3 color5 : source_color = vec3(1.0);
+uniform vec3 color6 : source_color = vec3(1.0);
+uniform vec3 color7 : source_color = vec3(1.0);
+uniform float tiling0 = 4.0;
+uniform float tiling1 = 4.0;
+uniform float tiling2 = 4.0;
+uniform float tiling3 = 4.0;
+uniform float tiling4 = 4.0;
+uniform float tiling5 = 4.0;
+uniform float tiling6 = 4.0;
+uniform float tiling7 = 4.0;
+uniform float roughness0 = 0.85;
+uniform float roughness1 = 0.85;
+uniform float roughness2 = 0.85;
+uniform float roughness3 = 0.85;
+uniform float roughness4 = 0.85;
+uniform float roughness5 = 0.85;
+uniform float roughness6 = 0.85;
+uniform float roughness7 = 0.85;
+uniform float normal_detail0 = 0.5;
+uniform float normal_detail1 = 0.5;
+uniform float normal_detail2 = 0.5;
+uniform float normal_detail3 = 0.5;
+uniform float normal_detail4 = 0.5;
+uniform float normal_detail5 = 0.5;
+uniform float normal_detail6 = 0.5;
+uniform float normal_detail7 = 0.5;
+void fragment() {
+	float w0 = texture(splat0, UV).r;
+	float w1 = texture(splat0, UV).g;
+	float w2 = texture(splat0, UV).b;
+	float w3 = texture(splat0, UV).a;
+	float w4 = texture(splat1, UV).r;
+	float w5 = texture(splat1, UV).g;
+	float w6 = texture(splat1, UV).b;
+	float w7 = texture(splat1, UV).a;
+	float total = w0 + w1 + w2 + w3 + w4 + w5 + w6 + w7;
+	if (total < 0.0001) {
+		w0 = 1.0;
+		total = 1.0;
+	}
+	w0 /= total; w1 /= total; w2 /= total; w3 /= total;
+	w4 /= total; w5 /= total; w6 /= total; w7 /= total;
+	vec3 c0 = color0 * texture(albedo0, UV * tiling0).rgb;
+	vec3 c1 = color1 * texture(albedo1, UV * tiling1).rgb;
+	vec3 c2 = color2 * texture(albedo2, UV * tiling2).rgb;
+	vec3 c3 = color3 * texture(albedo3, UV * tiling3).rgb;
+	vec3 c4 = color4 * texture(albedo4, UV * tiling4).rgb;
+	vec3 c5 = color5 * texture(albedo5, UV * tiling5).rgb;
+	vec3 c6 = color6 * texture(albedo6, UV * tiling6).rgb;
+	vec3 c7 = color7 * texture(albedo7, UV * tiling7).rgb;
+	ALBEDO = c0 * w0 + c1 * w1 + c2 * w2 + c3 * w3 + c4 * w4 + c5 * w5 + c6 * w6 + c7 * w7;
+	float detail = sin(UV.x * 620.0) * sin(UV.y * 470.0);
+	float rough = roughness0 * w0 + roughness1 * w1 + roughness2 * w2 + roughness3 * w3
+		+ roughness4 * w4 + roughness5 * w5 + roughness6 * w6 + roughness7 * w7;
+	float nd = normal_detail0 * w0 + normal_detail1 * w1 + normal_detail2 * w2 + normal_detail3 * w3
+		+ normal_detail4 * w4 + normal_detail5 * w5 + normal_detail6 * w6 + normal_detail7 * w7;
+	ROUGHNESS = clamp(rough + nd * 0.06 * detail, 0.0, 1.0);
+	METALLIC = 0.0;
+}"#;
+    g.block("func _build_material() -> ShaderMaterial:", |g| {
+        g.line("var shader: Shader = Shader.new()");
+        g.line(format!("shader.code = \"{}\"", escape_gd(shader)));
+        g.line("var mat: ShaderMaterial = ShaderMaterial.new()");
+        g.line("mat.shader = shader");
+        g.line("var white: ImageTexture = _default_texture()");
+        g.line("mat.set_shader_parameter(\"splat0\", _splat_texture(0))");
+        g.line("mat.set_shader_parameter(\"splat1\", _splat_texture(4))");
+        g.block("for i in range(8):", |g| {
+            g.line("var tex: Texture2D = white");
+            g.block("if i < layer_textures.size() and layer_textures[i] != \"\":", |g| {
+                g.line("var loaded: Resource = load(layer_textures[i])");
+                g.block("if loaded is Texture2D:", |g| {
+                    g.line("tex = loaded as Texture2D");
+                });
+            });
+            g.line("mat.set_shader_parameter(\"albedo%d\" % i, tex)");
+            g.line("var col: Color = Color(1, 1, 1, 1)");
+            g.block("if i < layer_colors.size():", |g| {
+                g.line("col = layer_colors[i]");
+            });
+            g.line("mat.set_shader_parameter(\"color%d\" % i, Vector3(col.r, col.g, col.b))");
+            g.line("mat.set_shader_parameter(\"tiling%d\" % i, layer_tilings[i] if i < layer_tilings.size() else 4.0)");
+            g.line("mat.set_shader_parameter(\"roughness%d\" % i, layer_roughness[i] if i < layer_roughness.size() else 0.85)");
+            g.line("mat.set_shader_parameter(\"normal_detail%d\" % i, layer_normal[i] if i < layer_normal.size() else 0.5)");
+        });
+        g.line("return mat");
+    });
+    g.blank();
+    g.block("func _build_mesh() -> ArrayMesh:", |g| {
+        g.line("var n: int = resolution");
+        g.line("var dx: float = size.x / float(maxi(n - 1, 1))");
+        g.line("var dz: float = size.y / float(maxi(n - 1, 1))");
+        g.line("var verts: PackedVector3Array = PackedVector3Array()");
+        g.line("var normals: PackedVector3Array = PackedVector3Array()");
+        g.line("var uvs: PackedVector2Array = PackedVector2Array()");
+        g.line("verts.resize(n * n)");
+        g.line("normals.resize(n * n)");
+        g.line("uvs.resize(n * n)");
+        g.block("for z in range(n):", |g| {
+            g.block("for x in range(n):", |g| {
+                g.line("var i: int = z * n + x");
+                g.line("var wx: float = -size.x * 0.5 + float(x) * dx");
+                g.line("var wz: float = -size.y * 0.5 + float(z) * dz");
+                g.line("var h: float = heights[i] * height_scale");
+                g.line("verts[i] = Vector3(wx, h, wz)");
+                g.line("var hl: float = heights[z * n + maxi(x - 1, 0)] * height_scale");
+                g.line("var hr: float = heights[z * n + mini(x + 1, n - 1)] * height_scale");
+                g.line("var hd: float = heights[maxi(z - 1, 0) * n + x] * height_scale");
+                g.line("var hu: float = heights[mini(z + 1, n - 1) * n + x] * height_scale");
+                g.line("var nx: float = (hl - hr) / (2.0 * dx)");
+                g.line("var nz: float = (hd - hu) / (2.0 * dz)");
+                g.line("normals[i] = Vector3(nx, 1.0, nz).normalized()");
+                g.line("uvs[i] = Vector2(float(x) / float(maxi(n - 1, 1)), float(z) / float(maxi(n - 1, 1)))");
+            });
+        });
+        g.line("var indices: PackedInt32Array = PackedInt32Array()");
+        g.line("var tris: int = 0");
+        g.block("for z in range(n - 1):", |g| {
+            g.block("for x in range(n - 1):", |g| {
+                g.line("var i0: int = z * n + x");
+                g.line("var i1: int = i0 + 1");
+                g.line("var i2: int = i0 + n");
+                g.line("var i3: int = i2 + 1");
+                g.line("var h0: int = holes[i0] if i0 < holes.size() else 0");
+                g.line("var h1: int = holes[i1] if i1 < holes.size() else 0");
+                g.line("var h2: int = holes[i2] if i2 < holes.size() else 0");
+                g.line("var h3: int = holes[i3] if i3 < holes.size() else 0");
+                g.block("if h0 == 0 and h1 == 0 and h2 == 0:", |g| {
+                    g.line("indices.append(i0); indices.append(i1); indices.append(i2); tris += 1");
+                });
+                g.block("if h1 == 0 and h3 == 0 and h2 == 0:", |g| {
+                    g.line("indices.append(i1); indices.append(i3); indices.append(i2); tris += 1");
+                });
+            });
+        });
+        g.line("mesh_triangle_count = tris");
+        g.line("var arrays: Array = []");
+        g.line("arrays.resize(Mesh.ARRAY_MAX)");
+        g.line("arrays[Mesh.ARRAY_VERTEX] = verts");
+        g.line("arrays[Mesh.ARRAY_NORMAL] = normals");
+        g.line("arrays[Mesh.ARRAY_TEX_UV] = uvs");
+        g.line("arrays[Mesh.ARRAY_INDEX] = indices");
+        g.line("var mesh: ArrayMesh = ArrayMesh.new()");
+        g.line("mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)");
+        g.line("mesh.surface_set_material(0, _build_material())");
+        g.line("return mesh");
+    });
+    g.blank();
+    g.block("func _build_navigation(mesh: ArrayMesh) -> void:", |g| {
+        g.line("var faces: PackedVector3Array = mesh.get_faces()");
+        g.line("var nav_mesh: NavigationMesh = NavigationMesh.new()");
+        g.line("var nav_verts: PackedVector3Array = PackedVector3Array()");
+        g.line("var polys: Array = []");
+        g.line("var limit_y: float = 0.70710678");
+        g.line("var i: int = 0");
+        g.block("while i + 2 < faces.size():", |g| {
+            g.line("var a: Vector3 = faces[i]");
+            g.line("var b: Vector3 = faces[i + 1]");
+            g.line("var c: Vector3 = faces[i + 2]");
+            g.line("var nrm: Vector3 = (b - a).cross(c - a).normalized()");
+            g.block("if absf(nrm.y) >= limit_y:", |g| {
+                g.line("var base: int = nav_verts.size()");
+                g.line("nav_verts.append(a)");
+                g.line("nav_verts.append(b)");
+                g.line("nav_verts.append(c)");
+                g.line("polys.append(PackedInt32Array([base, base + 1, base + 2]))");
+            });
+            g.line("i += 3");
+        });
+        g.line("nav_mesh.set_vertices(nav_verts)");
+        g.block("for poly in polys:", |g| {
+            g.line("nav_mesh.add_polygon(poly)");
+        });
+        g.line("var region: NavigationRegion3D = NavigationRegion3D.new()");
+        g.line("region.name = \"TerrainNavigation\"");
+        g.line("region.navigation_mesh = nav_mesh");
+        g.line("add_child(region)");
+        g.line("nav_polygon_count = polys.size()");
+    });
+    g.blank();
+    g.block("func rebuild() -> void:", |g| {
+        g.line("heights = Marshalls.base64_to_raw(heights_b64).to_float32_array()");
+        g.line("splat = Marshalls.base64_to_raw(splat_b64)");
+        g.line("holes = Marshalls.base64_to_raw(holes_b64)");
+        g.block("for child in get_children():", |g| {
+            g.line("remove_child(child)");
+            g.line("child.queue_free()");
+        });
+        g.line("built_mesh = _build_mesh()");
+        g.line("var mi: MeshInstance3D = MeshInstance3D.new()");
+        g.line("mi.name = \"TerrainMesh\"");
+        g.line("mi.mesh = built_mesh");
+        g.line("add_child(mi)");
+        g.line("var shape: ConcavePolygonShape3D = built_mesh.create_trimesh_shape()");
+        g.line("var cs: CollisionShape3D = CollisionShape3D.new()");
+        g.line("cs.name = \"TerrainCollision\"");
+        g.line("cs.shape = shape");
+        g.line("add_child(cs)");
+        g.line("_build_navigation(built_mesh)");
+    });
+    g.blank();
+    g.block(
+        "func _hash_unit(ix: int, iz: int, seed_value: int) -> float:",
+        |g| {
+            g.line(
+                "var h: int = ((ix * 2654435769) ^ (iz * 3266489917) ^ seed_value) & 0x7fffffff",
+            );
+            g.line("h = ((h ^ (h >> 15)) * 2246822519) & 0x7fffffff");
+            g.line("h = ((h ^ (h >> 13)) * 3266489917) & 0x7fffffff");
+            g.line("h = h ^ (h >> 16)");
+            g.line("return float(h & 0xffffff) / 16777216.0");
+        },
+    );
+    g.blank();
+    g.block("func scatter_points(kind: String, max_points: int = 256) -> PackedVector3Array:", |g| {
+        g.line("var out: PackedVector3Array = PackedVector3Array()");
+        g.line("if not scatter_enabled or max_points <= 0:");
+        g.line("\treturn out");
+        g.line("var n: int = resolution");
+        g.line("var dx: float = size.x / float(maxi(n - 1, 1))");
+        g.line("var dz: float = size.y / float(maxi(n - 1, 1))");
+        g.line("var density_scale: float = scatter_grass if kind == \"grass\" else (scatter_rock if kind == \"rock\" else 0.0)");
+        g.block("if density_scale <= 0.0:", |g| {
+            g.line("return out");
+        });
+        g.block("for z in range(n):", |g| {
+            g.block("for x in range(n):", |g| {
+                g.line("if z * n + x < holes.size() and holes[z * n + x] != 0:");
+                g.line("\tcontinue");
+                g.line("var weight: float = 0.0");
+                g.block("for l in range(layer_count):", |g| {
+                    g.block("if l < layer_scatter.size() and layer_scatter[l] == kind:", |g| {
+                        g.line("var idx: int = (z * n + x) * layer_count + l");
+                        g.block("if idx < splat.size():", |g| {
+                            g.line("weight += float(splat[idx]) / 255.0");
+                        });
+                    });
+                });
+                g.line("var prob: float = clampf(weight * density_scale * 0.5, 0.0, 1.0)");
+                g.line("if prob <= 0.0:");
+                g.line("\tcontinue");
+                g.line("if _hash_unit(x, z, scatter_seed + 11) >= prob:");
+                g.line("\tcontinue");
+                g.line("var jx: float = _hash_unit(x, z, scatter_seed + 23)");
+                g.line("var jz: float = _hash_unit(x, z, scatter_seed + 37)");
+                g.line("var wx: float = -size.x * 0.5 + (float(x) + jx) * dx");
+                g.line("var wz: float = -size.y * 0.5 + (float(z) + jz) * dz");
+                g.line("out.append(Vector3(wx, height_at(wx, wz), wz))");
+                g.block("if out.size() >= max_points:", |g| {
+                    g.line("return out");
+                });
+            });
+        });
+        g.line("return out");
+    });
+    g.blank();
+    g.block(
+        "func scatter_summary(max_points: int = 512) -> Dictionary:",
+        |g| {
+            g.line("return {");
+            g.line("\t\"grass\": scatter_points(\"grass\", max_points).size(),");
+            g.line("\t\"rock\": scatter_points(\"rock\", max_points).size(),");
+            g.line("\t\"navPolygons\": nav_polygon_count,");
+            g.line("\t\"triangles\": mesh_triangle_count,");
+            g.line("}");
+        },
+    );
+    g.finish()
+}

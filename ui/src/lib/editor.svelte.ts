@@ -1,6 +1,7 @@
 import { api, ApiError } from './api';
 import { i18n } from './i18n.svelte';
 import { defaultComponent } from './schemas';
+import { decodeTerrain, type DecodedTerrain } from './terrain';
 import type {
   AuditEntry,
   BehaviorDef,
@@ -12,11 +13,35 @@ import type {
   PreviewResponse,
   Project,
   Scene,
+  TerrainLayer,
   Transform,
   ValidationIssue
 } from './types';
 
-export type RightTab = 'inspector' | 'assets' | 'behaviors' | 'play' | 'export';
+export type RightTab = 'inspector' | 'assets' | 'behaviors' | 'terrain' | 'play' | 'export';
+
+export interface TerrainBrushState {
+  tool: 'select' | 'sculpt' | 'paint' | 'hole' | 'flatten';
+  sculptMode: 'raise' | 'lower' | 'smooth' | 'flatten' | 'ramp';
+  radius: number;
+  strength: number;
+  falloff: number;
+  mirrorX: boolean;
+  flattenHeight: number;
+  paintLayer: number;
+  paintErase: boolean;
+  paintOpacity: number;
+  holeMode: boolean;
+  padRadius: number;
+  padBlend: number;
+  padHeight: number;
+  generator: 'hills' | 'canyon' | 'island';
+  generatorSeed: number;
+  generatorAmplitude: number;
+  erosionPasses: number;
+  autoSlopeDeg: number;
+  autoWaterLevel: number;
+}
 
 export interface ConfirmState {
   commands: unknown[];
@@ -86,7 +111,31 @@ export const editor = $state({
   playPerfOverlay: true,
   playRecordReplay: false,
   playMessageFa: '',
-  playMessageEn: ''
+  playMessageEn: '',
+  terrainDecoded: null as DecodedTerrain | null,
+  terrainLoadedKey: '',
+  terrainBrush: {
+    tool: 'select',
+    sculptMode: 'raise',
+    radius: 6,
+    strength: 0.5,
+    falloff: 0.5,
+    mirrorX: false,
+    flattenHeight: 0,
+    paintLayer: 0,
+    paintErase: false,
+    paintOpacity: 0.85,
+    holeMode: false,
+    padRadius: 4,
+    padBlend: 2,
+    padHeight: 0,
+    generator: 'hills',
+    generatorSeed: 7,
+    generatorAmplitude: 0.7,
+    erosionPasses: 2,
+    autoSlopeDeg: 35,
+    autoWaterLevel: -0.5
+  } as TerrainBrushState
 });
 
 let toastSeq = 1;
@@ -166,6 +215,7 @@ export function loadLayout(): void {
         rightTab:
           parsed.rightTab === 'assets' ||
           parsed.rightTab === 'behaviors' ||
+          parsed.rightTab === 'terrain' ||
           parsed.rightTab === 'play' ||
           parsed.rightTab === 'export'
             ? parsed.rightTab
@@ -202,6 +252,45 @@ export function toggleLeft(): void {
 export function toggleRight(): void {
   editor.layout = { ...editor.layout, rightOpen: !editor.layout.rightOpen };
   saveLayout();
+}
+
+export function terrainLoadKey(scene: Scene | null, preset: string): string {
+  if (!scene?.terrain) return '';
+  const t = scene.terrain;
+  return [
+    editor.projectId,
+    scene.id,
+    preset,
+    t.resolution,
+    t.heightScale,
+    t.size.join(','),
+    t.heightmap.hash,
+    t.splat.hash,
+    t.holes.hash,
+    JSON.stringify(t.layers),
+    JSON.stringify(t.scatter),
+    String(t.seed)
+  ].join('|');
+}
+
+export async function loadTerrainData(scene: Scene | null, preset: string): Promise<void> {
+  const key = terrainLoadKey(scene, preset);
+  if (!editor.projectId) return;
+  if (!key) {
+    editor.terrainDecoded = null;
+    editor.terrainLoadedKey = '';
+    return;
+  }
+  if (key === editor.terrainLoadedKey && editor.terrainDecoded) return;
+  try {
+    const raw = await api.getTerrain(editor.projectId, scene?.id);
+    if (terrainLoadKey(scene, preset) !== key) return;
+    editor.terrainDecoded = decodeTerrain(raw);
+    editor.terrainLoadedKey = key;
+  } catch {
+    editor.terrainDecoded = null;
+    editor.terrainLoadedKey = '';
+  }
 }
 
 export function activeScene(): Scene | null {

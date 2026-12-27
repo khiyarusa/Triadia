@@ -53,6 +53,46 @@ export interface SpawnPoint {
   name: string;
 }
 
+export interface TerrainLayer {
+  id: string;
+  nameFa: string;
+  nameEn: string;
+  textureAssetId: string | null;
+  color: Vec3;
+  tiling: number;
+  normalDetail: number;
+  roughness: number;
+  scatterKind: string;
+}
+
+export interface TerrainScatter {
+  enabled: boolean;
+  grassDensity: number;
+  rockDensity: number;
+  seed: number;
+}
+
+export interface TerrainGridRef {
+  encoding: string;
+  width: number;
+  height: number;
+  channels: number;
+  data: string;
+  hash: string;
+}
+
+export interface TerrainIR {
+  resolution: number;
+  size: [number, number];
+  heightScale: number;
+  heightmap: TerrainGridRef;
+  splat: TerrainGridRef;
+  holes: TerrainGridRef;
+  layers: TerrainLayer[];
+  seed: number;
+  scatter: TerrainScatter;
+}
+
 export interface Scene {
   id: string;
   nameFa: string;
@@ -61,6 +101,7 @@ export interface Scene {
   nodes: Node[];
   environment: Environment;
   spawnPoints: SpawnPoint[];
+  terrain?: TerrainIR | null;
 }
 
 export interface BehaviorDef {

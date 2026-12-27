@@ -102,3 +102,30 @@ stages, commits, and undoes 10,000 `setTransform` commands on a blank-project
 box scene. Measured on moz1 (weak host, debug test build): ~0.05 s for the
 batch apply+commit+undo (asserted under 20 s); see
 `docs/evidence/stage-02/tests.log`.
+
+## Stage 10 terrain commands
+
+- `createTerrain { sceneId?, resolution, size, heightScale, seed }` → inverse
+  restores `terrain: null`.
+- `deleteTerrain { sceneId? }` — broad, requires confirmation.
+- `terrainSculpt { sceneId?, stroke{ mode, dabs[], flattenHeight?, ramp? } }`
+  raise/lower/smooth/flatten/ramp; inverse is `terrainRestoreGrid` with dirty
+  8×8 height tiles only.
+- `terrainPaint { sceneId?, stroke{ layer, dabs[], erase, opacity } }` —
+  inverse carries only dirty splat tiles.
+- `terrainHoleBrush { sceneId?, dabs[], hole }` — inverse carries hole tiles.
+- `terrainFlattenPad { sceneId?, center?, radius, blendRadius,
+  targetHeight?, nodeId? }` — inverse carries dirty height tiles.
+- `terrainGenerate { sceneId?, preset, seed, amplitude, erosionPasses }` —
+  broad, requires confirmation.
+- `terrainSetLayers { sceneId?, layers }` — 1..8 unique layers; weights
+  preserved by id.
+- `terrainAutoPaint { sceneId?, slopeThresholdDeg, waterLevel }` — broad.
+- `terrainSetResolution { sceneId?, resolution }` — broad, resamples.
+- `terrainSetScatter { sceneId?, scatter }`.
+- Internal only: `restoreTerrain`, `terrainRestoreGrid` (rejected from
+  UI/agent with `INTERNAL_COMMAND`).
+
+`GET /api/projects/:id/terrain?sceneId=...` returns decoded base64 grids,
+layers, preset budget, budget warnings and scatter preview counts for the
+running Three.js preview and panel.

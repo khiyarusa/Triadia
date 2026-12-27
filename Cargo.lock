@@ -218,6 +218,7 @@ checksum = "6e4de3bc4ea267985becf712dc6d9eed8b04c953b3fcfb339ebc87acd9804901"
 name = "codegen"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "ir",
  "proptest",
  "serde",
@@ -228,6 +229,7 @@ dependencies = [
 name = "command-bus"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "ir",
  "proptest",
  "serde",
@@ -434,7 +436,9 @@ dependencies = [
 name = "ir"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "blake3",
+ "flate2",
  "proptest",
  "serde",
  "serde_json",

@@ -1,3 +1,4 @@
+use ir::terrain::*;
 use ir::types::*;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -6,6 +7,7 @@ use std::collections::BTreeMap;
 /// Closed command set. Every IR mutation goes through one of these commands
 /// on the Command Bus; no direct IR write API is exposed outside the bus.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 #[serde(
     tag = "type",
     rename_all = "camelCase",
@@ -177,6 +179,111 @@ pub enum Command {
     RemoveLocale {
         locale: String,
     },
+    // ---- Stage 10 terrain commands ----
+    CreateTerrain {
+        #[serde(default)]
+        scene_id: Option<String>,
+        resolution: u32,
+        size: [f64; 2],
+        height_scale: f64,
+        #[serde(default)]
+        seed: u64,
+    },
+    /// Broad: removes the whole terrain from a scene. Requires confirmation.
+    DeleteTerrain {
+        #[serde(default)]
+        scene_id: Option<String>,
+    },
+    TerrainSculpt {
+        #[serde(default)]
+        scene_id: Option<String>,
+        stroke: TerrainSculptStroke,
+    },
+    TerrainPaint {
+        #[serde(default)]
+        scene_id: Option<String>,
+        stroke: TerrainPaintStroke,
+    },
+    TerrainHoleBrush {
+        #[serde(default)]
+        scene_id: Option<String>,
+        dabs: Vec<TerrainDab>,
+        hole: bool,
+    },
+    TerrainFlattenPad {
+        #[serde(default)]
+        scene_id: Option<String>,
+        #[serde(default)]
+        center: Option<[f64; 2]>,
+        radius: f64,
+        blend_radius: f64,
+        /// Target height in metres relative to terrain origin.
+        #[serde(default)]
+        target_height: Option<f64>,
+        #[serde(default)]
+        node_id: Option<String>,
+    },
+    /// Broad: overwrites the heightmap with a seeded generator. Requires confirmation.
+    TerrainGenerate {
+        #[serde(default)]
+        scene_id: Option<String>,
+        preset: String,
+        seed: u64,
+        amplitude: f64,
+        #[serde(default)]
+        erosion_passes: u32,
+    },
+    TerrainSetLayers {
+        #[serde(default)]
+        scene_id: Option<String>,
+        layers: Vec<TerrainLayer>,
+    },
+    /// Broad: repaints the splat map from slope/height rules. Requires confirmation.
+    TerrainAutoPaint {
+        #[serde(default)]
+        scene_id: Option<String>,
+        slope_threshold_deg: f64,
+        water_level: f64,
+    },
+    /// Broad: resamples heightmap/splat/holes to a new resolution. Requires confirmation.
+    TerrainSetResolution {
+        #[serde(default)]
+        scene_id: Option<String>,
+        resolution: u32,
+    },
+    TerrainSetScatter {
+        #[serde(default)]
+        scene_id: Option<String>,
+        scatter: TerrainScatter,
+    },
+    /// Internal inverse helper restoring a full terrain snapshot.
+    RestoreTerrain {
+        #[serde(default)]
+        scene_id: Option<String>,
+        #[serde(default)]
+        terrain: Option<Terrain>,
+    },
+    /// Internal inverse helper restoring only dirty tiles of a terrain grid.
+    TerrainRestoreGrid {
+        #[serde(default)]
+        scene_id: Option<String>,
+        /// "heightmap" | "splat" | "holes"
+        grid: String,
+        tile_size: u32,
+        channels: u32,
+        tiles: Vec<TerrainGridTile>,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TerrainGridTile {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+    /// f32 little-endian bytes for heightmap, u8 bytes for splat/holes.
+    pub data: String,
 }
 
 impl Command {
@@ -217,6 +324,19 @@ impl Command {
             Command::RestoreComponents { .. } => "restoreComponents",
             Command::SetComponentAtIndex { .. } => "setComponentAtIndex",
             Command::RemoveLocale { .. } => "removeLocale",
+            Command::CreateTerrain { .. } => "createTerrain",
+            Command::DeleteTerrain { .. } => "deleteTerrain",
+            Command::TerrainSculpt { .. } => "terrainSculpt",
+            Command::TerrainPaint { .. } => "terrainPaint",
+            Command::TerrainHoleBrush { .. } => "terrainHoleBrush",
+            Command::TerrainFlattenPad { .. } => "terrainFlattenPad",
+            Command::TerrainGenerate { .. } => "terrainGenerate",
+            Command::TerrainSetLayers { .. } => "terrainSetLayers",
+            Command::TerrainAutoPaint { .. } => "terrainAutoPaint",
+            Command::TerrainSetResolution { .. } => "terrainSetResolution",
+            Command::TerrainSetScatter { .. } => "terrainSetScatter",
+            Command::RestoreTerrain { .. } => "restoreTerrain",
+            Command::TerrainRestoreGrid { .. } => "terrainRestoreGrid",
         }
     }
 
@@ -230,6 +350,8 @@ impl Command {
                 | Command::RestoreComponents { .. }
                 | Command::SetComponentAtIndex { .. }
                 | Command::RemoveLocale { .. }
+                | Command::RestoreTerrain { .. }
+                | Command::TerrainRestoreGrid { .. }
         )
     }
 
@@ -262,7 +384,12 @@ impl Command {
                 }
                 subtree >= 3
             }
-            Command::ReplaceScene { .. } | Command::BulkRematerial { .. } => true,
+            Command::ReplaceScene { .. }
+            | Command::BulkRematerial { .. }
+            | Command::DeleteTerrain { .. }
+            | Command::TerrainGenerate { .. }
+            | Command::TerrainAutoPaint { .. }
+            | Command::TerrainSetResolution { .. } => true,
             _ => false,
         }
     }
@@ -293,6 +420,36 @@ impl Command {
                     node_ids.len()
                 ),
             )),
+            Command::DeleteTerrain { .. } => Some((
+                "قراره کل زمین صحنه (ارتفاع‌ها، رنگ‌ها و سوراخ‌ها) حذف بشه. مطمئنی؟".into(),
+                "This will remove the whole scene terrain (heights, paint and holes). Are you sure?"
+                    .into(),
+            )),
+            Command::TerrainGenerate { preset, seed, .. } => Some((
+                format!(
+                    "قراره ارتفاع‌های زمین با حالت «{}» و دانهٔ {} از نو ساخته بشه و کار قبلی روی ارتفاع‌ها پاک بشه. مطمئنی؟",
+                    terrain_preset_fa(preset),
+                    seed
+                ),
+                format!(
+                    "This will rebuild the terrain heights with the \"{}\" generator and seed {} and replace earlier height edits. Are you sure?",
+                    preset, seed
+                ),
+            )),
+            Command::TerrainAutoPaint { .. } => Some((
+                "قراره رنگ‌آمیزی زمین از روی شیب و ارتفاع از نو انجام بشه و رنگ‌های دستی قبلی پاک بشن. مطمئنی؟".into(),
+                "This will repaint the terrain from slope and height rules and replace earlier manual paint. Are you sure?".into(),
+            )),
+            Command::TerrainSetResolution { resolution, .. } => Some((
+                format!(
+                    "قراره رزولوشن زمین به {} تغییر کنه و ارتفاع‌ها و رنگ‌ها دوباره نمونه‌برداری بشن. مطمئنی؟",
+                    resolution
+                ),
+                format!(
+                    "This will change terrain resolution to {} and resample heights and paint. Are you sure?",
+                    resolution
+                ),
+            )),
             _ => None,
         }
     }
@@ -310,6 +467,15 @@ pub fn count_subtree(scene: &Scene, root_id: &str) -> usize {
         }
     }
     count
+}
+
+pub fn terrain_preset_fa(preset: &str) -> &'static str {
+    match preset {
+        "hills" => "تپه‌ها",
+        "canyon" => "دره",
+        "island" => "جزیره",
+        _ => "زمین",
+    }
 }
 
 pub fn fa_number(n: impl ToString) -> String {
