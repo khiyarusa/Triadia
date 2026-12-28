@@ -286,6 +286,11 @@ fn handle(mut request: Request, state: &AppState) {
         return;
     }
 
+    if method == Method::Get && path == "/api/cutscene/library" {
+        respond_json(request, 200, &ir::cutscene::cutscene_library());
+        return;
+    }
+
     if method == Method::Post && path == "/api/audio/process" {
         let raw = match read_body(&mut request) {
             Ok(b) => b,
@@ -885,6 +890,122 @@ fn handle(mut request: Request, state: &AppState) {
                             "hash": bus.project_hash(),
                         }),
                     );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Get && action == "cutscene" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let report = ir::cutscene::cutscene_validation_report(&project);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "config": project.cutscene,
+                            "library": ir::cutscene::cutscene_library(),
+                            "issues": ir::validate_project(&project)
+                                .into_iter()
+                                .filter(|i| i.code.starts_with("CUTSCENE_"))
+                                .collect::<Vec<_>>(),
+                            "stats": ir::cutscene::cutscene_stats(&project),
+                            "report": report,
+                            "preset": ir::validate::preset_name_en(project.settings.preset),
+                            "templateActive": project.cutscene.is_active(),
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "cutscene/validate" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let mut project = bus.project().clone();
+                    if let Some(cfg) = body.get("cutscene") {
+                        if let Ok(parsed) =
+                            serde_json::from_value::<ir::cutscene::CutsceneConfig>(cfg.clone())
+                        {
+                            project.cutscene = parsed;
+                        }
+                    }
+                    let report = ir::cutscene::cutscene_validation_report(&project);
+                    let issues: Vec<_> = ir::validate_project(&project)
+                        .into_iter()
+                        .filter(|i| i.code.starts_with("CUTSCENE_"))
+                        .collect();
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "valid": report["valid"],
+                            "report": report,
+                            "issues": issues,
+                            "messageFa": report["messageFa"],
+                            "messageEn": report["messageEn"],
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "cutscene/sample" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let mut project = bus.project().clone();
+                    if let Some(ms) = body.get("motionSickness").and_then(|v| v.as_bool()) {
+                        project.cutscene.accessibility.motion_sickness.enabled = ms;
+                    }
+                    let cid = body
+                        .get("cutsceneId")
+                        .and_then(|v| v.as_str())
+                        .map(|v| v.to_string())
+                        .or_else(|| project.cutscene.cutscenes.first().map(|c| c.id.clone()))
+                        .unwrap_or_default();
+                    let time = body.get("time").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                    match ir::cutscene::sample_cutscene(&project, &cid, time) {
+                        Ok(sample) => respond_json(
+                            request,
+                            200,
+                            &json!({
+                                "sample": sample,
+                                "hash": bus.project_hash(),
+                            }),
+                        ),
+                        Err((fa, en)) => respond_json(
+                            request,
+                            404,
+                            &json!({"error": {"code": "CUTSCENE_NOT_FOUND", "messageFa": fa, "messageEn": en}}),
+                        ),
+                    }
                 }
                 Err((status, err)) => respond_json(request, status, &err),
             }

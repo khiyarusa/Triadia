@@ -301,6 +301,19 @@ export interface AudioConfig { templateId?: string; templateVersion: number; var
 export interface AudioStats { preset: string; requestedEmitters: number; activeEmitters: number; activeSpatial: number; musicLayers: number; reverbZones: number; budget: { preset: string; maxVoices: number; maxSpatial: number; maxMusicLayers: number; maxReverbZones: number; priorityStealing: boolean }; withinBudget: boolean; prioritySchedule: string[]; messageFa: string; messageEn: string; }
 export interface LoudnessReport { valid: boolean; clips: { id: string; kind: string; peakDb: number; lufs: number; targetLufs: number; clipping: boolean; tooLoud: boolean }[]; busVolumesDb: Record<string, number>; mixPeakDb: number; mixPeakVoiceDuckDb: number; clipping: boolean; monoCompatible: boolean; messageFa: string; messageEn: string; }
 
+export interface CutsceneLookAt { kind: string; nodeId?: string | null; point: [number, number, number]; }
+export interface CutsceneShot { id: string; nameFa: string; nameEn: string; preset: string; startSecs: number; endSecs: number; from: [number, number, number]; to: [number, number, number]; lookAt: CutsceneLookAt; fov: number; easing: string; blendSecs: number; collisionRadius: number; }
+export interface CutsceneKeyframe { id: string; timeSecs: number; durationSecs: number; value: unknown; easing: string; }
+export interface CutsceneTrack { id: string; kind: string; targetId: string; channel: string; muted: boolean; keyframes: CutsceneKeyframe[]; }
+export interface CutsceneTrigger { id: string; cutsceneId: string; kind: string; refId: string; }
+export interface CutsceneHandoff { fadeSecs: number; lockPlayer: boolean; hideHud: boolean; }
+export interface CutsceneDef { id: string; nameFa: string; nameEn: string; skippable: boolean; looped: boolean; letterboxOverride?: boolean | null; handoffIn: CutsceneHandoff; handoffOut: CutsceneHandoff; shots: CutsceneShot[]; tracks: CutsceneTrack[]; effects: { kind: string; target: string; value: unknown }[]; triggers: CutsceneTrigger[]; }
+export interface MotionSicknessConfig { enabled: boolean; fixedHorizon: boolean; reduceFovSwings: boolean; steadyEasing: boolean; maxTurnDegPerSec: number; }
+export interface CutsceneAccessibility { subtitleSize: number; letterbox: boolean; letterboxRatio: number; motionSickness: MotionSicknessConfig; }
+export interface CutsceneConfig { templateId?: string; templateVersion: number; variant?: string; cutscenes: CutsceneDef[]; accessibility: CutsceneAccessibility; timelineSemantics: string; }
+export interface CutsceneBudget { maxCutscenes: number; maxTracksPerCutscene: number; maxKeyframesPerCutscene: number; maxShotsPerCutscene: number; maxDurationSecs: number; maxPreloadItems: number; maxActiveDialogues: number; }
+export interface CutsceneStats { preset: string; cutsceneCount: number; trackCount: number; keyframeCount: number; shotCount: number; preloadCount: number; maxDurationSecs: number; budget: CutsceneBudget; withinBudget: boolean; over: string[]; }
+
 export interface Project {
   irVersion: number;
   id: string;
@@ -327,6 +340,7 @@ export interface Project {
   platformer?: PlatformerConfig;
   vfx?: VfxConfig;
   audio?: AudioConfig;
+  cutscene?: CutsceneConfig;
 }
 
 

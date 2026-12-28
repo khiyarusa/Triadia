@@ -1377,6 +1377,18 @@ pub fn card_stacks_script(
                     let name = param_str(c, "signal_name", "custom");
                     push(2, &format!("card_signal.emit(\"{}\")", escape_gd(&name)));
                 }
+                "start_cutscene" => {
+                    let cid = param_str(c, "cutscene_id", "intro-cutscene");
+                    push(2, &format!("var __cut_{safe}_{action_idx}: Node = get_node_or_null(\"/root/CutsceneRuntime\")"));
+                    push(2, &format!("if __cut_{safe}_{action_idx} != null:"));
+                    push(
+                        3,
+                        &format!(
+                            "__cut_{safe}_{action_idx}.start_cutscene(\"{}\")",
+                            escape_gd(&cid)
+                        ),
+                    );
+                }
                 "mitigate_damage" => {
                     let amount = param_f64(c, "amount", 0.0);
                     let percent = param_f64(c, "percent", 25.0);

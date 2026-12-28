@@ -13,6 +13,7 @@ pub mod anim_script;
 pub mod audio_script;
 pub mod character_script;
 pub mod combat_script;
+pub mod cutscene_script;
 pub mod fps_script;
 pub mod gdscript;
 pub mod godot;
@@ -209,6 +210,9 @@ fn build_project_godot(
     }
     if project.audio.is_active() {
         out.push_str("AudioRuntime=\"*res://scripts/audio_runtime.gd\"\n");
+    }
+    if project.cutscene.is_active() {
+        out.push_str("CutsceneRuntime=\"*res://scripts/cutscene_runtime.gd\"\n");
     }
     if ir::cards::has_card_stacks(project) {
         out.push_str("CardStacks=\"*res://scripts/card_stacks.gd\"\n");
@@ -742,6 +746,12 @@ pub fn generate_project(
             crate::audio_script::audio_runtime_script(project).into_bytes(),
         );
     }
+    if project.cutscene.is_active() {
+        files.insert(
+            "scripts/cutscene_runtime.gd".into(),
+            crate::cutscene_script::cutscene_runtime_script(project, &entity_paths).into_bytes(),
+        );
+    }
 
     // Clean stale scene/asset files so regenerating from scratch matches.
     let scenes_dir = out_dir.join("scenes");
@@ -1119,6 +1129,36 @@ pub fn generate_project(
             "exportAudio": project.audio.export_audio,
             "stats": ir::audio::audio_stats(project),
             "loudness": ir::audio::audio_loudness_report(project),
+        });
+    }
+    if project.cutscene.is_active() {
+        mapping_json["cutscene"] = serde_json::json!({
+            "runtimeFile": "res://scripts/cutscene_runtime.gd",
+            "templateId": project.cutscene.template_id,
+            "templateVersion": project.cutscene.template_version,
+            "variant": project.cutscene.variant,
+            "accessibility": project.cutscene.accessibility,
+            "stats": ir::cutscene::cutscene_stats(project),
+            "timelineSemantics": project.cutscene.timeline_semantics,
+            "cutscenes": project.cutscene.cutscenes.iter().map(|c| serde_json::json!({
+                "id": c.id,
+                "durationSecs": ir::cutscene::cutscene_duration(c),
+                "skippable": c.skippable,
+                "looped": c.looped,
+                "shots": ir::cutscene::shot_sequence(c),
+                "tracks": c.tracks.iter().map(|t| serde_json::json!({
+                    "id": t.id,
+                    "kind": t.kind,
+                    "targetId": t.target_id,
+                    "channel": t.channel,
+                    "keyframes": t.keyframes.len(),
+                })).collect::<Vec<_>>(),
+                "preload": ir::cutscene::cutscene_preload_list(project, c),
+                "effects": c.effects,
+                "collisions": ir::cutscene::camera_path_collisions(project, c),
+                "skipHashEqual": ir::cutscene::cutscene_end_state_hash(project, &c.id, &std::collections::BTreeMap::new(), true)
+                    == ir::cutscene::cutscene_end_state_hash(project, &c.id, &std::collections::BTreeMap::new(), false),
+            })).collect::<Vec<_>>(),
         });
     }
     let mapping_text = format!(

@@ -998,3 +998,87 @@ dBFS or mix peak > 0 dB, weak/balanced/ultra voice budgets 12/24/48 voices,
 stealing. Missing clips/hooks and silent active projects are flagged
 bilingually. Template/config/version commands are exact-undo Command Bus
 transactions; agent mutations require Broad confirmation and audit cost.
+
+## Stage 28 amendment — cutscene tools
+
+| Tool id | fa / en name | Inputs | Outputs | Cost | Confirmation | Commands |
+|---|---|---|---|---|---|---|
+| `cutscene_apply_template` | ساختن صحنهٔ سینمایی معرفی / Build cutscene intro template | variant?, seed? | shots, tracks, preload, diff, undo | 16 | Broad | applyCutsceneTemplate |
+| `cutscene_build_shots` | ساختن فهرست نماها از توضیح / Build shot list from description | description, seed? | cutsceneId, shots, targetNodeId, diff, undo | 14 | Broad | buildCutsceneFromDescription |
+| `cutscene_place_camera` | تنظیم و جابه‌جایی دوربین سینمایی / Place cutscene cameras | cutscene | shots, collisions, issues, diff, undo | 8 | Broad | setCutsceneConfig |
+| `cutscene_tune_accessibility` | تنظیم دسترس‌پذیری صحنهٔ سینمایی / Tune cutscene accessibility | cutscene | accessibility, issues, diff, undo | 6 | Broad | setCutsceneConfig |
+| `cutscene_validate_targets` | اعتبارسنجی صحنهٔ سینمایی و هدف‌ها / Validate cutscene targets | none | valid, issues, cutscenes, stats, messageFa/En | 4 | None | — (read-only) |
+
+Caps: shot timing finite `start < end`, FOV 20–110°, blend 0–5 s,
+collision radius 0–2 m, presets enumerated (`dolly`/`orbit`/`crane`/`static`),
+easings enumerated, look-at node must exist in the scene, transform/animation
+track targets must exist, animation clips must exist in `anim.clips` or the
+built-in clip set, audio clips must exist in `audio.clips`, dialogue refs must
+exist in stage 24 dialogue trees with fa/en text, triggers must reference a
+real card (`start_cutscene`) or sentence (`cutscene_intro`) and an existing
+cutscene, end effects may only target existing variables/items/quests.
+Description building accepts fa/en keywords (نزدیک/dolly، چرخش/orbit،
+بالا/crane، ثابت/static) and `@nodeId` targets; missing targets fail
+bilingually with `CUTSCENE_ACTOR` and leave the project hash unchanged.
+Weak/balanced/ultra budgets: cutscenes 4/8/16, tracks per cutscene 8/16/32,
+keyframes 64/160/400, shots 4/8/16, duration 60/120/300 s, preload items
+8/16/32; over-budget raises `CUTSCENE_BUDGET`, camera path clipping raises
+`CUTSCENE_CAMERA_COLLISION`. All mutations are exact-undo Command Bus
+transactions with agent Broad confirmation, audit tool + cost, and Undo
+restoring the exact prior hash. Skipping a cutscene yields the same state
+hash as watching it (effects applied once).
+
+## Stage 28 approved external tool — FreeCAD + freecad-mcp (hard-surface)
+
+Amin approved FreeCAD with `freecad-mcp` (2026-12-28) as an in-tool agent
+tool for parametric hard-surface models: buildings, weapons, vehicles,
+bridges and furniture. It is registered here so the catalogue stays the
+single contract; execution is not required on moz1 (disk tight, FreeCAD is
+not installed there). Only the generated asset plus generator script come to
+moz1.
+
+- **Tool id (reserved):** `hard_surface_generate` — «ساخت مدل سخت‌سطح پارامتریک / Generate parametric hard-surface model».
+- **Inputs:** `description` (fa/en text), `kind` (`building`/`weapon`/
+  `vehicle`/`bridge`/`furniture`), `dimensions` (meters, bounded 0.1–200 m),
+  `detail` (`low`/`medium`/`high`), optional `target_polygons` bounded by
+  weak/balanced/ultra budgets, optional `seed`.
+- **Outputs:** installed asset record (id, format OBJ/STL/glTF, source URL
+  `freecad-mcp:<script-hash>`, version, licence `LGPL-2.1-or-later` (FreeCAD)
+  with `freecad-mcp` licence recorded separately, SHA-256 hash, size,
+  polygons, LOD), generator script path in the repo (`tools/freecad/<id>.py`,
+  kept with the project), decimated/UV-mapped glTF produced via Blender
+  headless, budget delta per tier, Diff and Undo.
+- **Requires:** FreeCAD 1.x + `freecad-mcp` pinned and licence-verified on an
+  execution host (CI runner, Amin's PC, or a roomy server — never assumed on
+  moz1); `freecadcmd` headless execution of the Python API; script sandbox
+  (no network, no shell, bounded time/CPU); hard-surface subjects only
+  (organic/character models are not FreeCAD work and are rejected with a
+  bilingual hint to use the character/rig pipeline).
+- **Ensures:** deterministic script + seed → reproducible mesh; output lands
+  in the asset registry with source, version, LGPL licence, hash and size;
+  Blender headless decimation/UV unwrap happens before install; weak,
+  balanced and ultra polygon budgets are measured and over-budget is warned
+  specifically with a one-click fix; generator script is retained in the
+  repo so the model is rebuildable; no invented assets.
+- **Errors:** `FREECAD_UNAVAILABLE` (bilingual message naming the execution
+  host requirement), `FREECAD_SCRIPT_INVALID`, `FREECAD_ORGANIC_REJECTED`,
+  `FREECAD_OUTPUT_UNVERIFIED` (missing hash/licence), `FREECAD_BUILD_FAILED`.
+  Every failure leaves the project at its prior hash.
+- **Undo:** one Command Bus transaction (`installAsset` + generated script
+  manifest); Undo restores the exact prior hash and removes the asset record.
+- **Confirmation:** Download class (external tool output + install) and
+  Broad when replacing existing assets or exceeding 20 objects.
+- **Caps:** execution wall time ≤ 120 s per model; output ≤ 50 MB / 200k
+  triangles before LOD; max 10 models per request; weak budget tri ≤ 25k,
+  balanced ≤ 75k, ultra ≤ 250k.
+- **Example:** «یک پل سنگی قوس‌دار ۱۲ متری با دو پایه برای حالت سبک بساز» →
+  script generated, FreeCAD headless on CI/roomy host, decimate/UV in
+  Blender, glTF installed with LGPL + source + version + hash, Undo exact.
+- **Test:** deterministic script→mesh hash; licence/hash record present;
+  organic kind rejected bilingually; over-budget warning; Undo/redo hash
+  equality; stop property restores pre-transaction hash.
+- **Screenshot evidence:** real Three.js preview and Godot Play frame of the
+  installed model with provenance panel shown (fa/en).
+
+This entry registers the tool and its contract; actual FreeCAD execution is
+only expected on hosts that have it installed, never on moz1.

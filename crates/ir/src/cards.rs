@@ -308,6 +308,10 @@ pub fn card_library() -> Vec<CardTypeDef> {
             "سیگنال سفارشی می‌فرستد تا کارت‌های دیگر اجرا بشن.", "Emits a custom signal for other stacks.", "⚡", vec![
             p("signal_name", "text", true, json!("custom"), "اسم سیگنال", "Signal name"),
         ]),
+        card("start_cutscene", "action", "شروع صحنهٔ سینمایی", "Start cutscene",
+            "صحنهٔ سینمایی انتخاب‌شده را از تایم‌لاین پخش می‌کند و در پایان اثرهایش را یک‌بار اعمال می‌کند.", "Starts the selected cutscene on its timeline and applies its end effects exactly once.", "🎬", vec![
+            p("cutscene_id", "text", true, json!("intro-cutscene"), "شناسهٔ صحنهٔ سینمایی", "Cutscene id"),
+        ]),
     ]
 }
 

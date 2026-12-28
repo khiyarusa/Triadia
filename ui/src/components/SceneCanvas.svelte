@@ -355,6 +355,7 @@
       viewportBridge.cancelDrag = () => vp?.cancelDrag() ?? false;
       viewportBridge.capture = (clean) => vp?.capture(clean) ?? null;
       viewportBridge.isDragging = () => vp?.isDragging ?? false;
+      viewportBridge.setCutsceneCamera = (position, target, fov) => vp?.setCutsceneCamera(position, target, fov);
       lastAppliedMode = editor.viewMode;
       vp.applyViewMode(editor.viewMode);
       loadViewpoints();
@@ -373,6 +374,7 @@
       viewportBridge.cancelDrag = () => false;
       viewportBridge.capture = () => null;
       viewportBridge.isDragging = () => false;
+      viewportBridge.setCutsceneCamera = () => {};
       if (vp) {
         vp.dispose();
         vp = null;

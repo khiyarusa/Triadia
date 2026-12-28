@@ -1,0 +1,97 @@
+{
+  "hash": "d106475bdb60bab502ab319434d0689ad547b0008c858df6cd89eb79688f1417",
+  "issues": [],
+  "messageEn": "Cutscenes are valid; actors, clips, dialogues and camera paths were checked.",
+  "messageFa": "صحنه‌های سینمایی سالم‌اند؛ بازیگرها، کلیپ‌ها، گفت‌وگوها و مسیر دوربین بررسی شدند.",
+  "report": {
+    "cutscenes": [
+      {
+        "collisions": [],
+        "durationSecs": 12,
+        "effects": [
+          {
+            "kind": "setVar",
+            "target": "intro_seen",
+            "value": true
+          }
+        ],
+        "id": "5c43d372-a69c-51e0-92f7-af6574af1110",
+        "preload": [
+          {
+            "detail": "animation clip",
+            "id": "idle",
+            "kind": "animation"
+          },
+          {
+            "detail": "animation clip",
+            "id": "run",
+            "kind": "animation"
+          },
+          {
+            "detail": "animation clip",
+            "id": "walk",
+            "kind": "animation"
+          },
+          {
+            "detail": "audio clip",
+            "id": "ambient_wind",
+            "kind": "clip"
+          },
+          {
+            "detail": "audio clip",
+            "id": "music_explore",
+            "kind": "clip"
+          },
+          {
+            "detail": "audio clip",
+            "id": "music_win",
+            "kind": "clip"
+          },
+          {
+            "detail": "dialogue line",
+            "id": "58f44cc4-a2b5-5bc5-9cdb-1adaf74303f2:67313986-3d88-5cb3-8f04-a68b16fb920e",
+            "kind": "dialogue"
+          },
+          {
+            "detail": "dialogue line",
+            "id": "58f44cc4-a2b5-5bc5-9cdb-1adaf74303f2:8ff9b7b0-593c-5550-be13-ef7afd5fefca",
+            "kind": "dialogue"
+          }
+        ],
+        "shots": [
+          "af71a53e-7302-5c23-8394-ab5fb996d04c",
+          "e21a4ddf-0081-5799-8b29-4d1c555726d5",
+          "cb7c4824-2a0b-5723-b979-d466871d8792"
+        ],
+        "skipHash": "daeedc81196db0d9fbd9bc19df475bbe8a3ca248fc51a5e7de21746613e7d1ae",
+        "skipHashEqual": true,
+        "watchHash": "daeedc81196db0d9fbd9bc19df475bbe8a3ca248fc51a5e7de21746613e7d1ae"
+      }
+    ],
+    "issues": [],
+    "messageEn": "Cutscenes are valid; actors, clips, dialogues and camera paths were checked.",
+    "messageFa": "صحنه‌های سینمایی سالم‌اند؛ بازیگرها، کلیپ‌ها، گفت‌وگوها و مسیر دوربین بررسی شدند.",
+    "stats": {
+      "budget": {
+        "maxActiveDialogues": 1,
+        "maxCutscenes": 4,
+        "maxDurationSecs": 60,
+        "maxKeyframesPerCutscene": 64,
+        "maxPreloadItems": 8,
+        "maxShotsPerCutscene": 4,
+        "maxTracksPerCutscene": 8
+      },
+      "cutsceneCount": 1,
+      "keyframeCount": 22,
+      "maxDurationSecs": 12,
+      "over": [],
+      "preloadCount": 8,
+      "preset": "weak",
+      "shotCount": 3,
+      "trackCount": 7,
+      "withinBudget": true
+    },
+    "valid": true
+  },
+  "valid": true
+}

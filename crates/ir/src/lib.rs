@@ -11,6 +11,7 @@ pub mod canonical;
 pub mod cards;
 pub mod characters;
 pub mod combat;
+pub mod cutscene;
 pub mod fps;
 pub mod gen;
 pub mod graphics;
@@ -39,6 +40,7 @@ pub use canonical::{
 pub use cards::*;
 pub use characters::*;
 pub use combat::*;
+pub use cutscene::*;
 pub use fps::*;
 pub use graphics::*;
 pub use level::*;

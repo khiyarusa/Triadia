@@ -43,6 +43,9 @@ fn main() {
         "audio-windows" => ("windows", "audio"),
         "audio-android" => ("android", "audio"),
         "audio-linux" => ("linux", "audio"),
+        "cutscene-windows" => ("windows", "cutscene"),
+        "cutscene-android" => ("android", "cutscene"),
+        "cutscene-linux" => ("linux", "cutscene"),
         other => (other, "slice"),
     };
     let mut project = match kind {
@@ -157,6 +160,36 @@ fn main() {
             p.template_origin = format!("audio-showcase-v{}", ir::audio::AUDIO_TEMPLATE_VERSION);
             p
         }
+        "cutscene" => {
+            let mut p = ir::slice_project(
+                "proj-ci-cutscene-export",
+                "حیاط سینمایی",
+                "Cutscene courtyard",
+            );
+            let build = ir::cutscene::build_cutscene_template(&p.scenes[0].id, &p.id, "intro", 28);
+            p.scenes[0] = build.scene;
+            p.state_ui = build.state_ui;
+            p.cutscene = build.cutscene;
+            p.adventure = ir::adventure::AdventureConfig {
+                dialogues: vec![build.dialogue_tree],
+                ..ir::adventure::AdventureConfig::default()
+            };
+            p.audio = build.audio;
+            p.behaviors.clear();
+            p.combat = ir::types::Project::default().combat;
+            p.ai = ir::ai::AiConfig::default();
+            p.anim = ir::anim::AnimConfig::default();
+            p.characters = ir::characters::CharacterConfig::default();
+            p.fps = ir::fps::FpsConfig::default();
+            p.racing = ir::racing::RacingConfig::default();
+            p.platformer = ir::platformer::PlatformerConfig::default();
+            p.vfx = ir::vfx::VfxConfig::default();
+            p.template_origin = format!(
+                "cutscene-intro-v{}",
+                ir::cutscene::CUTSCENE_TEMPLATE_VERSION
+            );
+            p
+        }
         _ => ir::slice_project("proj-ci-export", "برش نهایی", "Slice export"),
     };
     project.settings.preset = Preset::Weak;
@@ -167,6 +200,7 @@ fn main() {
         "platformer" => "platformer-pack",
         "vfx" => "vfx-board",
         "audio" => "audio-plaza",
+        "cutscene" => "cutscene-courtyard",
         _ => "slice",
     };
     let pkg = match kind {
@@ -176,6 +210,7 @@ fn main() {
         "platformer" => "com.triadia.platformerpack",
         "vfx" => "com.triadia.vfxboard",
         "audio" => "com.triadia.audioplaza",
+        "cutscene" => "com.triadia.cutscenecourtyard",
         _ => "com.triadia.slice",
     };
     project.settings.export.windows.name = base_name.into();

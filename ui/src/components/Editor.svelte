@@ -46,6 +46,7 @@
   import PlatformerPanel from './PlatformerPanel.svelte';
   import VfxPanel from './VfxPanel.svelte';
   import AudioPanel from './AudioPanel.svelte';
+  import CutscenePanel from './CutscenePanel.svelte';
   import { togglePlay } from '../lib/play.svelte';
   import { viewportBridge } from '../lib/viewport-bridge';
 
@@ -239,7 +240,8 @@
     adventure: 'adventure.panel',
     platformer: 'platformer.panel',
     vfx: 'vfx.panel',
-    audio: 'audio.panel'
+    audio: 'audio.panel',
+    cutscene: 'cutscene.panel'
   };
   const railTabs = [
     { id: 'inspector', glyph: '◈', label: 'editor.inspector' },
@@ -263,7 +265,8 @@
     { id: 'adventure', glyph: '❖', label: 'adventure.panel' },
     { id: 'platformer', glyph: '⇅', label: 'platformer.panel' },
     { id: 'vfx', glyph: '✦', label: 'vfx.panel' },
-    { id: 'audio', glyph: '♪', label: 'audio.panel' }
+    { id: 'audio', glyph: '♪', label: 'audio.panel' },
+    { id: 'cutscene', glyph: '🎬', label: 'cutscene.panel' }
   ] as const;
 </script>
 
@@ -396,6 +399,8 @@
             <VfxPanel />
           {:else if editor.layout.rightTab === 'audio'}
             <AudioPanel />
+          {:else if editor.layout.rightTab === 'cutscene'}
+            <CutscenePanel />
           {:else if editor.layout.rightTab === 'combat'}
             <CombatPanel />
           {:else}

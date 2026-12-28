@@ -234,6 +234,10 @@ impl Transaction {
                         | Command::SetAudioConfig { .. }
                         | Command::ApplyAudioTemplate { .. }
                         | Command::UpdateAudioTemplate {}
+                        | Command::SetCutsceneConfig { .. }
+                        | Command::ApplyCutsceneTemplate { .. }
+                        | Command::BuildCutsceneFromDescription { .. }
+                        | Command::UpdateCutsceneTemplate {}
                 ) || matches!(
                     c,
                     Command::AddBehaviorCard { behavior } | Command::SetBehaviorCard { behavior }
@@ -2690,6 +2694,147 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
                 return Ok(vec![]);
             }
             Ok(vec![Command::SetAudioConfig { audio: old }])
+        }
+        Command::SetCutsceneConfig { cutscene } => {
+            let old = std::mem::replace(&mut project.cutscene, cutscene.clone());
+            Ok(vec![Command::SetCutsceneConfig { cutscene: old }])
+        }
+        Command::ApplyCutsceneTemplate { variant, seed } => {
+            if variant != "intro" && !variant.is_empty() {
+                return Err(character_cmd_error(
+                    "CUTSCENE_TEMPLATE_VARIANT",
+                    &format!("حالت قالب صحنهٔ سینمایی «{variant}» شناخته نشد."),
+                    &format!("Cutscene template variant \"{variant}\" is not recognised."),
+                ));
+            }
+            if project.scenes.is_empty() {
+                return Err(character_cmd_error(
+                    "NO_SCENE",
+                    "برای قالب صحنهٔ سینمایی اول یک صحنه لازمه.",
+                    "The cutscene template needs a scene first.",
+                ));
+            }
+            let scene_index = 0usize;
+            let scene_id = project.scenes[scene_index].id.clone();
+            let build = ir::cutscene::build_cutscene_template(
+                &scene_id,
+                &project.id,
+                "intro",
+                seed.unwrap_or(28),
+            );
+            let old_scene = std::mem::replace(&mut project.scenes[scene_index], build.scene);
+            let old_behaviors = std::mem::take(&mut project.behaviors);
+            let old_combat = std::mem::take(&mut project.combat);
+            let old_ai = std::mem::take(&mut project.ai);
+            let old_state_ui = std::mem::replace(&mut project.state_ui, build.state_ui);
+            let old_anim = std::mem::take(&mut project.anim);
+            let old_characters = std::mem::take(&mut project.characters);
+            let old_fps = std::mem::take(&mut project.fps);
+            let old_racing = std::mem::take(&mut project.racing);
+            let new_adventure = ir::adventure::AdventureConfig {
+                dialogues: vec![build.dialogue_tree],
+                ..ir::adventure::AdventureConfig::default()
+            };
+            let old_adventure = std::mem::replace(&mut project.adventure, new_adventure);
+            let old_platformer = std::mem::take(&mut project.platformer);
+            let old_vfx = std::mem::take(&mut project.vfx);
+            let old_audio = std::mem::replace(&mut project.audio, build.audio);
+            let old_cutscene = std::mem::replace(&mut project.cutscene, build.cutscene);
+            let old_origin = std::mem::replace(
+                &mut project.template_origin,
+                format!(
+                    "cutscene-intro-v{}",
+                    ir::cutscene::CUTSCENE_TEMPLATE_VERSION
+                ),
+            );
+            Ok(vec![Command::RestoreCutsceneTemplateSnapshot {
+                scene_index,
+                scene: old_scene,
+                behaviors: old_behaviors,
+                combat: old_combat,
+                ai: old_ai,
+                state_ui: old_state_ui,
+                anim: old_anim,
+                characters: old_characters,
+                fps: old_fps,
+                racing: old_racing,
+                adventure: old_adventure,
+                platformer: old_platformer,
+                vfx: old_vfx,
+                audio: old_audio,
+                cutscene: old_cutscene,
+                template_origin: old_origin,
+            }])
+        }
+        Command::BuildCutsceneFromDescription { description, seed } => {
+            let build = ir::cutscene::build_cutscene_from_description(
+                project,
+                description,
+                seed.unwrap_or(28),
+            )
+            .map_err(|(fa, en)| {
+                let code = if description.trim().is_empty() {
+                    "CUTSCENE_DESCRIPTION"
+                } else if en.contains("Target node") {
+                    "CUTSCENE_ACTOR"
+                } else {
+                    "CUTSCENE_BUILD"
+                };
+                character_cmd_error(code, &fa, &en)
+            })?;
+            let old = std::mem::replace(&mut project.cutscene, build.config);
+            Ok(vec![Command::SetCutsceneConfig { cutscene: old }])
+        }
+        Command::UpdateCutsceneTemplate {} => {
+            let old = project.cutscene.clone();
+            if project.cutscene.template_id.is_empty() {
+                project.cutscene.template_id = ir::cutscene::CUTSCENE_TEMPLATE_ID.into();
+            }
+            project.cutscene.template_version = project
+                .cutscene
+                .template_version
+                .max(ir::cutscene::CUTSCENE_TEMPLATE_VERSION);
+            if project.cutscene == old {
+                return Ok(vec![]);
+            }
+            Ok(vec![Command::SetCutsceneConfig { cutscene: old }])
+        }
+        Command::RestoreCutsceneTemplateSnapshot {
+            scene_index,
+            scene,
+            behaviors,
+            combat,
+            ai,
+            state_ui,
+            anim,
+            characters,
+            fps,
+            racing,
+            adventure,
+            platformer,
+            vfx,
+            audio,
+            cutscene,
+            template_origin,
+        } => {
+            if let Some(slot) = project.scenes.get_mut(*scene_index) {
+                *slot = scene.clone();
+            }
+            project.behaviors = behaviors.clone();
+            project.combat = combat.clone();
+            project.ai = ai.clone();
+            project.state_ui = state_ui.clone();
+            project.anim = anim.clone();
+            project.characters = characters.clone();
+            project.fps = fps.clone();
+            project.racing = racing.clone();
+            project.adventure = adventure.clone();
+            project.platformer = platformer.clone();
+            project.vfx = vfx.clone();
+            project.audio = audio.clone();
+            project.cutscene = cutscene.clone();
+            project.template_origin = template_origin.clone();
+            Ok(Vec::new())
         }
         Command::RestoreAudioTemplateSnapshot {
             scene_index,

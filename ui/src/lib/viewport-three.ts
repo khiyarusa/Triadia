@@ -1717,6 +1717,24 @@ export class ViewportThree {
     this.applyViewState(viewpoint);
   }
 
+  setCutsceneCamera(position: Vec3, target: Vec3, fov: number): void {
+    this.viewMode = 'persp';
+    const t = new THREE.Vector3(target[0], target[1], target[2]);
+    this.perspCamera.up.set(0, 1, 0);
+    this.perspCamera.position.set(position[0], position[1], position[2]);
+    this.perspCamera.fov = Math.max(20, Math.min(110, fov));
+    this.perspCamera.updateProjectionMatrix();
+    this.perspCamera.lookAt(t);
+    this.orbit.object = this.perspCamera;
+    this.orbit.target.copy(t);
+    this.orbit.enableRotate = true;
+    this.orbit.update();
+    this.activeCamera = this.perspCamera;
+    const tcAny = this.transform as unknown as { camera: THREE.Camera };
+    tcAny.camera = this.activeCamera;
+    this.renderOnce();
+  }
+
   focusSelected(): void {
     if (!this.interaction.selectedIds.length) {
       this.frameAll();

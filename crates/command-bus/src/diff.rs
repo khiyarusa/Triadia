@@ -1231,6 +1231,48 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
             new.audio.buses.len()
         ));
     }
+    if old.cutscene != new.cutscene {
+        let shots: usize = new.cutscene.cutscenes.iter().map(|c| c.shots.len()).sum();
+        let tracks: usize = new.cutscene.cutscenes.iter().map(|c| c.tracks.len()).sum();
+        let keyframes: usize = new
+            .cutscene
+            .cutscenes
+            .iter()
+            .flat_map(|c| c.tracks.iter())
+            .map(|t| t.keyframes.len())
+            .sum();
+        changed_fields.push(FieldChange {
+            target_id: "cutscene".into(),
+            target_name: "cutscene".into(),
+            field: "cutscene".into(),
+            old: json_val(&old.cutscene),
+            new: json_val(&new.cutscene),
+            label_fa: "صحنهٔ سینمایی".into(),
+            label_en: "Cutscene".into(),
+        });
+        human_fa.push(format!(
+            "تایم‌لاین سینمایی عوض می‌شه (نسخهٔ {}، {} صحنه، {} نما، {} ترک، {} کی‌فریم، زیرنویس {})",
+            fa_number(new.cutscene.template_version),
+            fa_number(new.cutscene.cutscenes.len() as u32),
+            fa_number(shots as u32),
+            fa_number(tracks as u32),
+            fa_number(keyframes as u32),
+            if new.cutscene.accessibility.letterbox {
+                "نوار سیاه"
+            } else {
+                "بدون نوار سیاه"
+            }
+        ));
+        human_en.push(format!(
+            "Cutscene timeline change (version {}, {} cutscene(s), {} shot(s), {} track(s), {} keyframe(s), letterbox {})",
+            new.cutscene.template_version,
+            new.cutscene.cutscenes.len(),
+            shots,
+            tracks,
+            keyframes,
+            if new.cutscene.accessibility.letterbox { "on" } else { "off" }
+        ));
+    }
     if old.name_fa != new.name_fa || old.name_en != new.name_en {
         changed_fields.push(FieldChange {
             target_id: "project".into(),

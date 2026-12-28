@@ -622,6 +622,25 @@ pub fn sentence_templates() -> Vec<SentenceTemplateDef> {
                 ]),
             ],
         ),
+        tpl(
+            "cutscene_intro", None,
+            "شروع صحنهٔ سینمایی", "Start a cutscene",
+            "وقتی بازیکن به جسم رسید، صحنهٔ سینمایی انتخاب‌شده پخش می‌شود.",
+            "When the player reaches the object, the chosen cutscene plays.",
+            "وقتی بازیکن به {who} رسید، صحنهٔ سینمایی {cutscene} شروع شود.",
+            "When the player reaches {who}, start the cutscene {cutscene}.",
+            &["صحنه", "سینمایی", "کات‌سین", "معرفی", "شروع"],
+            &["cutscene", "intro", "cinematic", "start", "timeline"],
+            "card_stack",
+            vec![
+                entity_slot("who", true),
+                text_slot("cutscene", "intro-cutscene", "شناسهٔ صحنهٔ سینمایی", "Cutscene id"),
+            ],
+            vec![
+                card_tmpl("on_area_enter", &[("filter", json!("player")), ("radius", json!(1.2))]),
+                card_tmpl("start_cutscene", &[("cutscene_id", json!("{cutscene}"))]),
+            ],
+        ),
     ]
 }
 

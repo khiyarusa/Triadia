@@ -50,6 +50,15 @@ pub fn canonicalize_project(project: &Project) -> Project {
         .footsteps
         .sort_by(|a, b| a.surface.cmp(&b.surface));
     out.audio.hooks.sort_by(|a, b| a.hook.cmp(&b.hook));
+    out.cutscene.cutscenes.sort_by(|a, b| a.id.cmp(&b.id));
+    for c in &mut out.cutscene.cutscenes {
+        c.shots.sort_by(|a, b| a.id.cmp(&b.id));
+        c.tracks.sort_by(|a, b| a.id.cmp(&b.id));
+        for t in &mut c.tracks {
+            t.keyframes.sort_by(|a, b| a.id.cmp(&b.id));
+        }
+        c.triggers.sort_by(|a, b| a.id.cmp(&b.id));
+    }
     for lv in &mut out.platformer.levels {
         lv.gaps.sort_by(|a, b| a.id.cmp(&b.id));
         lv.platforms.sort_by(|a, b| a.id.cmp(&b.id));

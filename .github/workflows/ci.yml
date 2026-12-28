@@ -157,6 +157,10 @@ jobs:
         run: cargo run -p app-shell --example export_slice -- audio-windows dist/export-audio-windows
       - name: Export audio showcase Android APK
         run: cargo run -p app-shell --example export_slice -- audio-android dist/export-audio-android
+      - name: Export cutscene intro Windows build
+        run: cargo run -p app-shell --example export_slice -- cutscene-windows dist/export-cutscene-windows
+      - name: Export cutscene intro Android APK
+        run: cargo run -p app-shell --example export_slice -- cutscene-android dist/export-cutscene-android
       - uses: actions/upload-artifact@v4
         with:
           name: triadia-slice-windows
@@ -213,6 +217,14 @@ jobs:
         with:
           name: triadia-audio-android
           path: dist/export-audio-android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: triadia-cutscene-windows
+          path: dist/export-cutscene-windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: triadia-cutscene-android
+          path: dist/export-cutscene-android
 
   windows-clean-run:
     name: Clean-machine Windows build run (no Godot installed)
@@ -247,6 +259,10 @@ jobs:
         with:
           name: triadia-audio-windows
           path: audiowinbuild
+      - uses: actions/download-artifact@v4
+        with:
+          name: triadia-cutscene-windows
+          path: cutscenewinbuild
       - name: Run exported exe standalone
         shell: pwsh
         run: |
@@ -318,6 +334,17 @@ jobs:
           if ($audOut -notmatch "TRIADIA_AUDIO_TEST_DUCK:.*:ok=true") { throw "exported audio ducking test failed" }
           if ($audOut -notmatch "TRIADIA_AUDIO_TEST_LOUDNESS:.*:ok=true") { throw "exported audio loudness test failed" }
           if ($audOut -match "SCRIPT ERROR|ERROR:") { throw "exported audio build reported runtime errors" }
+          $cutExe = Get-ChildItem -Path cutscenewinbuild -Recurse -Filter *.exe | Where-Object { $_.Name -notlike "*console*" } | Select-Object -First 1
+          if (-not $cutExe) { throw "exported cutscene exe missing" }
+          Write-Host "Running cutscene $($cutExe.FullName)"
+          $cutOut = & $cutExe.FullName --headless --audio-driver Dummy -- --skip-menu=1 --cutscene-test=1 2>&1 | Out-String
+          Write-Host $cutOut
+          if ($LASTEXITCODE -ne 0) { throw "exported cutscene build exited $LASTEXITCODE" }
+          if ($cutOut -notmatch "TRIADIA_CUTSCENE_TEST_DONE") { throw "exported cutscene self-test marker missing" }
+          if ($cutOut -notmatch "TRIADIA_CUTSCENE_READY:template=cutscene-intro-v1") { throw "exported cutscene template marker missing" }
+          if ($cutOut -notmatch "TRIADIA_CUTSCENE_TEST_SKIP:.*:equal=true:.*:ok=true") { throw "exported cutscene skip safety failed" }
+          if ($cutOut -notmatch "TRIADIA_CUTSCENE_TEST_TRIGGER:.*:ok=true") { throw "exported cutscene trigger test failed" }
+          if ($cutOut -match "SCRIPT ERROR|ERROR:") { throw "exported cutscene build reported runtime errors" }
 
   windows-artifact:
     name: Windows app-shell artifact

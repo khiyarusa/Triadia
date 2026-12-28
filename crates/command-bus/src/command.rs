@@ -4,6 +4,7 @@ use ir::anim::AnimConfig;
 use ir::audio::AudioConfig;
 use ir::characters::{CharacterConfig, CharacterDef};
 use ir::combat::CombatConfig;
+use ir::cutscene::CutsceneConfig;
 use ir::fps::FpsConfig;
 use ir::platformer::PlatformerConfig;
 use ir::racing::RacingConfig;
@@ -387,6 +388,39 @@ pub enum Command {
         platformer: PlatformerConfig,
         vfx: VfxConfig,
         audio: AudioConfig,
+        template_origin: String,
+    },
+    // ---- Stage 28 cutscenes: camera timeline, shots, tracks ----
+    SetCutsceneConfig {
+        cutscene: CutsceneConfig,
+    },
+    ApplyCutsceneTemplate {
+        variant: String,
+        #[serde(default)]
+        seed: Option<u64>,
+    },
+    BuildCutsceneFromDescription {
+        description: String,
+        #[serde(default)]
+        seed: Option<u64>,
+    },
+    UpdateCutsceneTemplate {},
+    RestoreCutsceneTemplateSnapshot {
+        scene_index: usize,
+        scene: Scene,
+        behaviors: Vec<BehaviorDef>,
+        combat: CombatConfig,
+        ai: ir::ai::AiConfig,
+        state_ui: ir::state_ui::StateUiConfig,
+        anim: AnimConfig,
+        characters: ir::characters::CharacterConfig,
+        fps: FpsConfig,
+        racing: RacingConfig,
+        adventure: ir::adventure::AdventureConfig,
+        platformer: PlatformerConfig,
+        vfx: VfxConfig,
+        audio: AudioConfig,
+        cutscene: CutsceneConfig,
         template_origin: String,
     },
     InstallAsset {
@@ -851,6 +885,11 @@ impl Command {
             Command::ApplyAudioTemplate { .. } => "applyAudioTemplate",
             Command::UpdateAudioTemplate {} => "updateAudioTemplate",
             Command::RestoreAudioTemplateSnapshot { .. } => "restoreAudioTemplateSnapshot",
+            Command::SetCutsceneConfig { .. } => "setCutsceneConfig",
+            Command::ApplyCutsceneTemplate { .. } => "applyCutsceneTemplate",
+            Command::BuildCutsceneFromDescription { .. } => "buildCutsceneFromDescription",
+            Command::UpdateCutsceneTemplate {} => "updateCutsceneTemplate",
+            Command::RestoreCutsceneTemplateSnapshot { .. } => "restoreCutsceneTemplateSnapshot",
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",
@@ -941,6 +980,7 @@ impl Command {
                 | Command::RestorePlatformerTemplateSnapshot { .. }
                 | Command::RestoreVfxTemplateSnapshot { .. }
                 | Command::RestoreAudioTemplateSnapshot { .. }
+                | Command::RestoreCutsceneTemplateSnapshot { .. }
         )
     }
 
@@ -1317,6 +1357,22 @@ impl Command {
             Command::UpdateAudioTemplate {} => Some((
                 "قراره نسخهٔ قالب صدا به‌روز بشه بدون اینکه ویرایش‌های تو عوض بشن. مطمئنی؟".into(),
                 "This updates the audio template version without overwriting your edits. Are you sure?".into(),
+            )),
+            Command::SetCutsceneConfig { .. } => Some((
+                "قراره تایم‌لاین، نماهای دوربین، ترک‌ها، زیرنویس‌ها یا دسترس‌پذیری صحنهٔ سینمایی عوض بشن. مطمئنی؟".into(),
+                "This changes the cutscene timeline, camera shots, tracks, subtitles or accessibility. Are you sure?".into(),
+            )),
+            Command::ApplyCutsceneTemplate { variant, .. } => Some((
+                format!("قراره صحنه با صحنهٔ سینمایی «{variant}» جایگزین بشه (یک تراکنش با Undo). مطمئنی؟"),
+                format!("This replaces the scene with the cutscene \"{variant}\" (one undoable transaction). Are you sure?"),
+            )),
+            Command::BuildCutsceneFromDescription { .. } => Some((
+                "قراره از روی توضیح تو یک صحنهٔ سینمایی با فهرست نماها ساخته بشه. مطمئنی؟".into(),
+                "This builds a cutscene shot list from your description. Are you sure?".into(),
+            )),
+            Command::UpdateCutsceneTemplate {} => Some((
+                "قراره نسخهٔ قالب صحنهٔ سینمایی به‌روز بشه بدون اینکه ویرایش‌های تو عوض بشن. مطمئنی؟".into(),
+                "This updates the cutscene template version without overwriting your edits. Are you sure?".into(),
             )),
 _ => None,
         }

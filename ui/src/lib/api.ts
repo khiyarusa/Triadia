@@ -476,6 +476,12 @@ export const api = {
   fps: (id: string) => request<Record<string, unknown>>(`/api/projects/${id}/fps`),
   racingLibrary: () => request<Record<string, unknown>>('/api/racing/library'),
   racing: (id: string) => request<Record<string, unknown>>(`/api/projects/${id}/racing`),
+  cutsceneLibrary: () => request<Record<string, unknown>>('/api/cutscene/library'),
+  cutscene: (id: string) => request<{ config: import('./types').CutsceneConfig; library: Record<string, unknown>; issues: import('./types').ValidationIssue[]; stats: import('./types').CutsceneStats; report: Record<string, unknown>; preset: string; templateActive: boolean; hash: string }>(`/api/projects/${id}/cutscene`),
+  cutsceneValidate: (id: string, payload?: { cutscene?: unknown }) =>
+    post<{ valid: boolean; report: Record<string, unknown>; issues: import('./types').ValidationIssue[]; messageFa: string; messageEn: string; hash: string }>(`/api/projects/${id}/cutscene/validate`, payload ?? {}),
+  cutsceneSample: (id: string, payload: { time: number; cutsceneId?: string; motionSickness?: boolean }) =>
+    post<{ sample: Record<string, unknown>; hash: string }>(`/api/projects/${id}/cutscene/sample`, payload),
   audioLibrary: () => request<Record<string, unknown>>('/api/audio/library'),
   audio: (id: string) => request<{ config: import('./types').AudioConfig; library: Record<string, unknown>; issues: import('./types').ValidationIssue[]; stats: import('./types').AudioStats; loudness: import('./types').LoudnessReport; preset: string; templateActive: boolean; hash: string }>(`/api/projects/${id}/audio`),
   audioLoudness: (id: string, payload?: { audio?: unknown }) =>

@@ -4,6 +4,7 @@ export interface ViewportBridge {
   cancelDrag: () => boolean;
   capture: (clean?: boolean) => string | null;
   isDragging: () => boolean;
+  setCutsceneCamera: (position: [number, number, number], target: [number, number, number], fov: number) => void;
 }
 
 export const viewportBridge: ViewportBridge = {
@@ -11,5 +12,6 @@ export const viewportBridge: ViewportBridge = {
   frameAll: () => {},
   cancelDrag: () => false,
   capture: () => null,
-  isDragging: () => false
+  isDragging: () => false,
+  setCutsceneCamera: () => {}
 };

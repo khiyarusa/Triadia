@@ -1,0 +1,108 @@
+{
+  "accessibility": {
+    "letterbox": true,
+    "letterboxRatio": 0.12,
+    "motionSickness": {
+      "enabled": false,
+      "fixedHorizon": true,
+      "maxTurnDegPerSec": 120,
+      "reduceFovSwings": true,
+      "steadyEasing": true
+    },
+    "subtitleSize": 1
+  },
+  "budgets": {
+    "balanced": {
+      "maxActiveDialogues": 1,
+      "maxCutscenes": 8,
+      "maxDurationSecs": 120,
+      "maxKeyframesPerCutscene": 160,
+      "maxPreloadItems": 16,
+      "maxShotsPerCutscene": 8,
+      "maxTracksPerCutscene": 16
+    },
+    "ultra": {
+      "maxActiveDialogues": 2,
+      "maxCutscenes": 16,
+      "maxDurationSecs": 300,
+      "maxKeyframesPerCutscene": 400,
+      "maxPreloadItems": 32,
+      "maxShotsPerCutscene": 16,
+      "maxTracksPerCutscene": 32
+    },
+    "weak": {
+      "maxActiveDialogues": 1,
+      "maxCutscenes": 4,
+      "maxDurationSecs": 60,
+      "maxKeyframesPerCutscene": 64,
+      "maxPreloadItems": 8,
+      "maxShotsPerCutscene": 4,
+      "maxTracksPerCutscene": 8
+    }
+  },
+  "easings": [
+    "linear",
+    "easeIn",
+    "easeOut",
+    "easeInOut",
+    "step"
+  ],
+  "events": [
+    "handoff_in",
+    "handoff_out",
+    "letterbox_on",
+    "letterbox_off",
+    "shake",
+    "subtitle_clear",
+    "music_cue",
+    "sfx_cue"
+  ],
+  "godotMapping": {
+    "camera": "Camera3D position/look_at/FOV sampled from generated timeline JSON",
+    "handoff": "Handoff in/out fade, player lock and HUD hide flags; signals cutscene_started/cutscene_finished",
+    "letterbox": "Two ColorRect bars from accessibility.letterbox + letterboxRatio",
+    "shots": "dolly linear, orbit spherical arc around look-at, crane vertical easing, static hold",
+    "skip": "ui_cancel / skip button finishes once and applies end effects exactly once",
+    "subtitles": "CanvasLayer Label with Vazirmatn, fa RTL / en LTR from the same DialogueLine strings"
+  },
+  "parity": {
+    "fovToleranceDeg": 0.2,
+    "positionToleranceMeters": 0.05
+  },
+  "shotPresets": [
+    "dolly",
+    "orbit",
+    "crane",
+    "static"
+  ],
+  "skipRules": {
+    "effectsAppliedExactlyOnce": true,
+    "skippableByDefault": true,
+    "watchAndSkipStateHashEqual": true
+  },
+  "templateId": "cutscene-intro-v1",
+  "templateVersion": 1,
+  "trackKinds": [
+    "camera",
+    "transform",
+    "animation",
+    "dialogue",
+    "audio",
+    "event"
+  ],
+  "triggerCard": "start_cutscene",
+  "triggerKinds": [
+    "card",
+    "sentence"
+  ],
+  "triggerSentence": "cutscene_intro",
+  "variants": [
+    {
+      "id": "intro",
+      "nameEn": "Courtyard intro",
+      "nameFa": "معرفی حیاط",
+      "summaryEn": "Cinematic courtyard with three shots (slow dolly, orbit around the beacon, crane up), bilingual dialogue, three audio cues, handoff events and letterbox.",
+      "summaryFa": "حیاط سینمایی با سه نما (ورود آروم، چرخش دور فانوس، جرثقیل بالا)، گفت‌وگوی دوزبانه، سه کلیپ صدا، رخدادهای تحویل و نوار سیاه."
+    }
+  ]
+}

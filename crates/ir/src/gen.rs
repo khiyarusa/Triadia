@@ -264,6 +264,7 @@ pub fn project_strategy() -> impl Strategy<Value = Project> {
                 platformer: Default::default(),
                 vfx: Default::default(),
                 audio: Default::default(),
+                cutscene: Default::default(),
             }
         })
 }

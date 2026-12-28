@@ -79,6 +79,12 @@ pub struct Project {
     /// Stage 27 audio mixer buses, clips, spatial emitters and music director.
     #[serde(default, skip_serializing_if = "AudioConfig::is_default")]
     pub audio: AudioConfig,
+    /// Stage 28 cutscenes: camera timeline, shots, tracks and accessibility.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::cutscene::CutsceneConfig::is_default"
+    )]
+    pub cutscene: crate::cutscene::CutsceneConfig,
 }
 
 fn default_created_with() -> String {
@@ -113,6 +119,7 @@ impl Default for Project {
             platformer: PlatformerConfig::default(),
             vfx: VfxConfig::default(),
             audio: AudioConfig::default(),
+            cutscene: crate::cutscene::CutsceneConfig::default(),
         }
     }
 }
