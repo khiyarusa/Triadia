@@ -24,33 +24,56 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let requested = args.get(1).cloned().unwrap_or_else(|| "windows".into());
     let out_dir = PathBuf::from(args.get(2).cloned().unwrap_or_else(|| "dist/export".into()));
-    let (target, fps) = match requested.as_str() {
-        "fps-windows" => ("windows", true),
-        "fps-android" => ("android", true),
-        "fps-linux" => ("linux", true),
-        other => (other, false),
+    let (target, kind) = match requested.as_str() {
+        "fps-windows" => ("windows", "fps"),
+        "fps-android" => ("android", "fps"),
+        "fps-linux" => ("linux", "fps"),
+        "race-windows" => ("windows", "race"),
+        "race-android" => ("android", "race"),
+        "race-linux" => ("linux", "race"),
+        other => (other, "slice"),
     };
-    let mut project = if fps {
-        let mut p = ir::slice_project("proj-ci-fps-export", "میدان تیراندازی", "FPS arena");
-        let build = ir::fps::build_fps_template(&p.scenes[0].id, &p.id, "waves");
-        p.scenes[0] = build.scene;
-        p.combat = build.combat;
-        p.ai = build.ai;
-        p.state_ui = build.state_ui;
-        p.anim = build.anim;
-        p.fps = build.fps;
-        p.behaviors.clear();
-        p.template_origin = format!("fps-waves-v{}", ir::fps::FPS_TEMPLATE_VERSION);
-        p
-    } else {
-        ir::slice_project("proj-ci-export", "برش نهایی", "Slice export")
+    let mut project = match kind {
+        "fps" => {
+            let mut p = ir::slice_project("proj-ci-fps-export", "میدان تیراندازی", "FPS arena");
+            let build = ir::fps::build_fps_template(&p.scenes[0].id, &p.id, "waves");
+            p.scenes[0] = build.scene;
+            p.combat = build.combat;
+            p.ai = build.ai;
+            p.state_ui = build.state_ui;
+            p.anim = build.anim;
+            p.fps = build.fps;
+            p.behaviors.clear();
+            p.template_origin = format!("fps-waves-v{}", ir::fps::FPS_TEMPLATE_VERSION);
+            p
+        }
+        "race" => {
+            let mut p = ir::slice_project("proj-ci-race-export", "پیست مسابقه", "Race circuit");
+            let build = ir::racing::build_racing_template(&p.scenes[0].id, &p.id, "circuit", 23);
+            p.scenes[0] = build.scene;
+            p.state_ui = build.state_ui;
+            p.racing = build.racing;
+            p.behaviors.clear();
+            p.combat = ir::types::Project::default().combat;
+            p.ai = ir::ai::AiConfig::default();
+            p.anim = ir::anim::AnimConfig::default();
+            p.characters = ir::characters::CharacterConfig::default();
+            p.fps = ir::fps::FpsConfig::default();
+            p.template_origin = format!("racing-circuit-v{}", ir::racing::RACING_TEMPLATE_VERSION);
+            p
+        }
+        _ => ir::slice_project("proj-ci-export", "برش نهایی", "Slice export"),
     };
     project.settings.preset = Preset::Weak;
-    let base_name = if fps { "fps-arena" } else { "slice" };
-    let pkg = if fps {
-        "com.triadia.fpsarena"
-    } else {
-        "com.triadia.slice"
+    let base_name = match kind {
+        "fps" => "fps-arena",
+        "race" => "race-circuit",
+        _ => "slice",
+    };
+    let pkg = match kind {
+        "fps" => "com.triadia.fpsarena",
+        "race" => "com.triadia.racecircuit",
+        _ => "com.triadia.slice",
     };
     project.settings.export.windows.name = base_name.into();
     project.settings.export.windows.version = "0.1.0".into();

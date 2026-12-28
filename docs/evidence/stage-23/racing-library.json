@@ -1,0 +1,68 @@
+{
+  "cameraDefaults": {
+    "distance": 6.5,
+    "fov": 65,
+    "height": 2.4,
+    "kickAmount": 12,
+    "mode": "chase",
+    "replayStub": true,
+    "speedFovKick": true
+  },
+  "cameraModes": [
+    "chase",
+    "hood"
+  ],
+  "handlingPresets": [
+    "arcade",
+    "drift",
+    "sim_lite"
+  ],
+  "raceDefaults": {
+    "countdownSecs": 3,
+    "difficultyVariable": "ai_difficulty",
+    "ghostStub": true,
+    "laps": 3,
+    "resultsScreen": true
+  },
+  "templateId": "racing-template-v1",
+  "templateVersion": 1,
+  "touchDefaults": {
+    "buttons": true,
+    "tiltStub": true
+  },
+  "variants": [
+    {
+      "id": "circuit",
+      "nameEn": "Closed circuit",
+      "nameFa": "پیست مدار بسته",
+      "summaryEn": "Continuous spline circuit with 6 checkpoints, start/finish, 3 AI racers, HUD and race menu.",
+      "summaryFa": "پیست پیوستهٔ ساخته‌شده از spline با ۶ ایست بازرسی، خط شروع/پایان، ۳ رقیب هوش مصنوعی، HUD و منوی مسابقه."
+    }
+  ],
+  "vehicleDefaults": {
+    "acceleration": 15,
+    "accentColor": "#f5f5f5",
+    "airborneControl": 0.25,
+    "bodyColor": "#d64545",
+    "boostEnergy": 100,
+    "boostForce": 14,
+    "braking": 24,
+    "driftGrip": 2,
+    "engineAudioAssetId": null,
+    "grip": 7,
+    "kind": "car",
+    "maxSpeed": 34,
+    "modelAssetId": null,
+    "preset": "arcade",
+    "resetBelowY": -4,
+    "steering": 1.6,
+    "wheelColor": "#1f2328"
+  },
+  "vehicleKinds": [
+    "car",
+    "bike",
+    "kart"
+  ],
+  "weakAiBudget": 4,
+  "weakTargetFps": 30
+}

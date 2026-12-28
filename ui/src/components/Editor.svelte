@@ -41,6 +41,7 @@
   import CharactersPanel from './CharactersPanel.svelte';
   import CombatPanel from './CombatPanel.svelte';
   import FpsPanel from './FpsPanel.svelte';
+  import RacingPanel from './RacingPanel.svelte';
   import { togglePlay } from '../lib/play.svelte';
   import { viewportBridge } from '../lib/viewport-bridge';
 
@@ -229,7 +230,8 @@
     combat: 'combat.panel',
     anim: 'anim.panel',
     characters: 'characters.panel',
-    fps: 'fps.panel'
+    fps: 'fps.panel',
+    racing: 'racing.panel'
   };
   const railTabs = [
     { id: 'inspector', glyph: '◈', label: 'editor.inspector' },
@@ -248,7 +250,8 @@
     { id: 'combat', glyph: '⚔', label: 'combat.panel' },
     { id: 'anim', glyph: '⏯', label: 'anim.panel' },
     { id: 'characters', glyph: '☺', label: 'characters.panel' },
-    { id: 'fps', glyph: '⌖', label: 'fps.panel' }
+    { id: 'fps', glyph: '⌖', label: 'fps.panel' },
+    { id: 'racing', glyph: '⚑', label: 'racing.panel' }
   ] as const;
 </script>
 
@@ -371,6 +374,8 @@
             <CharactersPanel />
           {:else if editor.layout.rightTab === 'fps'}
             <FpsPanel />
+          {:else if editor.layout.rightTab === 'racing'}
+            <RacingPanel />
           {:else if editor.layout.rightTab === 'combat'}
             <CombatPanel />
           {:else}

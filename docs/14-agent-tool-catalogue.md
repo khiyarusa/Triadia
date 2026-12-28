@@ -901,3 +901,18 @@ Caps: sensitivity 0.1–10, FOV 50–120, ADS FOV 30–100, sway 0–2, wave siz
 apply replaces the scene and related combat/AI/state-UI/animation config in one
 transaction; Undo restores the exact prior hash. Version updates preserve all
 scene/config user edits and only append missing tutorial cards.
+
+## Stage 23 amendment — racing template tools
+
+| Tool id | fa / en name | Inputs | Outputs | Cost | Confirmation | Commands |
+|---|---|---|---|---|---|---|
+| `racing_generate_track` | ساختن پیست از seed / Generate racing track | variant?, seed? | seed, trackHash, checkpoints, diff, undo | 18 | Broad | applyRacingTemplate |
+| `racing_place_checkpoints` | تنظیم ایست بازرسی‌ها و دورها / Configure checkpoints and laps | checkpoints, laps? | track, validation, diff, undo | 10 | Broad | setRacingConfig |
+| `racing_tune_handling` | تنظیم هندلینگ خودرو / Tune vehicle handling | preset?, kind?, patch? | vehicle, diff, undo | 10 | Broad | setRacingConfig |
+| `racing_validate_laps` | اعتبارسنجی دور و ترتیب ایست بازرسی / Validate racing laps | passed?, laps? | valid, lapsCompleted, lapTimeSecs, messageFa/En | 4 | None | — (read-only) |
+
+Caps: road width 4–24 m, banking -12..12°, sample count 8–64, at least two
+ordered checkpoints, AI racers weak budget warning above 4. Seed+parameters
+deterministically reproduce the same track IR hash; template application and
+config edits are exact-undo Command Bus transactions with agent Broad
+confirmation and audit.

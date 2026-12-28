@@ -3,6 +3,7 @@ use ir::anim::AnimConfig;
 use ir::characters::{CharacterConfig, CharacterDef};
 use ir::combat::CombatConfig;
 use ir::fps::FpsConfig;
+use ir::racing::RacingConfig;
 use ir::state_ui::{HudConfig, MenusConfig, SaveConfig, VariableDef};
 use ir::terrain::*;
 use ir::types::*;
@@ -257,6 +258,29 @@ pub enum Command {
         state_ui: ir::state_ui::StateUiConfig,
         anim: AnimConfig,
         fps: FpsConfig,
+        template_origin: String,
+    },
+    // ---- Stage 23 racing template ----
+    SetRacingConfig {
+        racing: RacingConfig,
+    },
+    ApplyRacingTemplate {
+        variant: String,
+        #[serde(default)]
+        seed: Option<u64>,
+    },
+    UpdateRacingTemplate {},
+    RestoreRacingTemplateSnapshot {
+        scene_index: usize,
+        scene: Scene,
+        behaviors: Vec<BehaviorDef>,
+        combat: CombatConfig,
+        ai: ir::ai::AiConfig,
+        state_ui: ir::state_ui::StateUiConfig,
+        anim: AnimConfig,
+        characters: ir::characters::CharacterConfig,
+        fps: FpsConfig,
+        racing: RacingConfig,
         template_origin: String,
     },
     InstallAsset {
@@ -699,6 +723,10 @@ impl Command {
             Command::ApplyFpsTemplate { .. } => "applyFpsTemplate",
             Command::UpdateFpsTemplate {} => "updateFpsTemplate",
             Command::RestoreFpsTemplateSnapshot { .. } => "restoreFpsTemplateSnapshot",
+            Command::SetRacingConfig { .. } => "setRacingConfig",
+            Command::ApplyRacingTemplate { .. } => "applyRacingTemplate",
+            Command::UpdateRacingTemplate {} => "updateRacingTemplate",
+            Command::RestoreRacingTemplateSnapshot { .. } => "restoreRacingTemplateSnapshot",
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",
@@ -784,6 +812,7 @@ impl Command {
                 | Command::RestoreMaterialDef { .. }
                 | Command::RestoreBehaviorExact { .. }
                 | Command::RestoreFpsTemplateSnapshot { .. }
+                | Command::RestoreRacingTemplateSnapshot { .. }
         )
     }
 
@@ -1100,6 +1129,18 @@ impl Command {
             Command::UpdateFpsTemplate {} => Some((
                 "قراره نسخهٔ قالب FPS به‌روز بشه بدون اینکه ویرایش‌های تو عوض بشن. مطمئنی؟".into(),
                 "This updates the FPS template version without overwriting your edits. Are you sure?".into(),
+            )),
+            Command::SetRacingConfig { .. } => Some((
+                "قراره تنظیمات خودرو، پیست، رقبا، دوربین و کنترل لمسی مسابقه عوض بشن. مطمئنی؟".into(),
+                "This changes race vehicle handling, track, AI racers, camera and touch settings. Are you sure?".into(),
+            )),
+            Command::ApplyRacingTemplate { variant, .. } => Some((
+                format!("قراره صحنه با قالب مسابقه «{variant}» جایگزین بشه (یک تراکنش با Undo). مطمئنی؟"),
+                format!("This replaces the scene with the racing template \"{variant}\" (one undoable transaction). Are you sure?"),
+            )),
+            Command::UpdateRacingTemplate {} => Some((
+                "قراره نسخهٔ قالب مسابقه به‌روز بشه بدون اینکه ویرایش‌های تو عوض بشن. مطمئنی؟".into(),
+                "This updates the racing template version without overwriting your edits. Are you sure?".into(),
             )),
 _ => None,
         }

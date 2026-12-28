@@ -258,6 +258,7 @@ fn base_node_name(node: &Node) -> String {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ScriptRole {
     PlayerController,
+    RaceVehicle,
     ThirdPersonCamera,
     MovingPlatform,
     Collectible,
@@ -271,6 +272,7 @@ impl ScriptRole {
     fn rel_path(self) -> &'static str {
         match self {
             ScriptRole::PlayerController => "scripts/player_controller.gd",
+            ScriptRole::RaceVehicle => "scripts/race_vehicle.gd",
             ScriptRole::ThirdPersonCamera => "scripts/third_person_camera.gd",
             ScriptRole::MovingPlatform => "scripts/moving_platform.gd",
             ScriptRole::Collectible => "scripts/collectible.gd",
@@ -410,6 +412,9 @@ fn plan_node<'a>(node: &'a Node, project: &'a Project) -> NodePlan<'a> {
     if character.is_some() || node.kind == NodeKind::Character {
         godot_type = "CharacterBody3D";
         script = Some(ScriptRole::PlayerController);
+        if project.racing.is_active() && project.racing.player_node_id == node.id {
+            script = Some(ScriptRole::RaceVehicle);
+        }
         if let Some((
             speed,
             run_speed,

@@ -137,6 +137,10 @@ jobs:
         run: cargo run -p app-shell --example export_slice -- fps-windows dist/export-fps-windows
       - name: Export FPS template Android APK
         run: cargo run -p app-shell --example export_slice -- fps-android dist/export-fps-android
+      - name: Export racing template Windows build
+        run: cargo run -p app-shell --example export_slice -- race-windows dist/export-race-windows
+      - name: Export racing template Android APK
+        run: cargo run -p app-shell --example export_slice -- race-android dist/export-race-android
       - uses: actions/upload-artifact@v4
         with:
           name: triadia-slice-windows
@@ -153,6 +157,14 @@ jobs:
         with:
           name: triadia-fps-android
           path: dist/export-fps-android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: triadia-race-windows
+          path: dist/export-race-windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: triadia-race-android
+          path: dist/export-race-android
 
   windows-clean-run:
     name: Clean-machine Windows build run (no Godot installed)
@@ -167,6 +179,10 @@ jobs:
         with:
           name: triadia-fps-windows
           path: fpswinbuild
+      - uses: actions/download-artifact@v4
+        with:
+          name: triadia-race-windows
+          path: racewinbuild
       - name: Run exported exe standalone
         shell: pwsh
         run: |
@@ -186,6 +202,15 @@ jobs:
           if ($fpsOut -notmatch "TRIADIA_FPS_TEST_DONE") { throw "exported FPS self-test marker missing" }
           if ($fpsOut -notmatch "TRIADIA_FPS_READY:template=fps-template-v1") { throw "exported FPS template marker missing" }
           if ($fpsOut -match "SCRIPT ERROR|ERROR:") { throw "exported FPS build reported runtime errors" }
+          $raceExe = Get-ChildItem -Path racewinbuild -Recurse -Filter *.exe | Where-Object { $_.Name -notlike "*console*" } | Select-Object -First 1
+          if (-not $raceExe) { throw "exported racing exe missing" }
+          Write-Host "Running racing $($raceExe.FullName)"
+          $raceOut = & $raceExe.FullName --headless --audio-driver Dummy -- --race-test=1 2>&1 | Out-String
+          Write-Host $raceOut
+          if ($LASTEXITCODE -ne 0) { throw "exported racing build exited $LASTEXITCODE" }
+          if ($raceOut -notmatch "TRIADIA_RACE_TEST_DONE") { throw "exported racing self-test marker missing" }
+          if ($raceOut -notmatch "TRIADIA_RACE_READY:template=racing-template-v1") { throw "exported racing template marker missing" }
+          if ($raceOut -match "SCRIPT ERROR|ERROR:") { throw "exported racing build reported runtime errors" }
 
   windows-artifact:
     name: Windows app-shell artifact

@@ -265,6 +265,7 @@ export interface Project {
   anim?: AnimConfig;
   characters?: CharacterConfig;
   fps?: FpsConfig;
+  racing?: RacingConfig;
 }
 
 
@@ -658,6 +659,101 @@ export interface FpsConfig {
   crosshair: FpsCrosshair;
   waves: FpsWaves;
   tutorialCards: FpsTutorialCard[];
+}
+
+export interface VehicleTuning {
+  preset: string;
+  kind: string;
+  maxSpeed: number;
+  acceleration: number;
+  braking: number;
+  steering: number;
+  grip: number;
+  driftGrip: number;
+  boostForce: number;
+  boostEnergy: number;
+  airborneControl: number;
+  resetBelowY: number;
+  bodyColor: string;
+  accentColor: string;
+  wheelColor: string;
+  modelAssetId?: string | null;
+  engineAudioAssetId?: string | null;
+}
+export interface RaceCheckpoint {
+  id: string;
+  sampleIndex: number;
+  radius: number;
+}
+export interface TrackConfig {
+  seed: number;
+  roadWidth: number;
+  bankingDeg: number;
+  sampleCount: number;
+  closedLoop: boolean;
+  flattenTerrain: boolean;
+  controlPoints: number[][];
+  checkpoints: RaceCheckpoint[];
+  startFinishSample: number;
+  laps: number;
+  countdownSecs: number;
+  wrongWayDot: number;
+  shortcutGuardRatio: number;
+}
+export interface AiRacer {
+  id: string;
+  nameFa: string;
+  nameEn: string;
+  nodeId: string;
+  kind: string;
+  skill: number;
+  lineOffset: number;
+  rubberBand: number;
+  color: string;
+}
+export interface RaceFlow {
+  laps: number;
+  countdownSecs: number;
+  resultsScreen: boolean;
+  ghostStub: boolean;
+  difficultyVariable: string;
+}
+export interface RaceCamera {
+  mode: string;
+  distance: number;
+  height: number;
+  fov: number;
+  speedFovKick: boolean;
+  kickAmount: number;
+  replayStub: boolean;
+}
+export interface RaceTouch {
+  buttons: boolean;
+  tiltStub: boolean;
+}
+export interface RacingConfig {
+  templateId: string;
+  templateVersion: number;
+  variant: string;
+  playerNodeId: string;
+  vehicle: VehicleTuning;
+  track: TrackConfig;
+  aiRacers: AiRacer[];
+  race: RaceFlow;
+  camera: RaceCamera;
+  touch: RaceTouch;
+}
+export interface LapValidation {
+  valid: boolean;
+  lapsCompleted: number;
+  expectedCheckpoints: number[];
+  passed: number[];
+  wrongWayEvents: number;
+  shortcutRejected: number;
+  lapTimeSecs: number;
+  totalTimeSecs: number;
+  messageFa: string;
+  messageEn: string;
 }
 
 export interface ValidationIssue {

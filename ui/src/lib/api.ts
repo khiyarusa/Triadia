@@ -3,6 +3,7 @@ import type {
   CommitOutcome,
   HistorySummary,
   AuditEntry,
+  LapValidation,
   PreviewResponse,
   Project,
   ProjectLoad,
@@ -472,5 +473,15 @@ export const api = {
   charactersBudgetReport: (id: string) =>
     request<{ report: Record<string, unknown>; issues: ValidationIssue[]; hash: string }>(`/api/projects/${id}/characters/budget-report`),
   fpsLibrary: () => request<Record<string, unknown>>('/api/fps/library'),
-  fps: (id: string) => request<Record<string, unknown>>(`/api/projects/${id}/fps`)
+  fps: (id: string) => request<Record<string, unknown>>(`/api/projects/${id}/fps`),
+  racingLibrary: () => request<Record<string, unknown>>('/api/racing/library'),
+  racing: (id: string) => request<Record<string, unknown>>(`/api/projects/${id}/racing`),
+  racingValidateLaps: (
+    id: string,
+    payload?: { passed?: number[]; laps?: number; stepSecs?: number }
+  ) =>
+    post<{ validation: LapValidation; trackIssues: ValidationIssue[]; trackHash: string; messageFa: string; messageEn: string }>(
+      `/api/projects/${id}/racing/validate-laps`,
+      payload ?? {}
+    )
 };

@@ -219,6 +219,9 @@ impl Transaction {
                         | Command::SetFpsConfig { .. }
                         | Command::ApplyFpsTemplate { .. }
                         | Command::UpdateFpsTemplate {}
+                        | Command::SetRacingConfig { .. }
+                        | Command::ApplyRacingTemplate { .. }
+                        | Command::UpdateRacingTemplate {}
                 ) || matches!(
                     c,
                     Command::AddBehaviorCard { behavior } | Command::SetBehaviorCard { behavior }
@@ -2223,6 +2226,95 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
                 return Ok(vec![]);
             }
             Ok(vec![Command::SetFpsConfig { fps: old }])
+        }
+        Command::SetRacingConfig { racing } => {
+            let old = std::mem::replace(&mut project.racing, racing.clone());
+            Ok(vec![Command::SetRacingConfig { racing: old }])
+        }
+        Command::ApplyRacingTemplate { variant, seed } => {
+            if variant != "circuit" && !variant.is_empty() {
+                return Err(character_cmd_error(
+                    "RACE_TEMPLATE_VARIANT",
+                    &format!("حالت قالب مسابقه «{variant}» شناخته نشد."),
+                    &format!("Racing template variant \"{variant}\" is not recognised."),
+                ));
+            }
+            if project.scenes.is_empty() {
+                return Err(character_cmd_error(
+                    "NO_SCENE",
+                    "برای قالب مسابقه اول یک صحنه لازمه.",
+                    "The racing template needs a scene first.",
+                ));
+            }
+            let scene_index = 0usize;
+            let scene_id = project.scenes[scene_index].id.clone();
+            let build = ir::racing::build_racing_template(
+                &scene_id,
+                &project.id,
+                "circuit",
+                seed.unwrap_or(23),
+            );
+            let old_scene = std::mem::replace(&mut project.scenes[scene_index], build.scene);
+            let old_behaviors = std::mem::take(&mut project.behaviors);
+            let old_combat = std::mem::take(&mut project.combat);
+            let old_ai = std::mem::take(&mut project.ai);
+            let old_state_ui = std::mem::replace(&mut project.state_ui, build.state_ui);
+            let old_anim = std::mem::take(&mut project.anim);
+            let old_characters = std::mem::take(&mut project.characters);
+            let old_fps = std::mem::take(&mut project.fps);
+            let old_racing = std::mem::replace(&mut project.racing, build.racing);
+            let old_origin = std::mem::replace(
+                &mut project.template_origin,
+                format!("racing-circuit-v{}", ir::racing::RACING_TEMPLATE_VERSION),
+            );
+            Ok(vec![Command::RestoreRacingTemplateSnapshot {
+                scene_index,
+                scene: old_scene,
+                behaviors: old_behaviors,
+                combat: old_combat,
+                ai: old_ai,
+                state_ui: old_state_ui,
+                anim: old_anim,
+                characters: old_characters,
+                fps: old_fps,
+                racing: old_racing,
+                template_origin: old_origin,
+            }])
+        }
+        Command::UpdateRacingTemplate {} => {
+            let old = project.racing.clone();
+            let changes = ir::racing::upgrade_racing_template_preserving_edits(project);
+            if changes.is_empty() {
+                return Ok(vec![]);
+            }
+            Ok(vec![Command::SetRacingConfig { racing: old }])
+        }
+        Command::RestoreRacingTemplateSnapshot {
+            scene_index,
+            scene,
+            behaviors,
+            combat,
+            ai,
+            state_ui,
+            anim,
+            characters,
+            fps,
+            racing,
+            template_origin,
+        } => {
+            if let Some(slot) = project.scenes.get_mut(*scene_index) {
+                *slot = scene.clone();
+            }
+            project.behaviors = behaviors.clone();
+            project.combat = combat.clone();
+            project.ai = ai.clone();
+            project.state_ui = state_ui.clone();
+            project.anim = anim.clone();
+            project.characters = characters.clone();
+            project.fps = fps.clone();
+            project.racing = racing.clone();
+            project.template_origin = template_origin.clone();
+            Ok(Vec::new())
         }
         Command::RestoreFpsTemplateSnapshot {
             scene_index,

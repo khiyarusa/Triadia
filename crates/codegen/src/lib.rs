@@ -14,6 +14,7 @@ pub mod combat_script;
 pub mod fps_script;
 pub mod gdscript;
 pub mod godot;
+pub mod racing_script;
 
 use gdscript::{
     escape_gd, hud_script, CHECKPOINT_GD, COLLECTIBLE_GD, GOAL_TRIGGER_GD, LIVE_TWEAKS_GD,
@@ -189,6 +190,9 @@ fn build_project_godot(
     }
     if project.fps.is_active() {
         out.push_str("FpsRuntime=\"*res://scripts/fps_runtime.gd\"\n");
+    }
+    if project.racing.is_active() {
+        out.push_str("RaceRuntime=\"*res://scripts/race_runtime.gd\"\n");
     }
     if ir::cards::has_card_stacks(project) {
         out.push_str("CardStacks=\"*res://scripts/card_stacks.gd\"\n");
@@ -683,6 +687,16 @@ pub fn generate_project(
             crate::fps_script::fps_runtime_script(project, &entity_paths).into_bytes(),
         );
     }
+    if project.racing.is_active() {
+        files.insert(
+            "scripts/race_vehicle.gd".into(),
+            crate::racing_script::race_vehicle_script(project).into_bytes(),
+        );
+        files.insert(
+            "scripts/race_runtime.gd".into(),
+            crate::racing_script::race_runtime_script(project, &entity_paths).into_bytes(),
+        );
+    }
 
     // Clean stale scene/asset files so regenerating from scratch matches.
     let scenes_dir = out_dir.join("scenes");
@@ -919,6 +933,29 @@ pub fn generate_project(
             "crosshair": project.fps.crosshair,
             "waves": project.fps.waves,
             "tutorialCards": project.fps.tutorial_cards,
+        });
+    }
+    if project.racing.is_active() {
+        mapping_json["racing"] = serde_json::json!({
+            "vehicleFile": "res://scripts/race_vehicle.gd",
+            "runtimeFile": "res://scripts/race_runtime.gd",
+            "templateId": project.racing.template_id,
+            "templateVersion": project.racing.template_version,
+            "variant": project.racing.variant,
+            "playerNodeId": project.racing.player_node_id,
+            "playerNodePath": entity_paths.get(&project.racing.player_node_id),
+            "seed": project.racing.track.seed,
+            "trackHash": ir::racing::track_hash(&project.racing.track),
+            "samples": ir::racing::race_samples(&project.racing.track).len(),
+            "checkpoints": ir::racing::race_checkpoint_indices(&project.racing.track),
+            "laps": project.racing.race.laps,
+            "vehicle": project.racing.vehicle,
+            "aiRacers": project.racing.ai_racers.iter().map(|r| serde_json::json!({
+                "id": r.id, "nodeId": r.node_id, "nodePath": entity_paths.get(&r.node_id),
+                "skill": r.skill, "lineOffset": r.line_offset, "rubberBand": r.rubber_band,
+            })).collect::<Vec<_>>(),
+            "camera": project.racing.camera,
+            "touch": project.racing.touch,
         });
     }
     let mapping_text = format!(

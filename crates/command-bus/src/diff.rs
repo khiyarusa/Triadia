@@ -1090,6 +1090,31 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
             new.fps.controller.fov
         ));
     }
+    if old.racing != new.racing {
+        changed_fields.push(FieldChange {
+            target_id: "racing".into(),
+            target_name: "racing".into(),
+            field: "racing".into(),
+            old: json_val(&old.racing),
+            new: json_val(&new.racing),
+            label_fa: "قالب مسابقه".into(),
+            label_en: "Racing template".into(),
+        });
+        human_fa.push(format!(
+            "تنظیمات مسابقه عوض می‌شن (نسخهٔ {}، پیست seed={}، {} رقیب، حداکثر سرعت {})",
+            fa_number(new.racing.template_version),
+            fa_number(new.racing.track.seed as u32),
+            fa_number(new.racing.ai_racers.len()),
+            fa_number(new.racing.vehicle.max_speed)
+        ));
+        human_en.push(format!(
+            "Racing settings change (version {}, track seed {}, {} AI racer(s), max speed {})",
+            new.racing.template_version,
+            new.racing.track.seed,
+            new.racing.ai_racers.len(),
+            new.racing.vehicle.max_speed
+        ));
+    }
     if old.name_fa != new.name_fa || old.name_en != new.name_en {
         changed_fields.push(FieldChange {
             target_id: "project".into(),

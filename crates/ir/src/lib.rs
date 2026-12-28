@@ -17,6 +17,7 @@ pub mod licence;
 pub mod lighting;
 pub mod materials;
 pub mod migrate;
+pub mod racing;
 pub mod sentences;
 pub mod state_ui;
 pub mod templates;
@@ -42,6 +43,7 @@ pub use migrate::{
     migrate_and_parse_value, migrate_value, parse_and_validate, parse_project_bytes,
     save_canonical, IrError, Migration,
 };
+pub use racing::*;
 pub use sentences::*;
 pub use state_ui::*;
 pub use templates::{

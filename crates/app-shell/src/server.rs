@@ -261,6 +261,11 @@ fn handle(mut request: Request, state: &AppState) {
         return;
     }
 
+    if method == Method::Get && path == "/api/racing/library" {
+        respond_json(request, 200, &ir::racing::racing_library());
+        return;
+    }
+
     if method == Method::Get && path == "/api/ai/library" {
         respond_json(request, 200, &ir::ai::ai_library());
         return;
@@ -786,6 +791,94 @@ fn handle(mut request: Request, state: &AppState) {
                             "issues": issues,
                             "presetFps": ir::anim::animation_fps_for_preset(project.settings.preset),
                             "budget": ir::anim::animated_character_budget(project.settings.preset),
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Get && action == "racing" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let issues: Vec<_> = ir::validate_project(&project)
+                        .into_iter()
+                        .filter(|i| i.code.starts_with("RACE_"))
+                        .collect();
+                    let samples = ir::racing::race_samples(&project.racing.track);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "config": project.racing,
+                            "library": ir::racing::racing_library(),
+                            "issues": issues,
+                            "preset": ir::validate::preset_name_en(project.settings.preset),
+                            "templateActive": project.racing.is_active(),
+                            "trackHash": ir::racing::track_hash(&project.racing.track),
+                            "samples": samples.len(),
+                            "checkpoints": ir::racing::race_checkpoint_indices(&project.racing.track),
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "racing/validate-laps" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let track = &project.racing.track;
+                    let cps = ir::racing::race_checkpoint_indices(track);
+                    let passed: Vec<u32> =
+                        if let Some(arr) = body.get("passed").and_then(|v| v.as_array()) {
+                            arr.iter()
+                                .filter_map(|v| v.as_u64().map(|n| n as u32))
+                                .collect()
+                        } else {
+                            // Default synthetic proof: 3 complete ordered laps + return crossing.
+                            let laps = track.laps.max(1) as usize;
+                            let mut seq = Vec::new();
+                            for _ in 0..laps {
+                                for j in 0..cps.len() {
+                                    seq.push(cps[(j + 1) % cps.len()]);
+                                }
+                            }
+                            seq
+                        };
+                    let step = body.get("stepSecs").and_then(|v| v.as_f64()).unwrap_or(1.0);
+                    let laps = body
+                        .get("laps")
+                        .and_then(|v| v.as_u64())
+                        .map(|v| v as u32)
+                        .unwrap_or(track.laps.max(1));
+                    let validation = ir::racing::simulate_lap(track, &passed, step, laps);
+                    let track_issues = ir::racing::validate_track(track);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "validation": validation,
+                            "trackIssues": track_issues,
+                            "trackHash": ir::racing::track_hash(track),
+                            "messageFa": validation.message_fa,
+                            "messageEn": validation.message_en,
                             "hash": bus.project_hash(),
                         }),
                     );
@@ -2837,6 +2930,10 @@ fn handle(mut request: Request, state: &AppState) {
                 .get("fpsDemo")
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
+            let race_demo = body
+                .get("raceDemo")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
             let actor: Actor = body
                 .get("actor")
                 .cloned()
@@ -2898,6 +2995,9 @@ fn handle(mut request: Request, state: &AppState) {
             }
             if fps_demo {
                 user_args.push("--fps-demo=1".into());
+            }
+            if race_demo {
+                user_args.push("--race-demo=1".into());
             }
             let replay_path = project_dir.join(".triadia/play/replay.jsonl");
             match crate::play::spawn_play(
