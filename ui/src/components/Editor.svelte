@@ -48,6 +48,7 @@
   import AudioPanel from './AudioPanel.svelte';
   import CutscenePanel from './CutscenePanel.svelte';
   import CoopPanel from './CoopPanel.svelte';
+  import AgentPanel from './AgentPanel.svelte';
   import { togglePlay } from '../lib/play.svelte';
   import { viewportBridge } from '../lib/viewport-bridge';
 
@@ -243,7 +244,8 @@
     vfx: 'vfx.panel',
     audio: 'audio.panel',
     cutscene: 'cutscene.panel',
-    coop: 'coop.panel'
+    coop: 'coop.panel',
+    agent: 'agent.panel'
   };
   const railTabs = [
     { id: 'inspector', glyph: '◈', label: 'editor.inspector' },
@@ -269,7 +271,8 @@
     { id: 'vfx', glyph: '✦', label: 'vfx.panel' },
     { id: 'audio', glyph: '♪', label: 'audio.panel' },
     { id: 'cutscene', glyph: '🎬', label: 'cutscene.panel' },
-    { id: 'coop', glyph: '👥', label: 'coop.panel' }
+    { id: 'coop', glyph: '👥', label: 'coop.panel' },
+    { id: 'agent', glyph: '✦', label: 'agent.panel' }
   ] as const;
 </script>
 
@@ -406,6 +409,8 @@
             <CutscenePanel />
           {:else if editor.layout.rightTab === 'coop'}
             <CoopPanel />
+          {:else if editor.layout.rightTab === 'agent'}
+            <AgentPanel />
           {:else if editor.layout.rightTab === 'combat'}
             <CombatPanel />
           {:else}

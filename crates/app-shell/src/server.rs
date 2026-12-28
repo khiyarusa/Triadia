@@ -296,6 +296,11 @@ fn handle(mut request: Request, state: &AppState) {
         return;
     }
 
+    if method == Method::Get && path == "/api/agent/status" {
+        respond_json(request, 200, &agent_provider_state());
+        return;
+    }
+
     if method == Method::Post && path == "/api/audio/process" {
         let raw = match read_body(&mut request) {
             Ok(b) => b,
@@ -897,6 +902,731 @@ fn handle(mut request: Request, state: &AppState) {
                     );
                 }
                 Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Get && action == "agent/chat" {
+            let dir = state.store.project_dir(&id);
+            match crate::agent_chat::load_chat(&dir) {
+                Ok(chat) => respond_json(
+                    request,
+                    200,
+                    &json!({
+                        "status": agent_provider_state(),
+                        "schemaVersion": chat.schema_version,
+                        "messages": chat.messages,
+                    }),
+                ),
+                Err((fa, en)) => respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "CHAT_CORRUPT", "messageFa": fa, "messageEn": en}}),
+                ),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "agent/chat/delete" {
+            let dir = state.store.project_dir(&id);
+            match crate::agent_chat::delete_chat(&dir) {
+                Ok(deleted) => {
+                    if let Ok(mut buses) = state.buses.lock() {
+                        if let Some(bus) = buses.get_mut(&id) {
+                            let _ = state.store.save(bus.project());
+                        }
+                    }
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "ok": true,
+                            "deleted": deleted,
+                            "messages": [],
+                            "messageFa": "تاریخچهٔ چت دستیار پاک شد.",
+                            "messageEn": "Assistant chat history was deleted.",
+                        }),
+                    );
+                }
+                Err((fa, en)) => respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "CHAT_DELETE_FAILED", "messageFa": fa, "messageEn": en}}),
+                ),
+            }
+            return;
+        }
+
+        if method == Method::Get && action == "agent/chat/export" {
+            let dir = state.store.project_dir(&id);
+            match crate::agent_chat::load_chat(&dir) {
+                Ok(chat) => respond_json(
+                    request,
+                    200,
+                    &json!({
+                        "format": "triadia-agent-chat-v1",
+                        "schemaVersion": chat.schema_version,
+                        "projectId": id,
+                        "messageCount": chat.messages.len(),
+                        "messages": chat.messages,
+                    }),
+                ),
+                Err((fa, en)) => respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "CHAT_CORRUPT", "messageFa": fa, "messageEn": en}}),
+                ),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "agent/chat" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let message = body
+                .get("message")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let locale = body
+                .get("locale")
+                .and_then(|v| v.as_str())
+                .unwrap_or("fa")
+                .to_string();
+            let dir = state.store.project_dir(&id);
+            let mut chat = match crate::agent_chat::load_chat(&dir) {
+                Ok(c) => c,
+                Err((fa, en)) => {
+                    respond_json(
+                        request,
+                        422,
+                        &json!({"error": {"code": "CHAT_CORRUPT", "messageFa": fa, "messageEn": en}}),
+                    );
+                    return;
+                }
+            };
+            if message.trim().is_empty() {
+                respond_json(
+                    request,
+                    400,
+                    &json!({"error": {"code": "CHAT_EMPTY", "messageFa": "پیام خالی است؛ چیزی بنویس.", "messageEn": "The message is empty; write something."}}),
+                );
+                return;
+            }
+            let status = agent_provider_state();
+            crate::agent_chat::push_message(
+                &mut chat,
+                ir::agent::ChatMessage {
+                    id: String::new(),
+                    role: "user".into(),
+                    locale: locale.clone(),
+                    text: message.clone(),
+                    text_fa_chunks: Vec::new(),
+                    text_en_chunks: Vec::new(),
+                    text_fa: message.clone(),
+                    text_en: message.clone(),
+                    plan_id: None,
+                    kind: "message".into(),
+                    seq: 0,
+                },
+            );
+            let state_name = status["state"].as_str().unwrap_or("ready").to_string();
+            if state_name != "ready" {
+                let fa = status["messageFa"].as_str().unwrap_or("").to_string();
+                let en = status["messageEn"].as_str().unwrap_or("").to_string();
+                crate::agent_chat::push_message(
+                    &mut chat,
+                    ir::agent::ChatMessage {
+                        id: String::new(),
+                        role: "assistant".into(),
+                        locale: locale.clone(),
+                        text: if locale == "fa" {
+                            fa.clone()
+                        } else {
+                            en.clone()
+                        },
+                        text_fa_chunks: ir::agent::text_chunks(&fa),
+                        text_en_chunks: ir::agent::text_chunks(&en),
+                        text_fa: fa.clone(),
+                        text_en: en.clone(),
+                        plan_id: None,
+                        kind: "state".into(),
+                        seq: 0,
+                    },
+                );
+                let _ = crate::agent_chat::save_chat(&dir, &chat);
+                let hash = state
+                    .buses
+                    .lock()
+                    .ok()
+                    .and_then(|buses| buses.get(&id).map(|b| b.project_hash()))
+                    .unwrap_or_default();
+                respond_json(
+                    request,
+                    200,
+                    &json!({
+                        "state": state_name,
+                        "status": status,
+                        "replyFa": fa,
+                        "replyEn": en,
+                        "chunksFa": ir::agent::text_chunks(&fa),
+                        "chunksEn": ir::agent::text_chunks(&en),
+                        "plan": serde_json::Value::Null,
+                        "messages": chat.messages,
+                        "hash": hash,
+                    }),
+                );
+                return;
+            }
+            let draft_res = {
+                let mut buses = state.buses.lock().unwrap();
+                match ensure_bus(state, &mut buses, &id) {
+                    Ok(bus) => {
+                        let project = bus.project().clone();
+                        match ir::agent::plan_from_request(&project, &message, &locale) {
+                            Err((fa, en)) => Err((200u16, json!({"replyFa": fa, "replyEn": en}))),
+                            Ok(draft) => {
+                                let plan_for_apply = draft.plan.clone();
+                                let hash_before = bus.project_hash();
+                                let res = bus.apply(
+                                    Actor {
+                                        kind: "agent".into(),
+                                        tool: Some("agent_plan".into()),
+                                        token_cost: Some(4),
+                                    },
+                                    Command::SaveAgentPlan {
+                                        plan: plan_for_apply.clone(),
+                                    },
+                                    true,
+                                );
+                                match res {
+                                    Ok(outcome) => {
+                                        if let Err(e) = state.store.save(bus.project()) {
+                                            Err((500u16, json!({"error": e})))
+                                        } else {
+                                            let plan = outcome
+                                                .project
+                                                .agent
+                                                .plan(&plan_for_apply.id)
+                                                .cloned();
+                                            Ok(json!({
+                                                "replyFa": draft.reply_fa,
+                                                "replyEn": draft.reply_en,
+                                                "chunksFa": ir::agent::text_chunks(&draft.reply_fa),
+                                                "chunksEn": ir::agent::text_chunks(&draft.reply_en),
+                                                "plan": plan,
+                                                "planId": plan_for_apply.id,
+                                                "matchedSkills": draft.matched_skills,
+                                                "hashBefore": hash_before,
+                                                "hash": outcome.hash,
+                                                "diff": outcome.diff,
+                                                "audit": outcome.audit,
+                                            }))
+                                        }
+                                    }
+                                    Err(err) => Err((
+                                        422u16,
+                                        serde_json::to_value(&err).unwrap_or(Value::Null),
+                                    )),
+                                }
+                            }
+                        }
+                    }
+                    Err((code, err)) => Err((code, err)),
+                }
+            };
+            match draft_res {
+                Err((code, mut payload)) => {
+                    let fa = payload
+                        .get("replyFa")
+                        .and_then(|v| v.as_str())
+                        .map(String::from)
+                        .unwrap_or_else(|| "برنامه ساخته نشد.".into());
+                    let en = payload
+                        .get("replyEn")
+                        .and_then(|v| v.as_str())
+                        .map(String::from)
+                        .unwrap_or_else(|| "The plan could not be built.".into());
+                    if code == 200 {
+                        crate::agent_chat::push_message(
+                            &mut chat,
+                            ir::agent::ChatMessage {
+                                id: String::new(),
+                                role: "assistant".into(),
+                                locale: locale.clone(),
+                                text: if locale == "fa" {
+                                    fa.clone()
+                                } else {
+                                    en.clone()
+                                },
+                                text_fa_chunks: ir::agent::text_chunks(&fa),
+                                text_en_chunks: ir::agent::text_chunks(&en),
+                                text_fa: fa.clone(),
+                                text_en: en.clone(),
+                                plan_id: None,
+                                kind: "message".into(),
+                                seq: 0,
+                            },
+                        );
+                        let _ = crate::agent_chat::save_chat(&dir, &chat);
+                        let hash = state
+                            .buses
+                            .lock()
+                            .ok()
+                            .and_then(|buses| buses.get(&id).map(|b| b.project_hash()))
+                            .unwrap_or_default();
+                        respond_json(
+                            request,
+                            200,
+                            &json!({
+                                "state": "ready",
+                                "replyFa": fa,
+                                "replyEn": en,
+                                "chunksFa": ir::agent::text_chunks(&fa),
+                                "chunksEn": ir::agent::text_chunks(&en),
+                                "plan": Value::Null,
+                                "messages": chat.messages,
+                                "hash": hash,
+                            }),
+                        );
+                    } else {
+                        if let Some(obj) = payload.as_object_mut() {
+                            obj.insert("replyFa".into(), json!(fa));
+                            obj.insert("replyEn".into(), json!(en));
+                        }
+                        respond_json(request, code, &payload);
+                    }
+                }
+                Ok(payload) => {
+                    let reply_fa = payload["replyFa"].as_str().unwrap_or("").to_string();
+                    let reply_en = payload["replyEn"].as_str().unwrap_or("").to_string();
+                    let plan_id = payload["planId"].as_str().map(String::from);
+                    crate::agent_chat::push_message(
+                        &mut chat,
+                        ir::agent::ChatMessage {
+                            id: String::new(),
+                            role: "assistant".into(),
+                            locale: locale.clone(),
+                            text: if locale == "fa" {
+                                reply_fa.clone()
+                            } else {
+                                reply_en.clone()
+                            },
+                            text_fa_chunks: ir::agent::text_chunks(&reply_fa),
+                            text_en_chunks: ir::agent::text_chunks(&reply_en),
+                            text_fa: reply_fa.clone(),
+                            text_en: reply_en.clone(),
+                            plan_id: plan_id.clone(),
+                            kind: "plan".into(),
+                            seq: 0,
+                        },
+                    );
+                    let _ = crate::agent_chat::save_chat(&dir, &chat);
+                    let mut payload = payload;
+                    if let Some(obj) = payload.as_object_mut() {
+                        obj.insert("state".into(), json!("ready"));
+                        obj.insert("messages".into(), json!(chat.messages));
+                    }
+                    respond_json(request, 200, &payload);
+                }
+            }
+            return;
+        }
+
+        if method == Method::Post && (action == "agent/approve" || action == "agent/reject") {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let plan_id = body
+                .get("planId")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let cmd = if action == "agent/approve" {
+                Command::ApproveAgentPlan { plan_id }
+            } else {
+                Command::RejectAgentPlan { plan_id }
+            };
+            respond_agent_bus(request, state, &id, Actor::user(), vec![cmd]);
+            return;
+        }
+
+        if method == Method::Post && action == "agent/edit-plan" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let Some(plan_v) = body.get("plan") else {
+                respond_json(
+                    request,
+                    400,
+                    &json!({"error": {"code": "AGENT_PLAN_MISSING", "messageFa": "برنامه فرستاده نشد.", "messageEn": "No plan was sent."}}),
+                );
+                return;
+            };
+            let Ok(plan) = serde_json::from_value::<ir::agent::AgentPlan>(plan_v.clone()) else {
+                respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "AGENT_PLAN_INVALID", "messageFa": "ساختار برنامه معتبر نیست.", "messageEn": "The plan shape is invalid."}}),
+                );
+                return;
+            };
+            respond_agent_bus(
+                request,
+                state,
+                &id,
+                Actor::user(),
+                vec![Command::UpdateAgentPlan { plan }],
+            );
+            return;
+        }
+
+        if method == Method::Post && action == "agent/run-step" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let requested_id = body
+                .get("planId")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let mut buses = state.buses.lock().unwrap();
+            let bus = match ensure_bus(state, &mut buses, &id) {
+                Ok(b) => b,
+                Err((code, err)) => {
+                    respond_json(request, code, &err);
+                    return;
+                }
+            };
+            let project = bus.project().clone();
+            let plan_id = if requested_id.is_empty() {
+                project.agent.active_plan_id.clone()
+            } else {
+                requested_id
+            };
+            let Some(plan) = project.agent.plan(&plan_id).cloned() else {
+                respond_json(
+                    request,
+                    404,
+                    &json!({"error": {"code": "AGENT_PLAN_NOT_FOUND", "messageFa": "برنامه پیدا نشد.", "messageEn": "The plan was not found."}}),
+                );
+                return;
+            };
+            if !plan.approved || matches!(plan.status.as_str(), "draft" | "rejected") {
+                respond_json(
+                    request,
+                    409,
+                    &json!({"error": {"code": "PLAN_NOT_APPROVED", "messageFa": "اول برنامه را تأیید کن؛ هیچ مرحله‌ای قبل از تأیید اجرا نمی‌شه.", "messageEn": "Approve the plan first; no step runs before explicit approval."}}),
+                );
+                return;
+            }
+            if !matches!(plan.status.as_str(), "approved" | "running") {
+                respond_json(
+                    request,
+                    409,
+                    &json!({"error": {"code": "PLAN_NOT_RUNNING", "messageFa": "برنامه متوقف، لغوشده یا تمام‌شده است؛ اول ادامه یا شروع دوباره را انتخاب کن.", "messageEn": "The plan is paused, cancelled, failed or done; resume or retry first."}}),
+                );
+                return;
+            }
+            let Some(step) = plan.next_pending_step().cloned() else {
+                respond_json(
+                    request,
+                    200,
+                    &json!({"ok": true, "done": true, "plan": plan, "hash": bus.project_hash(), "messageFa": "همهٔ مرحله‌ها انجام شدند.", "messageEn": "All steps are already done."}),
+                );
+                return;
+            };
+            let mut step_commands = Vec::new();
+            for cmd_v in &step.commands {
+                match serde_json::from_value::<Command>(cmd_v.clone()) {
+                    Ok(c) => step_commands.push(c),
+                    Err(e) => {
+                        respond_json(
+                            request,
+                            422,
+                            &json!({"error": {"code": "AGENT_COMMAND_INVALID", "messageFa": format!("فرمان مرحله معتبر نیست: {e}"), "messageEn": format!("The step command is invalid: {e}")}}),
+                        );
+                        return;
+                    }
+                }
+            }
+            let remaining = plan
+                .steps
+                .iter()
+                .filter(|s| s.id != step.id && s.status == "pending")
+                .count();
+            let next_plan_status = if remaining == 0 { "done" } else { "running" };
+            let mut batch = step_commands.clone();
+            batch.push(Command::UpdateAgentProgress {
+                plan_id: plan_id.clone(),
+                plan_status: next_plan_status.into(),
+                step_id: step.id.clone(),
+                step_status: "done".into(),
+                error_fa: String::new(),
+                error_en: String::new(),
+                result_hash: String::new(),
+            });
+            let tool = if step.tool_id.is_empty() {
+                "none".to_string()
+            } else {
+                step.tool_id.clone()
+            };
+            let actor = Actor {
+                kind: "agent".into(),
+                tool: Some(tool),
+                token_cost: Some(step.estimated_cost_tokens),
+            };
+            match bus.apply_batch(actor, batch, true, None) {
+                Ok(outcome) => {
+                    if let Err(e) = state.store.save(bus.project()) {
+                        respond_json(request, 500, &json!({"error": e}));
+                        return;
+                    }
+                    let plan_now = outcome.project.agent.plan(&plan_id).cloned();
+                    let issues = ir::validate_project(bus.project());
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "ok": true,
+                            "plan": plan_now,
+                            "step": step,
+                            "hash": outcome.hash,
+                            "diff": outcome.diff,
+                            "audit": outcome.audit,
+                            "canUndo": outcome.can_undo,
+                            "canRedo": outcome.can_redo,
+                            "undoDepth": outcome.undo_depth,
+                            "issues": issues,
+                            "messageFa": if next_plan_status == "done" { "برنامه کامل اجرا شد." } else { "مرحله اجرا شد." },
+                            "messageEn": if next_plan_status == "done" { "The plan finished." } else { "Step executed." },
+                        }),
+                    );
+                }
+                Err(err) => {
+                    let fail_cmd = Command::UpdateAgentProgress {
+                        plan_id: plan_id.clone(),
+                        plan_status: "failed".into(),
+                        step_id: step.id.clone(),
+                        step_status: "failed".into(),
+                        error_fa: err.message_fa.clone(),
+                        error_en: err.message_en.clone(),
+                        result_hash: String::new(),
+                    };
+                    let _ = bus.apply(Actor::user(), fail_cmd, true);
+                    let _ = state.store.save(bus.project());
+                    let plan_now = bus.project().agent.plan(&plan_id).cloned();
+                    respond_json(
+                        request,
+                        422,
+                        &json!({
+                            "error": {
+                                "code": err.code,
+                                "messageFa": err.message_fa,
+                                "messageEn": err.message_en,
+                                "suggestionFa": err.suggestion_fa,
+                                "suggestionEn": err.suggestion_en,
+                                "issues": err.issues,
+                            },
+                            "plan": plan_now,
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "agent/action" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let what = body.get("action").and_then(|v| v.as_str()).unwrap_or("");
+            let mut buses = state.buses.lock().unwrap();
+            let bus = match ensure_bus(state, &mut buses, &id) {
+                Ok(b) => b,
+                Err((code, err)) => {
+                    respond_json(request, code, &err);
+                    return;
+                }
+            };
+            let project = bus.project().clone();
+            let plan_id = body
+                .get("planId")
+                .and_then(|v| v.as_str())
+                .map(String::from)
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| project.agent.active_plan_id.clone());
+            let Some(plan) = project.agent.plan(&plan_id).cloned() else {
+                respond_json(
+                    request,
+                    404,
+                    &json!({"error": {"code": "AGENT_PLAN_NOT_FOUND", "messageFa": "برنامه پیدا نشد.", "messageEn": "The plan was not found."}}),
+                );
+                return;
+            };
+            let cmd = match what {
+                "pause" => {
+                    if !matches!(plan.status.as_str(), "approved" | "running") {
+                        respond_json(
+                            request,
+                            409,
+                            &json!({"error": {"code": "PLAN_NOT_RUNNING", "messageFa": "فقط برنامهٔ در حال اجرا قابل توقف است.", "messageEn": "Only a running plan can be paused."}}),
+                        );
+                        return;
+                    }
+                    Command::UpdateAgentProgress {
+                        plan_id: plan_id.clone(),
+                        plan_status: "paused".into(),
+                        step_id: String::new(),
+                        step_status: String::new(),
+                        error_fa: String::new(),
+                        error_en: String::new(),
+                        result_hash: String::new(),
+                    }
+                }
+                "resume" => {
+                    if plan.status != "paused" {
+                        respond_json(
+                            request,
+                            409,
+                            &json!({"error": {"code": "PLAN_NOT_PAUSED", "messageFa": "برنامه متوقف نیست.", "messageEn": "The plan is not paused."}}),
+                        );
+                        return;
+                    }
+                    Command::UpdateAgentProgress {
+                        plan_id: plan_id.clone(),
+                        plan_status: "running".into(),
+                        step_id: String::new(),
+                        step_status: String::new(),
+                        error_fa: String::new(),
+                        error_en: String::new(),
+                        result_hash: String::new(),
+                    }
+                }
+                "cancel" => {
+                    if !matches!(plan.status.as_str(), "approved" | "running" | "paused") {
+                        respond_json(
+                            request,
+                            409,
+                            &json!({"error": {"code": "PLAN_NOT_CANCELLABLE", "messageFa": "این برنامه قابل لغو نیست.", "messageEn": "This plan cannot be cancelled."}}),
+                        );
+                        return;
+                    }
+                    Command::UpdateAgentProgress {
+                        plan_id: plan_id.clone(),
+                        plan_status: "cancelled".into(),
+                        step_id: String::new(),
+                        step_status: String::new(),
+                        error_fa: String::new(),
+                        error_en: String::new(),
+                        result_hash: String::new(),
+                    }
+                }
+                "retry-step" => {
+                    let step_id = body
+                        .get("stepId")
+                        .and_then(|v| v.as_str())
+                        .map(String::from)
+                        .or_else(|| {
+                            plan.steps
+                                .iter()
+                                .find(|s| s.status == "failed")
+                                .map(|s| s.id.clone())
+                        })
+                        .unwrap_or_default();
+                    Command::RetryAgentStep {
+                        plan_id: plan_id.clone(),
+                        step_id,
+                    }
+                }
+                "undo-all" => {
+                    let mut undone = 0usize;
+                    for _ in 0..64 {
+                        let p_now = bus.project().agent.plan(&plan_id).cloned();
+                        let Some(p_now) = p_now else { break };
+                        if p_now.done_steps() == 0 || bus.undo_depth() == 0 {
+                            break;
+                        }
+                        if bus.undo().is_err() {
+                            break;
+                        }
+                        undone += 1;
+                    }
+                    if let Err(e) = state.store.save(bus.project()) {
+                        respond_json(request, 500, &json!({"error": e}));
+                        return;
+                    }
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "ok": true,
+                            "action": "undo-all",
+                            "undone": undone,
+                            "hash": bus.project_hash(),
+                            "plan": bus.project().agent.plan(&plan_id),
+                            "messageFa": format!("{undone} مرحله برگردونده شد؛ صحنه به آخرین وضعیت قبل از اجرای آن‌ها برگشت."),
+                            "messageEn": format!("{undone} step transaction(s) were undone; the scene is back to before those steps ran."),
+                        }),
+                    );
+                    return;
+                }
+                _ => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "AGENT_ACTION_UNKNOWN", "messageFa": "کنش دستیار شناخته نشد.", "messageEn": "The assistant action is not recognised."}}),
+                    );
+                    return;
+                }
+            };
+            match bus.apply(Actor::user(), cmd, true) {
+                Ok(outcome) => {
+                    if let Err(e) = state.store.save(bus.project()) {
+                        respond_json(request, 500, &json!({"error": e}));
+                        return;
+                    }
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "ok": true,
+                            "action": what,
+                            "hash": outcome.hash,
+                            "plan": outcome.project.agent.plan(&plan_id),
+                            "diff": outcome.diff,
+                            "audit": outcome.audit,
+                        }),
+                    );
+                }
+                Err(err) => respond_bus_error(request, &err),
             }
             return;
         }
@@ -4347,6 +5077,57 @@ fn rollback_install(
     }
     let _ = asset_pipeline::store::write_manifest(project_dir, &manifest);
     asset_pipeline::cleanup_created(project_dir, created_files);
+}
+
+fn agent_provider_state() -> Value {
+    let offline = std::env::var("TRIADIA_AGENT_OFFLINE").ok().as_deref() == Some("1");
+    let rate_limited = std::env::var("TRIADIA_AGENT_RATE_LIMITED").ok().as_deref() == Some("1");
+    let has_key = std::env::var("TRIADIA_AGENT_API_KEY")
+        .map(|v| !v.trim().is_empty())
+        .unwrap_or(false);
+    ir::agent::agent_provider_status(!offline, has_key, rate_limited)
+}
+
+fn respond_agent_bus(
+    request: Request,
+    state: &AppState,
+    id: &str,
+    actor: Actor,
+    commands: Vec<Command>,
+) {
+    let mut buses = state.buses.lock().unwrap();
+    match ensure_bus(state, &mut buses, id) {
+        Ok(bus) => {
+            let mut txn = bus.begin(actor);
+            let result = txn
+                .stage_batch(commands)
+                .and_then(|_| txn.commit(bus, true));
+            match result {
+                Ok(outcome) => {
+                    if let Err(e) = state.store.save(bus.project()) {
+                        respond_json(request, 500, &json!({"error": e}));
+                        return;
+                    }
+                    let plan = outcome.project.agent.active().cloned();
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "ok": true,
+                            "plan": plan,
+                            "hash": outcome.hash,
+                            "diff": outcome.diff,
+                            "audit": outcome.audit,
+                            "canUndo": outcome.can_undo,
+                            "canRedo": outcome.can_redo,
+                        }),
+                    );
+                }
+                Err(err) => respond_bus_error(request, &err),
+            }
+        }
+        Err((code, err)) => respond_json(request, code, &err),
+    }
 }
 
 fn ensure_bus<'a>(

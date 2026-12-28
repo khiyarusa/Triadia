@@ -1,0 +1,457 @@
+<script lang="ts">
+  import { onDestroy } from 'svelte';
+  import { editor, refreshProject, toast } from '../lib/editor.svelte';
+  import { ApiError, api } from '../lib/api';
+  import { i18n, localizedNumber, type TextKey } from '../lib/i18n.svelte';
+  import type { AgentChatMessage, AgentPlan, AgentStatus } from '../lib/types';
+
+  const t = (key: TextKey, params?: Record<string, string | number>) => i18n.t(key, params);
+  const project = $derived(editor.project);
+  let status = $state<AgentStatus | null>(null);
+  let messages = $state<AgentChatMessage[]>([]);
+  let input = $state('');
+  let busy = $state(false);
+  let loading = $state(true);
+  let streamingMessageId = $state('');
+  let streamingChunks = $state<string[]>([]);
+  let streamingText = $state('');
+  let streamTimer: ReturnType<typeof setInterval> | null = null;
+  let editDraft = $state<AgentPlan | null>(null);
+  let deleteConfirm = $state(false);
+  let lastDiff = $state<Record<string, unknown> | null>(null);
+  let planError = $state('');
+  let exportInfo = $state('');
+
+  const plans = $derived(project?.agent?.plans ?? []);
+  const activePlan = $derived<AgentPlan | null>(
+    plans.find((p) => p.id === project?.agent?.activePlanId) ?? plans[plans.length - 1] ?? null
+  );
+  const schemaVersion = $derived(project?.agent?.schemaVersion ?? 1);
+  const examples: TextKey[] = ['agent.example.platform', 'agent.example.weak', 'agent.example.coop'];
+
+  function clone<T>(v: T): T { return JSON.parse(JSON.stringify(v)) as T; }
+  function errText(e: unknown): string {
+    if (e instanceof ApiError && e.busError) return i18n.locale === 'fa' ? e.busError.messageFa : e.busError.messageEn;
+    return e instanceof Error ? e.message : t('editor.errorGeneric');
+  }
+  function msgText(m: AgentChatMessage): string {
+    if (m.role === 'user') return m.text;
+    if (i18n.locale === 'fa') return m.textFa || m.text;
+    return m.textEn || m.text;
+  }
+  function displayText(m: AgentChatMessage): string {
+    if (m.id === streamingMessageId) return streamingText;
+    return msgText(m);
+  }
+  function stopStream() {
+    if (streamTimer) { clearInterval(streamTimer); streamTimer = null; }
+  }
+  onDestroy(() => stopStream());
+  function streamMessage(id: string, chunks: string[]) {
+    stopStream();
+    streamingMessageId = id;
+    streamingChunks = chunks;
+    streamingText = '';
+    let idx = 0;
+    streamTimer = setInterval(() => {
+      if (idx >= streamingChunks.length) { stopStream(); streamingMessageId = ''; return; }
+      streamingText += streamingChunks[idx];
+      idx += 1;
+    }, 28);
+  }
+  async function load() {
+    if (!editor.projectId) return;
+    loading = true;
+    try {
+      const st = await api.agentStatus();
+      status = st;
+      const res = await api.agentChatGet(editor.projectId);
+      messages = res.messages;
+      if (res.status) status = res.status;
+    } catch (e) { toast(errText(e), 'error'); } finally { loading = false; }
+  }
+  $effect(() => { const id = editor.projectId; void id; void load(); });
+
+  async function send() {
+    if (!editor.projectId || busy || !input.trim()) return;
+    busy = true;
+    planError = '';
+    const text = input.trim();
+    const locale = i18n.locale;
+    try {
+      const res = await api.agentChat(editor.projectId, { message: text, locale });
+      if (res.status) status = res.status;
+      messages = res.messages;
+      const last = res.messages[res.messages.length - 1];
+      if (last && last.role === 'assistant') {
+        const chunks = (locale === 'fa' ? res.chunksFa : res.chunksEn) ?? [];
+        streamMessage(last.id, chunks.length ? chunks : [msgText(last)]);
+      }
+      input = '';
+      await refreshProject();
+    } catch (e) {
+      planError = errText(e);
+      toast(planError, 'error');
+    } finally { busy = false; }
+  }
+  function onKeydown(e: KeyboardEvent) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); }
+  }
+  async function approve() {
+    if (!editor.projectId || !activePlan || busy) return;
+    busy = true;
+    try {
+      const res = await api.agentApprove(editor.projectId, activePlan.id);
+      lastDiff = (res.diff as Record<string, unknown>) ?? null;
+      await refreshProject();
+      toast(t('agent.approvedToast'), 'ok');
+    } catch (e) { planError = errText(e); toast(planError, 'error'); } finally { busy = false; }
+  }
+  async function reject() {
+    if (!editor.projectId || !activePlan || busy) return;
+    busy = true;
+    try {
+      await api.agentReject(editor.projectId, activePlan.id);
+      await refreshProject();
+      toast(t('agent.rejectedToast'), 'ok');
+    } catch (e) { planError = errText(e); toast(planError, 'error'); } finally { busy = false; }
+  }
+  function openEdit() {
+    if (!activePlan) return;
+    planError = '';
+    if (!['draft', 'approved'].includes(activePlan.status)) {
+      planError = t('agent.errorEditBusy');
+      toast(planError, 'error');
+      return;
+    }
+    editDraft = clone(activePlan);
+  }
+  function reindexDraft() {
+    if (!editDraft) return;
+    editDraft.steps = editDraft.steps.map((s, i) => ({ ...s, index: i + 1 }));
+  }
+  function removeDraftStep(id: string) {
+    if (!editDraft) return;
+    editDraft.steps = editDraft.steps.filter((s) => s.id !== id);
+    reindexDraft();
+  }
+  function toggleDraftSkip(id: string) {
+    if (!editDraft) return;
+    const step = editDraft.steps.find((s) => s.id === id);
+    if (!step) return;
+    step.status = step.status === 'skipped' ? 'pending' : 'skipped';
+  }
+  async function saveEdit() {
+    if (!editor.projectId || !editDraft || busy) return;
+    busy = true;
+    try {
+      await api.agentEditPlan(editor.projectId, clone(editDraft));
+      editDraft = null;
+      await refreshProject();
+      toast(t('agent.editSavedToast'), 'ok');
+    } catch (e) { planError = errText(e); toast(planError, 'error'); } finally { busy = false; }
+  }
+  async function runNext() {
+    if (!editor.projectId || !activePlan || busy) return;
+    busy = true;
+    planError = '';
+    try {
+      const res = await api.agentRunStep(editor.projectId, activePlan.id);
+      if (res.diff) lastDiff = res.diff as Record<string, unknown>;
+      await refreshProject();
+      toast(res.done ? t('agent.saved') : t('agent.stepDoneToast'), 'ok');
+    } catch (e) {
+      planError = errText(e);
+      lastDiff = null;
+      try { await refreshProject(); } catch { /* ignore */ }
+      toast(planError, 'error');
+    } finally { busy = false; }
+  }
+  async function action(what: string, stepId?: string) {
+    if (!editor.projectId || !activePlan || busy) return;
+    busy = true;
+    planError = '';
+    try {
+      const res = await api.agentAction(editor.projectId, { planId: activePlan.id, action: what, stepId });
+      await refreshProject();
+      const key: Record<string, TextKey> = {
+        pause: 'agent.pausedToast', resume: 'agent.resumedToast', cancel: 'agent.cancelledToast',
+        'undo-all': 'agent.undoAllToast', 'retry-step': 'agent.retryToast'
+      };
+      toast(t(key[what] ?? 'agent.saved', { n: res.undone ?? 0 }), 'ok');
+    } catch (e) { planError = errText(e); toast(planError, 'error'); } finally { busy = false; }
+  }
+  async function exportChat() {
+    if (!editor.projectId) return;
+    try {
+      const res = await api.agentChatExport(editor.projectId);
+      const blob = new Blob([JSON.stringify(res, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `agent-chat-${editor.projectId}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      exportInfo = t('agent.exportedAt', { count: res.messageCount });
+      toast(t('agent.exported'), 'ok');
+    } catch (e) { toast(errText(e), 'error'); }
+  }
+  async function confirmDelete() {
+    if (!editor.projectId || busy) return;
+    busy = true;
+    try {
+      const res = await api.agentChatDelete(editor.projectId);
+      messages = res.messages ?? [];
+      deleteConfirm = false;
+      stopStream();
+      streamingMessageId = '';
+      toast(t('agent.deleted'), 'ok');
+    } catch (e) { toast(errText(e), 'error'); } finally { busy = false; }
+  }
+  const statusKey = (s: string): TextKey =>
+    s === 'no_key' ? 'agent.status.no_key' : s === 'offline' ? 'agent.status.offline' : s === 'rate_limited' ? 'agent.status.rate_limited' : 'agent.status.ready';
+  const planStatusKey = (s: string): TextKey => `agent.planStatus.${['draft','approved','running','paused','done','failed','cancelled','rejected'].includes(s) ? s : 'draft'}` as TextKey;
+  const stepStatusKey = (s: string): TextKey => `agent.stepStatus.${['pending','running','done','failed','skipped'].includes(s) ? s : 'pending'}` as TextKey;
+  const riskKey = (r: string): TextKey => `agent.risk.${['none','broad','delete','download'].includes(r) ? r : 'none'}` as TextKey;
+  const stepGlyph = (s: string) => s === 'done' ? '✓' : s === 'running' ? '◐' : s === 'failed' ? '✗' : s === 'skipped' ? '−' : '○';
+  const diffSummary = $derived.by(() => {
+    if (!lastDiff) return '';
+    const added = Array.isArray(lastDiff['addedNodes']) ? (lastDiff['addedNodes'] as unknown[]).length : 0;
+    const removed = Array.isArray(lastDiff['removedNodes']) ? (lastDiff['removedNodes'] as unknown[]).length : 0;
+    const fields = Array.isArray(lastDiff['changedFields']) ? (lastDiff['changedFields'] as unknown[]).length : 0;
+    return `${t('agent.diffAdded')} ${added} · ${t('agent.diffRemoved')} ${removed} · ${t('agent.diffChanged')} ${fields}`;
+  });
+</script>
+
+<div class="agent-panel" data-agent-panel>
+  <p class="muted small">{t('agent.subtitle')}</p>
+
+  {#if status}
+    <div class="status-card state-{status.state}" data-agent-status={status.state} data-has-key={String(status.hasKey)} data-online={String(status.online)}>
+      <div class="status-head"><strong>{t('agent.assistant')}</strong><span class="badge">{t(statusKey(status.state))}</span></div>
+      <p class="small">{i18n.locale === 'fa' ? status.messageFa : status.messageEn}</p>
+      <p class="muted tiny">{t('agent.providerNote')}</p>
+    </div>
+  {/if}
+
+  <section class="ag-section" data-agent-chat>
+    <div class="section-head">
+      <h4>{t('agent.chatTitle')}</h4>
+      <div class="row-actions">
+        <button class="mini" data-agent-export disabled={busy || messages.length === 0} onclick={exportChat}>{t('agent.export')}</button>
+        <button class="mini danger" data-agent-delete disabled={busy || messages.length === 0} onclick={() => (deleteConfirm = true)}>{t('agent.deleteChat')}</button>
+      </div>
+    </div>
+    {#if exportInfo}<p class="muted tiny" data-agent-export-info>{exportInfo}</p>{/if}
+    {#if deleteConfirm}
+      <div class="confirm-box" data-agent-delete-confirm-box>
+        <p class="small">{t('agent.deleteConfirm')}</p>
+        <div class="row-actions">
+          <button class="mini danger" data-agent-delete-confirm disabled={busy} onclick={confirmDelete}>{t('agent.deleteYes')}</button>
+          <button class="mini" data-agent-delete-cancel onclick={() => (deleteConfirm = false)}>{t('agent.cancel')}</button>
+        </div>
+      </div>
+    {/if}
+    <div class="messages" data-agent-messages>
+      {#if loading}
+        <p class="muted small">{t('app.loading')}</p>
+      {:else if messages.length === 0}
+        <p class="muted small" data-agent-empty>{t('agent.empty')}</p>
+        <div class="examples">
+          <span class="muted tiny">{t('agent.examples')}</span>
+          {#each examples as ex}
+            <button class="example-chip" data-agent-example={ex} onclick={() => (input = t(ex))}>{t(ex)}</button>
+          {/each}
+        </div>
+      {:else}
+        {#each messages as m (m.id)}
+          <div class="msg msg-{m.role}" data-agent-message-role={m.role} data-agent-message-id={m.id} data-agent-message-kind={m.kind} dir="auto">
+            <span class="msg-role">{m.role === 'user' ? t('agent.you') : m.role === 'assistant' ? t('agent.assistant') : t('agent.system')}</span>
+            <div class="msg-body">{displayText(m)}</div>
+            {#if m.planId && m.id === streamingMessageId}<span class="muted tiny">{t('agent.streaming')}</span>{/if}
+          </div>
+        {/each}
+      {/if}
+    </div>
+    <div class="compose">
+      <label class="field">
+        <span>{t('agent.inputLabel')}</span>
+        <textarea data-agent-chat-input rows="2" dir="auto" placeholder={t('agent.inputPlaceholder')} bind:value={input} onkeydown={onKeydown} disabled={busy}></textarea>
+      </label>
+      <button class="primary mini" data-agent-send disabled={busy || !input.trim()} onclick={send}>{busy ? t('agent.sending') : t('agent.send')}</button>
+    </div>
+    <p class="muted tiny">{t('agent.chatLocalNote')}</p>
+  </section>
+
+  <section class="ag-section" data-agent-plan-section>
+    <div class="section-head">
+      <h4>{t('agent.planTitle')}</h4>
+      {#if activePlan}<span class="muted tiny">{t('agent.schemaNote', { schema: schemaVersion })}</span>{/if}
+    </div>
+    {#if planError}<p class="bad-text small" data-agent-plan-error>{planError}</p>{/if}
+    {#if !activePlan}
+      <p class="muted small" data-agent-no-plan>{t('agent.noPlan')}</p>
+    {:else if editDraft}
+      <div class="plan-card editing" data-agent-plan-editing>
+        <div class="grid-2">
+          <label class="field"><span>{t('agent.editTitleFa')}</span><input type="text" dir="auto" data-agent-edit-title-fa value={editDraft.titleFa} oninput={(e) => (editDraft && (editDraft.titleFa = e.currentTarget.value))} /></label>
+          <label class="field"><span>{t('agent.editTitleEn')}</span><input type="text" dir="ltr" data-agent-edit-title-en value={editDraft.titleEn} oninput={(e) => (editDraft && (editDraft.titleEn = e.currentTarget.value))} /></label>
+          <label class="field"><span>{t('agent.editGoalFa')}</span><input type="text" dir="auto" data-agent-edit-goal-fa value={editDraft.goalFa} oninput={(e) => (editDraft && (editDraft.goalFa = e.currentTarget.value))} /></label>
+          <label class="field"><span>{t('agent.editGoalEn')}</span><input type="text" dir="ltr" data-agent-edit-goal-en value={editDraft.goalEn} oninput={(e) => (editDraft && (editDraft.goalEn = e.currentTarget.value))} /></label>
+        </div>
+        {#each editDraft.steps as step (step.id)}
+          <div class="step-edit" data-agent-step-edit={step.id}>
+            <div class="grid-2">
+              <label class="field"><span>{t('agent.stepTitleFa')}</span><input type="text" dir="auto" data-agent-step-title-fa={step.id} value={step.titleFa} oninput={(e) => { if (editDraft) { const s = editDraft.steps.find((x) => x.id === step.id); if (s) s.titleFa = e.currentTarget.value; } }} /></label>
+              <label class="field"><span>{t('agent.stepTitleEn')}</span><input type="text" dir="ltr" data-agent-step-title-en={step.id} value={step.titleEn} oninput={(e) => { if (editDraft) { const s = editDraft.steps.find((x) => x.id === step.id); if (s) s.titleEn = e.currentTarget.value; } }} /></label>
+            </div>
+            <div class="row-actions">
+              <button class="mini" data-agent-step-skip={step.id} onclick={() => toggleDraftSkip(step.id)}>{step.status === 'skipped' ? t('agent.unskipStep') : t('agent.skipStep')}</button>
+              <button class="mini danger" data-agent-step-delete={step.id} onclick={() => removeDraftStep(step.id)}>{t('agent.deleteStep')}</button>
+            </div>
+          </div>
+        {/each}
+        <div class="row-actions">
+          <button class="primary mini" data-agent-save-edit disabled={busy || editDraft.steps.length === 0} onclick={saveEdit}>{t('agent.saveEdit')}</button>
+          <button class="mini" data-agent-cancel-edit onclick={() => (editDraft = null)}>{t('agent.cancelEdit')}</button>
+        </div>
+      </div>
+    {:else}
+      <div class="plan-card" data-agent-plan={activePlan.id} data-agent-plan-status={activePlan.status}>
+        <div class="plan-head">
+          <div>
+            <strong>{i18n.locale === 'fa' ? activePlan.titleFa : activePlan.titleEn}</strong>
+            <p class="muted tiny" dir="auto">{i18n.locale === 'fa' ? activePlan.goalFa : activePlan.goalEn}</p>
+          </div>
+          <span class="badge status-{activePlan.status}" data-agent-plan-badge>{t(planStatusKey(activePlan.status))}</span>
+        </div>
+        <div class="plan-meta">
+          <span>{t('agent.estimate')}: {t('agent.costTokens', { cost: localizedNumber(activePlan.estimatedCostTokens) })} · {t('agent.timeSecs', { time: localizedNumber(Math.round(activePlan.estimatedTimeSecs * 10) / 10) })}</span>
+          {#each activePlan.riskFlags as r}<span class="chip risk">{t('agent.risk')}: {t(riskKey(r))}</span>{/each}
+          {#if activePlan.riskFlags.length === 0}<span class="chip">{t(riskKey('none'))}</span>{/if}
+        </div>
+        <div class="progress" data-agent-progress data-done={String(activePlan.steps.filter((s) => s.status === 'done').length)} data-total={String(activePlan.steps.length)}>
+          <span class="small">{t('agent.progress', { done: localizedNumber(activePlan.steps.filter((s) => s.status === 'done').length), total: localizedNumber(activePlan.steps.length) })}</span>
+          <div class="bar"><i style={`width:${activePlan.steps.length ? (activePlan.steps.filter((s) => s.status === 'done').length / activePlan.steps.length) * 100 : 0}%`}></i></div>
+        </div>
+        <ol class="steps">
+          {#each activePlan.steps as step (step.id)}
+            <li class="step step-{step.status}" data-agent-step={step.id} data-agent-step-status={step.status} data-agent-step-tool={step.toolId} data-agent-step-risk={step.risk}>
+              <div class="step-head">
+                <span class="step-glyph">{stepGlyph(step.status)}</span>
+                <strong class="step-title">{i18n.locale === 'fa' ? step.titleFa : step.titleEn}</strong>
+                <span class="chip status">{t(stepStatusKey(step.status))}</span>
+              </div>
+              <p class="muted tiny" dir="auto">{i18n.locale === 'fa' ? step.noteFa : step.noteEn}</p>
+              <div class="step-meta">
+                <span class="chip" data-agent-tool>{t('agent.tool')}: {step.toolId}</span>
+                <span class="chip">{t('agent.costTokens', { cost: localizedNumber(step.estimatedCostTokens) })}</span>
+                {#if step.risk !== 'none'}<span class="chip risk" data-agent-step-risk-chip>{t(riskKey(step.risk))}</span>{/if}
+                {#if step.commandKinds.length}
+                  <span class="chip mono">{t('agent.commands')}: {step.commandKinds.join(', ')}</span>
+                {:else}
+                  <span class="chip">{t('agent.noCommands')}</span>
+                {/if}
+              </div>
+              {#if step.errorFa || step.errorEn}
+                <p class="bad-text small" data-agent-step-error>{i18n.locale === 'fa' ? step.errorFa : step.errorEn}</p>
+              {/if}
+              {#if step.status === 'failed'}
+                <button class="mini" data-agent-retry-step={step.id} disabled={busy} onclick={() => action('retry-step', step.id)}>{t('agent.retry')}</button>
+              {/if}
+            </li>
+          {/each}
+        </ol>
+        <div class="row-actions plan-actions">
+          {#if activePlan.status === 'draft'}
+            <button class="primary mini" data-agent-approve disabled={busy} onclick={approve}>{t('agent.approve')}</button>
+            <button class="mini danger" data-agent-reject disabled={busy} onclick={reject}>{t('agent.reject')}</button>
+          {/if}
+          {#if activePlan.status === 'draft' || activePlan.status === 'approved'}
+            <button class="mini" data-agent-edit disabled={busy} onclick={openEdit}>{t('agent.edit')}</button>
+          {/if}
+          {#if activePlan.status === 'approved' || activePlan.status === 'running'}
+            <button class="primary mini" data-agent-run disabled={busy || activePlan.status === 'approved' && activePlan.steps.every((s) => s.status !== 'pending')} onclick={runNext}>{t('agent.runNext')}</button>
+          {/if}
+          {#if activePlan.status === 'approved' || activePlan.status === 'running'}
+            <button class="mini" data-agent-pause disabled={busy} onclick={() => action('pause')}>{t('agent.pause')}</button>
+          {/if}
+          {#if activePlan.status === 'paused'}
+            <button class="primary mini" data-agent-resume disabled={busy} onclick={() => action('resume')}>{t('agent.resume')}</button>
+          {/if}
+          {#if ['approved', 'running', 'paused'].includes(activePlan.status)}
+            <button class="mini danger" data-agent-cancel-plan disabled={busy} onclick={() => action('cancel')}>{t('agent.cancelPlan')}</button>
+          {/if}
+          {#if activePlan.steps.some((s) => s.status === 'done')}
+            <button class="mini" data-agent-undo-all disabled={busy} onclick={() => action('undo-all')}>{t('agent.undoAll')}</button>
+          {/if}
+        </div>
+        {#if lastDiff}
+          <div class="diff-box" data-agent-diff>
+            <strong class="small">{t('agent.diffTitle')}</strong>
+            <span class="small">{diffSummary}</span>
+          </div>
+        {/if}
+        <p class="muted tiny">{t('agent.undoHint')}</p>
+      </div>
+    {/if}
+  </section>
+</div>
+
+<style>
+  .agent-panel { display: flex; flex-direction: column; gap: 12px; padding: 10px 12px 20px; min-width: 0; max-width: 100%; overflow-x: hidden; box-sizing: border-box; }
+  .agent-panel * { min-width: 0; }
+  .agent-panel :global(textarea), .agent-panel :global(input), .agent-panel :global(select) { max-width: 100%; box-sizing: border-box; }
+  .status-card { display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: 10px; border: 1px solid var(--border, #2a3440); background: rgba(255, 255, 255, 0.03); }
+  .status-card.state-ready { border-color: rgba(110, 231, 168, 0.45); }
+  .status-card.state-no_key, .status-card.state-offline, .status-card.state-rate_limited { border-color: rgba(255, 193, 7, 0.45); background: rgba(255, 193, 7, 0.08); }
+  .status-head { display: flex; justify-content: space-between; align-items: center; }
+  .status-card p { margin: 0; }
+  .badge { font-size: 0.72rem; padding: 2px 8px; border-radius: 999px; background: rgba(77, 212, 198, 0.18); }
+  .ag-section { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border, #2a3440); border-radius: 10px; background: var(--panel-2, rgba(255, 255, 255, 0.02)); }
+  .ag-section h4 { margin: 0; font-size: 0.95rem; }
+  .section-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .messages { display: flex; flex-direction: column; gap: 8px; max-height: 280px; overflow-y: auto; padding: 4px; }
+  .msg { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; font-size: 0.82rem; line-height: 1.6; max-width: 96%; }
+  .msg-user { align-self: flex-end; background: rgba(77, 212, 198, 0.16); }
+  .msg-assistant { align-self: flex-start; background: rgba(255, 255, 255, 0.06); }
+  .msg-system { align-self: stretch; background: rgba(255, 193, 7, 0.12); }
+  .msg-role { font-size: 0.68rem; opacity: 0.65; }
+  .msg-body { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+  .examples { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .example-chip { border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(255, 255, 255, 0.05); color: inherit; border-radius: 999px; padding: 4px 10px; font-size: 0.75rem; cursor: pointer; }
+  .compose { display: flex; flex-direction: column; gap: 6px; }
+  .compose textarea { width: 100%; resize: vertical; min-height: 52px; font: inherit; }
+  .row-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .confirm-box { padding: 8px; border-radius: 8px; background: rgba(255, 120, 120, 0.12); display: flex; flex-direction: column; gap: 6px; }
+  .plan-card { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); }
+  .plan-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+  .plan-head p { margin: 2px 0 0; }
+  .plan-meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.75rem; align-items: center; }
+  .chip { font-size: 0.7rem; padding: 2px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); overflow-wrap: anywhere; }
+  .chip.risk { background: rgba(255, 193, 7, 0.2); }
+  .chip.mono { direction: ltr; }
+  .progress { display: flex; flex-direction: column; gap: 4px; }
+  .bar { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, #4dd4c6, #6ee7a8); }
+  .steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .step { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(0, 0, 0, 0.12); }
+  .step-done { border-color: rgba(110, 231, 168, 0.4); }
+  .step-failed { border-color: rgba(255, 138, 138, 0.5); }
+  .step-skipped { opacity: 0.65; }
+  .step-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .step-glyph { width: 16px; text-align: center; }
+  .step-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .step p { margin: 0; }
+  .step-meta { display: flex; flex-wrap: wrap; gap: 4px; }
+  .step-edit { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 8px; background: rgba(0, 0, 0, 0.12); }
+  .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+  .field { display: flex; flex-direction: column; gap: 2px; font-size: 0.72rem; min-width: 0; }
+  .field input, .field textarea { width: 100%; min-width: 0; }
+  .diff-box { display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 8px; background: rgba(77, 212, 198, 0.12); }
+  .ok-text { color: #6ee7a8; }
+  .bad-text { color: #ff8a8a; }
+  .mini.danger { border-color: rgba(255, 120, 120, 0.4); }
+</style>

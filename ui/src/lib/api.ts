@@ -476,6 +476,19 @@ export const api = {
   fps: (id: string) => request<Record<string, unknown>>(`/api/projects/${id}/fps`),
   racingLibrary: () => request<Record<string, unknown>>('/api/racing/library'),
   racing: (id: string) => request<Record<string, unknown>>(`/api/projects/${id}/racing`),
+  agentStatus: () => request<import('./types').AgentStatus>('/api/agent/status'),
+  agentChat: (id: string, payload: { message: string; locale: string }) =>
+    post<{ state: string; status?: import('./types').AgentStatus; replyFa: string; replyEn: string; chunksFa: string[]; chunksEn: string[]; plan: import('./types').AgentPlan | null; planId?: string; messages: import('./types').AgentChatMessage[]; hash: string; diff?: unknown; audit?: unknown }>(`/api/projects/${id}/agent/chat`, payload),
+  agentChatGet: (id: string) => request<{ status: import('./types').AgentStatus; schemaVersion: number; messages: import('./types').AgentChatMessage[] }>(`/api/projects/${id}/agent/chat`),
+  agentChatExport: (id: string) => request<{ format: string; schemaVersion: number; projectId: string; messageCount: number; messages: import('./types').AgentChatMessage[] }>(`/api/projects/${id}/agent/chat/export`),
+  agentChatDelete: (id: string) => post<{ ok: boolean; deleted: boolean; messages: import('./types').AgentChatMessage[] }>(`/api/projects/${id}/agent/chat/delete`, {}),
+  agentApprove: (id: string, planId: string) => post<{ ok: boolean; plan: import('./types').AgentPlan; hash: string; diff: unknown; audit?: unknown }>(`/api/projects/${id}/agent/approve`, { planId }),
+  agentReject: (id: string, planId: string) => post<{ ok: boolean; plan: import('./types').AgentPlan; hash: string }>(`/api/projects/${id}/agent/reject`, { planId }),
+  agentEditPlan: (id: string, plan: unknown) => post<{ ok: boolean; plan: import('./types').AgentPlan; hash: string }>(`/api/projects/${id}/agent/edit-plan`, { plan }),
+  agentRunStep: (id: string, planId?: string) =>
+    post<{ ok: boolean; done?: boolean; plan: import('./types').AgentPlan | null; step?: import('./types').AgentStep; hash: string; diff?: unknown; audit?: unknown; messageFa?: string; messageEn?: string; error?: { code: string; messageFa: string; messageEn: string } }>(`/api/projects/${id}/agent/run-step`, { planId: planId ?? '' }),
+  agentAction: (id: string, payload: { planId?: string; action: string; stepId?: string }) =>
+    post<{ ok: boolean; action?: string; undone?: number; plan: import('./types').AgentPlan | null; hash: string; messageFa?: string; messageEn?: string }>(`/api/projects/${id}/agent/action`, payload),
   coopLibrary: () => request<Record<string, unknown>>('/api/coop/library'),
   coop: (id: string) => request<{ config: import('./types').CoopConfig; library: Record<string, unknown>; issues: import('./types').ValidationIssue[]; report: Record<string, unknown>; stats: import('./types').CoopStats; saveSample: Record<string, unknown>; preset: string; templateActive: boolean; hash: string }>(`/api/projects/${id}/coop`),
   coopValidate: (id: string, payload?: { coop?: unknown }) =>

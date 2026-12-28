@@ -1,0 +1,45 @@
+{
+  "format": "triadia-agent-chat-v1",
+  "messageCount": 2,
+  "messages": [
+    {
+      "id": "msg-1",
+      "kind": "message",
+      "locale": "en",
+      "role": "user",
+      "seq": 0,
+      "text": "add a platform",
+      "textEn": "add a platform",
+      "textFa": "add a platform"
+    },
+    {
+      "id": "msg-2",
+      "kind": "plan",
+      "locale": "en",
+      "planId": "plan-24e522293410",
+      "role": "assistant",
+      "seq": 1,
+      "text": "A 1-step plan is ready and nothing has changed yet: Add platform. Approve it first, then it runs step by step through the Command Bus.",
+      "textEn": "A 1-step plan is ready and nothing has changed yet: Add platform. Approve it first, then it runs step by step through the Command Bus.",
+      "textEnChunks": [
+        "A 1-step plan is ready ",
+        "and nothing has changed ",
+        "yet: Add platform. ",
+        "Approve it first, then it ",
+        "runs step by step through ",
+        "the Command Bus."
+      ],
+      "textFa": "برنامهٔ 1 مرحله‌ای آماده شد و هنوز هیچ تغییری اعمال نشده: افزودن سکو. اول تأییدش کن تا مرحله‌به‌مرحله با Command Bus اجرا بشه.",
+      "textFaChunks": [
+        "برنامهٔ 1 مرحله‌ای آماده ",
+        "شد و هنوز هیچ تغییری ",
+        "اعمال نشده: افزودن سکو. ",
+        "اول تأییدش کن تا ",
+        "مرحله‌به‌مرحله با Command ",
+        "Bus اجرا بشه."
+      ]
+    }
+  ],
+  "projectId": "proj-a49b9ee1",
+  "schemaVersion": 1
+}

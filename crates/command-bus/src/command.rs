@@ -1,4 +1,5 @@
 use ir::adventure::AdventureConfig;
+use ir::agent::{AgentConfig, AgentPlan};
 use ir::ai::{AiDifficulty, EnemyAgent, NavMeshConfig};
 use ir::anim::AnimConfig;
 use ir::audio::AudioConfig;
@@ -460,6 +461,40 @@ pub enum Command {
         scene_index: usize,
         scene: Scene,
         coop: CoopConfig,
+    },
+    // ---- Stage 30 agent chat, plan and checklist ----
+    SetAgentConfig {
+        agent: AgentConfig,
+    },
+    SaveAgentPlan {
+        plan: AgentPlan,
+    },
+    UpdateAgentPlan {
+        plan: AgentPlan,
+    },
+    ApproveAgentPlan {
+        plan_id: String,
+    },
+    RejectAgentPlan {
+        plan_id: String,
+    },
+    UpdateAgentProgress {
+        plan_id: String,
+        plan_status: String,
+        #[serde(default)]
+        step_id: String,
+        #[serde(default)]
+        step_status: String,
+        #[serde(default)]
+        error_fa: String,
+        #[serde(default)]
+        error_en: String,
+        #[serde(default)]
+        result_hash: String,
+    },
+    RetryAgentStep {
+        plan_id: String,
+        step_id: String,
     },
     InstallAsset {
         asset: AssetRef,
@@ -934,6 +969,13 @@ impl Command {
             Command::UpdateCoopTemplate {} => "updateCoopTemplate",
             Command::RestoreCoopTemplateSnapshot { .. } => "restoreCoopTemplateSnapshot",
             Command::RestoreCoopConvertSnapshot { .. } => "restoreCoopConvertSnapshot",
+            Command::SetAgentConfig { .. } => "setAgentConfig",
+            Command::SaveAgentPlan { .. } => "saveAgentPlan",
+            Command::UpdateAgentPlan { .. } => "updateAgentPlan",
+            Command::ApproveAgentPlan { .. } => "approveAgentPlan",
+            Command::RejectAgentPlan { .. } => "rejectAgentPlan",
+            Command::UpdateAgentProgress { .. } => "updateAgentProgress",
+            Command::RetryAgentStep { .. } => "retryAgentStep",
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",
@@ -1435,6 +1477,14 @@ impl Command {
             Command::UpdateCoopTemplate {} => Some((
                 "قراره نسخهٔ قالب دونفره به‌روز بشه بدون اینکه ویرایش‌های تو عوض بشن. مطمئنی؟".into(),
                 "This updates the co-op template version without overwriting your edits. Are you sure?".into(),
+            )),
+            Command::SetAgentConfig { .. } => Some((
+                "قراره همهٔ برنامه‌ها و چک‌لیست‌های دستیار یک‌جا عوض بشن. مطمئنی؟".into(),
+                "This replaces all assistant plans and checklist state at once. Are you sure?".into(),
+            )),
+            Command::UpdateAgentPlan { .. } => Some((
+                "قراره مراحل برنامهٔ دستیار ویرایش بشن و قبل از اجرا دوباره تأیید لازم دارن. مطمئنی؟".into(),
+                "This edits the assistant plan steps and requires approval again before running. Are you sure?".into(),
             )),
 _ => None,
         }

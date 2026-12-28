@@ -4,6 +4,7 @@
 //! deterministic Godot codegen, agent tools and project save files.
 
 pub mod adventure;
+pub mod agent;
 pub mod ai;
 pub mod anim;
 pub mod audio;
@@ -32,6 +33,7 @@ pub mod validate;
 pub mod vfx;
 
 pub use adventure::*;
+pub use agent::*;
 pub use ai::*;
 pub use audio::*;
 pub use canonical::{

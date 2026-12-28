@@ -242,6 +242,8 @@ impl Transaction {
                         | Command::ApplyCoopTemplate { .. }
                         | Command::ConvertSceneToCoop { .. }
                         | Command::UpdateCoopTemplate {}
+                        | Command::SetAgentConfig { .. }
+                        | Command::UpdateAgentPlan { .. }
                 ) || matches!(
                     c,
                     Command::AddBehaviorCard { behavior } | Command::SetBehaviorCard { behavior }
@@ -2698,6 +2700,140 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
                 return Ok(vec![]);
             }
             Ok(vec![Command::SetAudioConfig { audio: old }])
+        }
+        Command::SetAgentConfig { agent } => {
+            let old = std::mem::replace(&mut project.agent, agent.clone());
+            Ok(vec![Command::SetAgentConfig { agent: old }])
+        }
+        Command::SaveAgentPlan { plan } => {
+            if plan.status != "draft" || plan.approved {
+                return Err(character_cmd_error(
+                    "AGENT_PLAN_APPROVAL",
+                    "برنامهٔ تازه باید پیش‌نویس و تأییدنشده باشه؛ تأیید از فرمان جدا انجام می‌شه.",
+                    "A new plan must be an unapproved draft; approval is a separate command.",
+                ));
+            }
+            if project.agent.plan(&plan.id).is_some() {
+                return Err(character_cmd_error(
+                    "AGENT_PLAN_EXISTS",
+                    "برنامه‌ای با این شناسه از قبل هست.",
+                    "A plan with this id already exists.",
+                ));
+            }
+            let old = project.agent.clone();
+            project.agent.active_plan_id = plan.id.clone();
+            project.agent.plans.push(plan.clone());
+            Ok(vec![Command::SetAgentConfig { agent: old }])
+        }
+        Command::UpdateAgentPlan { plan } => {
+            let Some(existing) = project.agent.plan(&plan.id).cloned() else {
+                return Err(character_cmd_error(
+                    "AGENT_PLAN_NOT_FOUND",
+                    "برنامهٔ موردنظر برای ویرایش پیدا نشد.",
+                    "The plan to edit was not found.",
+                ));
+            };
+            if !matches!(existing.status.as_str(), "draft" | "approved") {
+                return Err(character_cmd_error(
+                    "AGENT_PLAN_NOT_EDITABLE",
+                    "فقط برنامهٔ پیش‌نویس یا تأییدشدهٔ هنوز اجرانشده قابل ویرایشه.",
+                    "Only a draft or approved-not-started plan can be edited.",
+                ));
+            }
+            if existing.done_steps() > 0 {
+                return Err(character_cmd_error(
+                    "AGENT_PLAN_NOT_EDITABLE",
+                    "برنامهٔ نیمه‌اجراشده را نمی‌شه ویرایش کرد؛ Undo یا لغو استفاده کن.",
+                    "A partly executed plan cannot be edited; use Undo or cancel.",
+                ));
+            }
+            let old = project.agent.clone();
+            let mut next = plan.clone();
+            next.approved = false;
+            next.status = "draft".into();
+            if let Some(slot) = project.agent.plans.iter_mut().find(|p| p.id == plan.id) {
+                *slot = next;
+            }
+            project.agent.active_plan_id = plan.id.clone();
+            Ok(vec![Command::SetAgentConfig { agent: old }])
+        }
+        Command::ApproveAgentPlan { plan_id } => {
+            let old = project.agent.clone();
+            ir::agent::approve_plan(&mut project.agent, plan_id)
+                .map_err(|(fa, en)| character_cmd_error("AGENT_PLAN_APPROVAL", &fa, &en))?;
+            Ok(vec![Command::SetAgentConfig { agent: old }])
+        }
+        Command::RejectAgentPlan { plan_id } => {
+            let old = project.agent.clone();
+            ir::agent::reject_plan(&mut project.agent, plan_id)
+                .map_err(|(fa, en)| character_cmd_error("AGENT_PLAN_NOT_EDITABLE", &fa, &en))?;
+            Ok(vec![Command::SetAgentConfig { agent: old }])
+        }
+        Command::UpdateAgentProgress {
+            plan_id,
+            plan_status,
+            step_id,
+            step_status,
+            error_fa,
+            error_en,
+            result_hash,
+        } => {
+            if !ir::agent::PLAN_STATUSES.contains(&plan_status.as_str())
+                || (!step_status.is_empty()
+                    && !ir::agent::STEP_STATUSES.contains(&step_status.as_str()))
+            {
+                return Err(character_cmd_error(
+                    "AGENT_PLAN_STATUS",
+                    "وضعیت برنامه یا مرحله شناخته نشد.",
+                    "Plan or step status is not recognised.",
+                ));
+            }
+            let old = project.agent.clone();
+            let Some(plan) = project.agent.plans.iter_mut().find(|p| p.id == *plan_id) else {
+                return Err(character_cmd_error(
+                    "AGENT_PLAN_NOT_FOUND",
+                    "برنامهٔ موردنظر پیدا نشد.",
+                    "The plan was not found.",
+                ));
+            };
+            if matches!(
+                plan_status.as_str(),
+                "approved" | "running" | "paused" | "done" | "failed" | "cancelled"
+            ) && !plan.approved
+            {
+                return Err(character_cmd_error(
+                    "AGENT_PLAN_APPROVAL",
+                    "برنامه بدون تأیید بازیکن نمی‌تونه اجرا بشه.",
+                    "The plan cannot run without explicit user approval.",
+                ));
+            }
+            plan.status = plan_status.clone();
+            if !step_id.is_empty() {
+                let Some(step) = plan.step_mut(step_id) else {
+                    return Err(character_cmd_error(
+                        "AGENT_STEP_NOT_FOUND",
+                        "مرحلهٔ موردنظر در برنامه پیدا نشد.",
+                        "The step was not found in the plan.",
+                    ));
+                };
+                if !step_status.is_empty() {
+                    step.status = step_status.clone();
+                }
+                if !error_fa.is_empty() || !error_en.is_empty() {
+                    step.error_fa = error_fa.clone();
+                    step.error_en = error_en.clone();
+                }
+                if !result_hash.is_empty() {
+                    step.result_hash = result_hash.clone();
+                }
+            }
+            Ok(vec![Command::SetAgentConfig { agent: old }])
+        }
+        Command::RetryAgentStep { plan_id, step_id } => {
+            let old = project.agent.clone();
+            ir::agent::retry_failed_step(&mut project.agent, plan_id, step_id)
+                .map_err(|(fa, en)| character_cmd_error("AGENT_STEP_NOT_FOUND", &fa, &en))?;
+            Ok(vec![Command::SetAgentConfig { agent: old }])
         }
         Command::SetCoopConfig { coop } => {
             let old = std::mem::replace(&mut project.coop, coop.clone());

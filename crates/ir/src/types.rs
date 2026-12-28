@@ -88,6 +88,9 @@ pub struct Project {
     /// Stage 29 local co-op slots, camera, HUD, rules and budgets.
     #[serde(default, skip_serializing_if = "crate::coop::CoopConfig::is_default")]
     pub coop: crate::coop::CoopConfig,
+    /// Stage 30 in-tool agent plans and checklist state machine.
+    #[serde(default, skip_serializing_if = "crate::agent::AgentConfig::is_default")]
+    pub agent: crate::agent::AgentConfig,
 }
 
 fn default_created_with() -> String {
@@ -124,6 +127,7 @@ impl Default for Project {
             audio: AudioConfig::default(),
             cutscene: crate::cutscene::CutsceneConfig::default(),
             coop: crate::coop::CoopConfig::default(),
+            agent: crate::agent::AgentConfig::default(),
         }
     }
 }

@@ -51,6 +51,7 @@ pub fn canonicalize_project(project: &Project) -> Project {
         .sort_by(|a, b| a.surface.cmp(&b.surface));
     out.audio.hooks.sort_by(|a, b| a.hook.cmp(&b.hook));
     out.coop.slots.sort_by(|a, b| a.id.cmp(&b.id));
+    out.agent.plans.sort_by(|a, b| a.id.cmp(&b.id));
     out.cutscene.cutscenes.sort_by(|a, b| a.id.cmp(&b.id));
     for c in &mut out.cutscene.cutscenes {
         c.shots.sort_by(|a, b| a.id.cmp(&b.id));

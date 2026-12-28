@@ -1231,6 +1231,32 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
             new.audio.buses.len()
         ));
     }
+    if old.agent != new.agent {
+        let active = new.agent.active();
+        let steps = active.map(|p| p.steps.len()).unwrap_or(0);
+        let done = active.map(|p| p.done_steps()).unwrap_or(0);
+        changed_fields.push(FieldChange {
+            target_id: "agent".into(),
+            target_name: "agent".into(),
+            field: "agent".into(),
+            old: json_val(&old.agent),
+            new: json_val(&new.agent),
+            label_fa: "دستیار".into(),
+            label_en: "Assistant".into(),
+        });
+        human_fa.push(format!(
+            "برنامه‌های دستیار عوض می‌شن ({} برنامه، برنامهٔ فعال با {} مرحله، {} انجام‌شده)",
+            fa_number(new.agent.plans.len() as u32),
+            fa_number(steps as u32),
+            fa_number(done as u32)
+        ));
+        human_en.push(format!(
+            "Assistant plans change ({} plan(s), active plan with {} step(s), {} done)",
+            new.agent.plans.len(),
+            steps,
+            done
+        ));
+    }
     if old.coop != new.coop {
         let slots = new.coop.slots.len();
         let devices: Vec<String> = new

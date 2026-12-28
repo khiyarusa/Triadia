@@ -1107,3 +1107,24 @@ split cost 2.0/1.8/1.6×, weak recommends shared camera with
 are exact-undo Command Bus transactions with agent Broad confirmation, audit
 tool + cost, and Undo restoring the exact prior hash. Leaving mid-level
 preserves the remaining player's state hash and rejoining is fresh at spawn.
+
+## Stage 30 amendment — agent chat, plan and checklist tools
+
+| Tool id | fa / en name | Inputs | Outputs | Cost | Confirmation | Commands |
+|---|---|---|---|---|---|---|
+| `agent_plan_request` | ساختن پیش‌نویس برنامه از پیام / Draft plan from chat request | message, locale? | plan, planId, replyFa/En, chunksFa/En, diff | 4 | None | saveAgentPlan |
+| `agent_control_plan` | کنترل برنامه و چک‌لیست دستیار / Control assistant plan and checklist | planId, action | plan, diff, hash, audit, undo | 4 | None (approval is an explicit user action; broad steps keep their own confirmation) | approveAgentPlan, rejectAgentPlan, updateAgentPlan, updateAgentProgress, retryAgentStep |
+| `agent_validate_plan` | اعتبارسنجی برنامه و چک‌لیست / Validate assistant plan and checklist | none | valid, issues, messageFa/En | 4 | None | — (read-only) |
+| `agent_chat_transcript` | خروجی و پاک کردن تاریخچهٔ چت / Export or delete chat transcript | action | format, messageCount, messages, diff(empty) | 2 | Delete | — (local transcript file only) |
+
+Caps: plan schema v1 stored in `Project.agent` (single IR), max 12 steps,
+2000 estimated tokens (warnings), internal/`restore*` commands rejected,
+risk flags must match step risks, approval required before any step runs
+(`PLAN_NOT_APPROVED`), step execution is one atomic Command Bus transaction
+with agent tool/cost audit + Diff + Undo, cancel keeps completed steps,
+undo-all restores the scene to before the steps ran, failed steps leave the
+scene hash untouched. No scene mutation before approval; chat transcript is
+local per project (`triadia-agent-chat-v1`) with export/delete and corrupt
+file rejection. Provider states ready/no_key/offline/rate_limited are
+bilingual with plain recovery; stage 30 planner is deterministic and local
+(no network call, stated honestly in docs/AGENT-CHAT.md).

@@ -324,6 +324,12 @@ export interface CoopAudioConfig { listenerPolicy: string; perPlayerIndicators: 
 export interface CoopConfig { templateId?: string; templateVersion: number; variant?: string; maxPlayers: number; mode: string; slots: CoopSlot[]; camera: CoopCamera; hud: CoopHud; rules: CoopRules; input: CoopInputConfig; audio: CoopAudioConfig; coopSaveChannel: string; onlineMultiplayer: boolean; }
 export interface CoopStats { preset: string; mode: string; players: number; slots: number; splitViewports: number; hudMarkers: number; frameCostMultiplier: number; budget: { maxPlayers: number; maxSlots: number; maxSplitViewports: number; maxHudMarkers: number; maxAudioListeners: number; maxLightsPerPlayer: number; splitFrameCostMultiplier: number; preferSharedCamera: boolean }; withinBudget: boolean; over: string[]; weakGuidanceFa: string; weakGuidanceEn: string; }
 
+export interface AgentStep { id: string; index: number; titleFa: string; titleEn: string; toolId: string; commandKinds: string[]; commands: unknown[]; status: string; risk: string; requiresConfirmation: boolean; estimatedCostTokens: number; estimatedTimeSecs: number; noteFa?: string; noteEn?: string; errorFa?: string; errorEn?: string; resultHash?: string; }
+export interface AgentPlan { id: string; titleFa: string; titleEn: string; goalFa: string; goalEn: string; status: string; approved: boolean; steps: AgentStep[]; riskFlags: string[]; estimatedCostTokens: number; estimatedTimeSecs: number; createdSeq: number; }
+export interface AgentConfig { schemaVersion: number; plans: AgentPlan[]; activePlanId: string; }
+export interface AgentChatMessage { id: string; role: string; locale: string; text: string; textFaChunks?: string[]; textEnChunks?: string[]; textFa: string; textEn: string; planId?: string | null; kind: string; seq: number; }
+export interface AgentStatus { state: string; online: boolean; hasKey: boolean; rateLimited: boolean; provider: string; networkCall: boolean; messageFa: string; messageEn: string; }
+
 export interface Project {
   irVersion: number;
   id: string;
@@ -352,6 +358,7 @@ export interface Project {
   audio?: AudioConfig;
   cutscene?: CutsceneConfig;
   coop?: CoopConfig;
+  agent?: AgentConfig;
 }
 
 
