@@ -246,6 +246,11 @@ fn handle(mut request: Request, state: &AppState) {
         return;
     }
 
+    if method == Method::Get && path == "/api/anim/library" {
+        respond_json(request, 200, &ir::anim::animation_library());
+        return;
+    }
+
     if method == Method::Get && path == "/api/ai/library" {
         respond_json(request, 200, &ir::ai::ai_library());
         return;
@@ -750,6 +755,119 @@ fn handle(mut request: Request, state: &AppState) {
                     "sentenceEn": ir::sentences::render_sentence(&template, &slots, "en", Some(&project), false),
                 }),
             );
+            return;
+        }
+
+        if method == Method::Get && action == "anim" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let issues: Vec<_> = ir::validate_project(&project)
+                        .into_iter()
+                        .filter(|i| i.code.starts_with("ANIM_") || i.code == "OVER_BUDGET_ANIMATED")
+                        .collect();
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "config": project.anim,
+                            "library": ir::anim::animation_library(),
+                            "issues": issues,
+                            "presetFps": ir::anim::animation_fps_for_preset(project.settings.preset),
+                            "budget": ir::anim::animated_character_budget(project.settings.preset),
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "anim/retarget" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let profile_id = body.get("profileId").and_then(|v| v.as_str()).unwrap_or("");
+            let mut source_pose = std::collections::BTreeMap::new();
+            if let Some(obj) = body.get("sourcePose").and_then(|v| v.as_object()) {
+                for (k, v) in obj {
+                    if let Some(num) = v.as_f64() {
+                        source_pose.insert(k.clone(), num);
+                    }
+                }
+            }
+            let target_bones: Vec<String> = body
+                .get("targetBones")
+                .and_then(|v| v.as_array())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project();
+                    let desired_id = if profile_id.is_empty() {
+                        if project.anim.default_retarget_profile.is_empty() {
+                            "mixamo_to_godot"
+                        } else {
+                            project.anim.default_retarget_profile.as_str()
+                        }
+                    } else {
+                        profile_id
+                    };
+                    let profile = project.anim.profile(desired_id).cloned().or_else(|| {
+                        ir::anim::builtin_profiles()
+                            .into_iter()
+                            .find(|p| p.id == desired_id)
+                    });
+                    let Some(profile) = profile else {
+                        respond_json(
+                            request,
+                            404,
+                            &json!({"error": {"code": "ANIM_RETARGET_NOT_FOUND", "messageFa": "پروفایل ری‌تارگت پیدا نشد؛ اول پروفایل بساز.", "messageEn": "Retarget profile not found; create a profile first."}}),
+                        );
+                        return;
+                    };
+                    match ir::anim::retarget_pose(&profile, &source_pose, &target_bones) {
+                        Ok(mapped) => respond_json(
+                            request,
+                            200,
+                            &json!({
+                                "ok": true,
+                                "profileId": profile.id,
+                                "mapped": mapped,
+                                "mappedCount": mapped.len(),
+                                "messageFa": format!("{} استخوان با پروفایل «{}» منتقل شد.", mapped.len(), profile.name_fa),
+                                "messageEn": format!("{} bones retargeted with profile \"{}\"." , mapped.len(), profile.name_en),
+                            }),
+                        ),
+                        Err(missing) => respond_json(
+                            request,
+                            200,
+                            &json!({
+                                "ok": false,
+                                "profileId": profile.id,
+                                "mapped": {},
+                                "mappedCount": 0,
+                                "missing": missing,
+                                "messageFa": format!("این استخوان‌ها در پروفایل «{}» نقشه ندارن: {}؛ نقشهٔ استخوان‌ها رو کامل کن.", profile.name_fa, missing.join("، ")),
+                                "messageEn": format!("These bones are not mapped in profile \"{}\": {}; complete the bone map.", profile.name_en, missing.join(", ")),
+                            }),
+                        ),
+                    }
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
             return;
         }
 
@@ -2472,6 +2590,10 @@ fn handle(mut request: Request, state: &AppState) {
                 .get("recordReplay")
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
+            let anim_demo = body
+                .get("animDemo")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
             let actor: Actor = body
                 .get("actor")
                 .cloned()
@@ -2510,6 +2632,9 @@ fn handle(mut request: Request, state: &AppState) {
             let mut user_args = vec![format!("--live-tweak-file={}", tweaks_path.display())];
             if ai_debug {
                 user_args.push("--ai-debug=1".into());
+            }
+            if anim_demo {
+                user_args.push("--anim-demo".into());
             }
             let replay_path = project_dir.join(".triadia/play/replay.jsonl");
             match crate::play::spawn_play(

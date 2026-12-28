@@ -100,7 +100,15 @@
 
   async function poll() {
     const s = await refreshPlayStatus();
-    if (s) status = s;
+    if (s) {
+      status = s;
+      let anim = editor.playAnimState;
+      for (const line of s.lines) {
+        const m = line.raw.match(/TRIADIA_ANIM_STATE:graph=([^:]+):[^>]+->([^:]+):/);
+        if (m) anim = `${m[1]}:${m[2]}`;
+      }
+      editor.playAnimState = anim;
+    }
   }
 
   onMount(() => {

@@ -1,4 +1,5 @@
 use ir::ai::{AiDifficulty, EnemyAgent, NavMeshConfig};
+use ir::anim::AnimConfig;
 use ir::combat::CombatConfig;
 use ir::state_ui::{HudConfig, MenusConfig, SaveConfig, VariableDef};
 use ir::terrain::*;
@@ -215,6 +216,10 @@ pub enum Command {
     // ---- Stage 19 combat, health, weapons ----
     SetCombatConfig {
         combat: CombatConfig,
+    },
+    // ---- Stage 20 animation graphs, clips, retargeting ----
+    SetAnimConfig {
+        anim: AnimConfig,
     },
     InstallAsset {
         asset: AssetRef,
@@ -647,6 +652,7 @@ impl Command {
             Command::RebakeNav { .. } => "rebakeNav",
             Command::SetAiDifficulty { .. } => "setAiDifficulty",
             Command::SetCombatConfig { .. } => "setCombatConfig",
+            Command::SetAnimConfig { .. } => "setAnimConfig",
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",
@@ -1014,6 +1020,10 @@ impl Command {
             Command::SetCombatConfig { .. } => Some((
                 "قراره تنظیمات رزم (جان، زره، سلاح‌ها، بازخورد ضربه و برداشتنی‌ها) عوض بشه. مطمئنی؟".into(),
                 "This changes combat settings (health, armor, weapons, hit feedback and pickups). Are you sure?".into(),
+            )),
+            Command::SetAnimConfig { .. } => Some((
+                "قراره گراف‌های انیمیشن، کلیپ‌ها و پروفایل‌های ری‌تارگت عوض بشن. مطمئنی؟".into(),
+                "This changes animation graphs, clips and retarget profiles. Are you sure?".into(),
             )),
 _ => None,
         }

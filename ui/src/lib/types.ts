@@ -262,6 +262,7 @@ export interface Project {
   stateUi?: StateUiConfig;
   ai?: AiConfig;
   combat?: CombatConfig;
+  anim?: AnimConfig;
 }
 
 
@@ -415,6 +416,98 @@ export interface CombatConfig {
   death: DeathConfig;
   pickups: PickupDef[];
   friendlyFire: boolean;
+}
+
+
+export interface ClipEvent {
+  time: number;
+  eventKind: string;
+  trigger: string;
+}
+export interface ClipDef {
+  id: string;
+  nameFa: string;
+  nameEn: string;
+  builtin: boolean;
+  animationName: string;
+  assetId?: string | null;
+  looped: boolean;
+  speed: number;
+  duration: number;
+  trimStart: number;
+  trimEnd: number;
+  rootMotion: boolean;
+  rootMotionSpeed: number;
+  events: ClipEvent[];
+  compression: string;
+}
+export interface BlendClip {
+  clipId: string;
+  threshold: number;
+  threshold2: number;
+}
+export interface BlendTree {
+  kind: '1d' | '2d';
+  parameter: string;
+  parameter2: string;
+  clips: BlendClip[];
+}
+export interface AnimState {
+  id: string;
+  nameFa: string;
+  nameEn: string;
+  clipId: string;
+  speed: number;
+  looped: boolean;
+  blendTree?: BlendTree | null;
+}
+export interface AnimCondition {
+  kind: string;
+  variable: string;
+  value: number;
+  boolValue: boolean;
+  trigger: string;
+}
+export interface AnimTransition {
+  id: string;
+  fromState: string;
+  toState: string;
+  condition: AnimCondition;
+  duration: number;
+  priority: number;
+}
+export interface AdditiveLayer {
+  clipId: string;
+  weight: number;
+}
+export interface AnimGraph {
+  id: string;
+  nodeId: string;
+  nameFa: string;
+  nameEn: string;
+  retargetProfileId: string;
+  initialState: string;
+  states: AnimState[];
+  transitions: AnimTransition[];
+  rootMotion: boolean;
+  footIk: boolean;
+  lookAtIk: boolean;
+  lookAtTarget?: string | null;
+  additiveLayers: AdditiveLayer[];
+}
+export interface RetargetProfile {
+  id: string;
+  nameFa: string;
+  nameEn: string;
+  sourceRig: string;
+  boneMap: Record<string, string>;
+  scaleRatio: number;
+}
+export interface AnimConfig {
+  clips: ClipDef[];
+  retargetProfiles: RetargetProfile[];
+  graphs: AnimGraph[];
+  defaultRetargetProfile: string;
 }
 
 export interface ValidationIssue {

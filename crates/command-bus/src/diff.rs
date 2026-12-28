@@ -1013,6 +1013,29 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
             new.combat.health.armor
         ));
     }
+    if old.anim != new.anim {
+        changed_fields.push(FieldChange {
+            target_id: "anim".into(),
+            target_name: "animation".into(),
+            field: "anim".into(),
+            old: json_val(&old.anim),
+            new: json_val(&new.anim),
+            label_fa: "انیمیشن".into(),
+            label_en: "Animation".into(),
+        });
+        human_fa.push(format!(
+            "تنظیمات انیمیشن عوض می‌شن ({} گراف، {} کلیپ، {} پروفایل ری‌تارگت)",
+            fa_number(new.anim.graphs.len()),
+            fa_number(new.anim.clips.len()),
+            fa_number(new.anim.retarget_profiles.len())
+        ));
+        human_en.push(format!(
+            "Animation settings change ({} graph(s), {} clip(s), {} retarget profile(s))",
+            new.anim.graphs.len(),
+            new.anim.clips.len(),
+            new.anim.retarget_profiles.len()
+        ));
+    }
     if old.name_fa != new.name_fa || old.name_en != new.name_en {
         changed_fields.push(FieldChange {
             target_id: "project".into(),

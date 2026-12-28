@@ -259,6 +259,7 @@ pub fn effective_budget(preset: Preset, a: &AdvancedGraphics) -> PresetBudget {
         max_texture_maps: base.max_texture_maps,
         max_cards: base.max_cards,
         max_enemies: base.max_enemies,
+        max_animated_characters: base.max_animated_characters,
         shadows: a.shadow_quality != "blob",
         shadow_quality: match a.shadow_quality.as_str() {
             "blob" => "blob",

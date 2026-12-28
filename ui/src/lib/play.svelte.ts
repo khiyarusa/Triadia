@@ -72,6 +72,12 @@ export async function refreshPlayStatus() {
     editor.playMessageEn = status.messageEn;
     if (status.resolution) editor.playResolution = status.resolution;
     if (typeof status.weakSimulation === 'boolean') editor.playWeakSimulation = status.weakSimulation;
+    let anim = editor.playAnimState;
+    for (const line of status.lines ?? []) {
+      const m = String(line.raw ?? '').match(/TRIADIA_ANIM_STATE:graph=([^:]+):[^>]+->([^:]+):/);
+      if (m) anim = `${m[1]}:${m[2]}`;
+    }
+    editor.playAnimState = anim;
     return status;
   } catch {
     return null;

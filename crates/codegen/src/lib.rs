@@ -8,6 +8,7 @@
 //! reproduces the exact same project.
 
 pub mod ai_script;
+pub mod anim_script;
 pub mod combat_script;
 pub mod gdscript;
 pub mod godot;
@@ -177,6 +178,9 @@ fn build_project_godot(
     }
     if project.combat.is_active() {
         out.push_str("Combat=\"*res://scripts/combat_runtime.gd\"\n");
+    }
+    if project.anim.is_active() {
+        out.push_str("AnimRuntime=\"*res://scripts/anim_runtime.gd\"\n");
     }
     if ir::cards::has_card_stacks(project) {
         out.push_str("CardStacks=\"*res://scripts/card_stacks.gd\"\n");
@@ -652,6 +656,12 @@ pub fn generate_project(
             crate::combat_script::combat_runtime_script(project, &entity_paths).into_bytes(),
         );
     }
+    if project.anim.is_active() {
+        files.insert(
+            "scripts/anim_runtime.gd".into(),
+            crate::anim_script::anim_runtime_script(project, &entity_paths).into_bytes(),
+        );
+    }
 
     // Clean stale scene/asset files so regenerating from scratch matches.
     let scenes_dir = out_dir.join("scenes");
@@ -809,6 +819,42 @@ pub fn generate_project(
             "defaultWeaponId": project.combat.default_weapon_id,
             "feedbackIntensity": project.combat.feedback.intensity,
             "file": "res://scripts/combat_runtime.gd",
+        });
+    }
+    if project.anim.is_active() {
+        let graphs: Vec<serde_json::Value> = project
+            .anim
+            .graphs
+            .iter()
+            .map(|g| {
+                serde_json::json!({
+                    "id": g.id,
+                    "nodeId": g.node_id,
+                    "nodePath": entity_paths.get(&g.node_id),
+                    "initialState": g.initial_state,
+                    "states": g.states.iter().map(|s| serde_json::json!({
+                        "id": s.id, "clipId": s.clip_id, "hasBlendTree": s.blend_tree.is_some(),
+                    })).collect::<Vec<_>>(),
+                    "transitions": g.transitions.iter().map(|t| serde_json::json!({
+                        "id": t.id, "from": t.from_state, "to": t.to_state,
+                        "kind": t.condition.kind, "variable": t.condition.variable,
+                        "value": t.condition.value, "boolValue": t.condition.bool_value,
+                        "trigger": t.condition.trigger,
+                    })).collect::<Vec<_>>(),
+                })
+            })
+            .collect();
+        mapping_json["anim"] = serde_json::json!({
+            "file": "res://scripts/anim_runtime.gd",
+            "fps": ir::anim::animation_fps_for_preset(project.settings.preset),
+            "graphs": graphs,
+            "clips": project.anim.clips.iter().map(|c| serde_json::json!({
+                "id": c.id, "builtin": c.builtin, "animationName": c.animation_name,
+                "assetId": c.asset_id, "duration": c.duration,
+            })).collect::<Vec<_>>(),
+            "retargetProfiles": project.anim.retarget_profiles.iter().map(|p| serde_json::json!({
+                "id": p.id, "sourceRig": p.source_rig, "boneCount": p.bone_map.len(),
+            })).collect::<Vec<_>>(),
         });
     }
     let mapping_text = format!(

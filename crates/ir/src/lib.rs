@@ -4,6 +4,7 @@
 //! deterministic Godot codegen, agent tools and project save files.
 
 pub mod ai;
+pub mod anim;
 pub mod canonical;
 pub mod cards;
 pub mod combat;

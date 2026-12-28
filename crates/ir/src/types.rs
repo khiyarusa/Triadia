@@ -1,4 +1,5 @@
 use crate::ai::AiConfig;
+use crate::anim::AnimConfig;
 use crate::combat::CombatConfig;
 use crate::state_ui::StateUiConfig;
 use crate::terrain::Terrain;
@@ -47,6 +48,9 @@ pub struct Project {
     /// Stage 19 combat: health, damage types, weapons, feedback and pickups.
     #[serde(default, skip_serializing_if = "CombatConfig::is_default")]
     pub combat: CombatConfig,
+    /// Stage 20 animation graphs, clips and retarget profiles.
+    #[serde(default, skip_serializing_if = "AnimConfig::is_default")]
+    pub anim: AnimConfig,
 }
 
 fn default_created_with() -> String {
@@ -73,6 +77,7 @@ impl Default for Project {
             state_ui: StateUiConfig::default(),
             ai: AiConfig::default(),
             combat: CombatConfig::default(),
+            anim: AnimConfig::default(),
         }
     }
 }
@@ -1266,6 +1271,7 @@ pub struct PresetBudget {
     pub max_texture_maps: u32,
     pub max_cards: u32,
     pub max_enemies: u32,
+    pub max_animated_characters: u32,
     pub shadows: bool,
     pub shadow_quality: &'static str,
     pub render_scale: f64,
@@ -1283,6 +1289,7 @@ pub fn budget_for(preset: Preset) -> PresetBudget {
             max_texture_maps: 24,
             max_cards: 48,
             max_enemies: 12,
+            max_animated_characters: 6,
             shadows: false,
             shadow_quality: "low",
             render_scale: 0.85,
@@ -1297,6 +1304,7 @@ pub fn budget_for(preset: Preset) -> PresetBudget {
             max_texture_maps: 48,
             max_cards: 96,
             max_enemies: 32,
+            max_animated_characters: 16,
             shadows: true,
             shadow_quality: "medium",
             render_scale: 1.0,
@@ -1311,6 +1319,7 @@ pub fn budget_for(preset: Preset) -> PresetBudget {
             max_texture_maps: 96,
             max_cards: 192,
             max_enemies: 64,
+            max_animated_characters: 32,
             shadows: true,
             shadow_quality: "high",
             render_scale: 1.0,

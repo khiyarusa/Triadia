@@ -836,3 +836,34 @@ Validation ranges: damage 0.01..100000, crit 0..1, fire rate 0.05..100,
 magazine 0..500, reload 0..30 s, damage types must exist. Every mutating tool
 previews fa/en Diff, needs Broad confirmation for agent actors, writes audit
 with tool + token cost, and undo/cancel restores the exact prior hash.
+
+## Stage 20 additions (animation)
+
+### F9. `anim_add_starter`
+- Inputs: nodeId optional string.
+- Outputs: anim config, diff, undo.
+- Ensures: built-in 7 procedural clips and 2 retarget profiles installed and a
+  starter graph attached to a character; all through `setAnimConfig`.
+- Confirmation: Broad (global animation config). Cost 12. Undo: one step.
+
+### F10. `anim_build_graph`
+- Inputs: graph object (states, transitions, conditions, blend tree, IK), full
+  config optional.
+- Outputs: graphs, diff, undo.
+- Requires: at least one idle state and every state clip resolves; missing clip
+  is `ANIM_MISSING_CLIP` fa/en. Confirmation Broad. Cost 14.
+
+### F11. `anim_retarget`
+- Inputs: profileId optional, sourcePose object (bone→value), targetBones
+  optional string[].
+- Outputs: mapped map, missing bones, fa/en message with fix suggestion.
+- Confirmation none; read-only. Cost 6.
+
+### F12. `anim_validate`
+- Inputs: none. Outputs: issues, ok. Read-only, cost 4.
+
+## Stage 18/19 notes
+- Stage 18 tools: `ai_place_enemy`, `ai_set_patrol`, `ai_tune_senses`,
+  `ai_configure_nav`, `ai_validate_reachability`, plus `ai_set_global_difficulty`.
+- Stage 19 tools: `combat_build_starter`, `combat_equip_weapon`,
+  `combat_tune_balance`, `combat_balance_sheet`, `combat_test_pipeline`.
