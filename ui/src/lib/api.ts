@@ -476,6 +476,10 @@ export const api = {
   fps: (id: string) => request<Record<string, unknown>>(`/api/projects/${id}/fps`),
   racingLibrary: () => request<Record<string, unknown>>('/api/racing/library'),
   racing: (id: string) => request<Record<string, unknown>>(`/api/projects/${id}/racing`),
+  adventureLibrary: () => request<Record<string, unknown>>('/api/adventure/library'),
+  adventure: (id: string) => request<{ config: import('./types').AdventureConfig; library: Record<string, unknown>; issues: import('./types').ValidationIssue[]; story: import('./types').AdventureStoryValidation; templateActive: boolean; dialogues: number; quests: number; items: number; npcs: number; missingTranslations: string[]; hash: string }>(`/api/projects/${id}/adventure`),
+  adventureValidateStory: (id: string, payload?: { adventure?: unknown }) =>
+    post<{ story: import('./types').AdventureStoryValidation; missingTranslations: string[]; messageFa: string; messageEn: string }>(`/api/projects/${id}/adventure/validate-story`, payload ?? {}),
   racingValidateLaps: (
     id: string,
     payload?: { passed?: number[]; laps?: number; stepSecs?: number }

@@ -7,6 +7,7 @@
 //! keyed by scene hash; deleting the generated folder and regenerating
 //! reproduces the exact same project.
 
+pub mod adventure_script;
 pub mod ai_script;
 pub mod anim_script;
 pub mod character_script;
@@ -193,6 +194,9 @@ fn build_project_godot(
     }
     if project.racing.is_active() {
         out.push_str("RaceRuntime=\"*res://scripts/race_runtime.gd\"\n");
+    }
+    if project.adventure.is_active() {
+        out.push_str("AdventureRuntime=\"*res://scripts/adventure_runtime.gd\"\n");
     }
     if ir::cards::has_card_stacks(project) {
         out.push_str("CardStacks=\"*res://scripts/card_stacks.gd\"\n");
@@ -697,6 +701,12 @@ pub fn generate_project(
             crate::racing_script::race_runtime_script(project, &entity_paths).into_bytes(),
         );
     }
+    if project.adventure.is_active() {
+        files.insert(
+            "scripts/adventure_runtime.gd".into(),
+            crate::adventure_script::adventure_runtime_script(project, &entity_paths).into_bytes(),
+        );
+    }
 
     // Clean stale scene/asset files so regenerating from scratch matches.
     let scenes_dir = out_dir.join("scenes");
@@ -956,6 +966,41 @@ pub fn generate_project(
             })).collect::<Vec<_>>(),
             "camera": project.racing.camera,
             "touch": project.racing.touch,
+        });
+    }
+    if project.adventure.is_active() {
+        mapping_json["adventure"] = serde_json::json!({
+            "runtimeFile": "res://scripts/adventure_runtime.gd",
+            "templateId": project.adventure.template_id,
+            "templateVersion": project.adventure.template_version,
+            "variant": project.adventure.variant,
+            "playerNodeId": project.adventure.player_node_id,
+            "playerNodePath": entity_paths.get(&project.adventure.player_node_id),
+            "dialogues": project.adventure.dialogues.iter().map(|d| serde_json::json!({
+                "id": d.id,
+                "startLineId": d.start_line_id,
+                "lines": d.lines.len(),
+                "npcNodePath": entity_paths.get(&d.npc_node_id),
+            })).collect::<Vec<_>>(),
+            "quests": project.adventure.quests.iter().map(|q| serde_json::json!({
+                "id": q.id,
+                "startStageId": q.start_stage_id,
+                "stages": q.stages.iter().map(|s| s.id.clone()).collect::<Vec<_>>(),
+            })).collect::<Vec<_>>(),
+            "items": project.adventure.items.iter().map(|i| serde_json::json!({
+                "id": i.id,
+                "iconAssetId": i.icon_asset_id,
+                "iconLicence": i.icon_licence,
+                "iconHash": i.icon_hash,
+            })).collect::<Vec<_>>(),
+            "npcs": project.adventure.npcs.iter().map(|n| serde_json::json!({
+                "id": n.id,
+                "nodePath": entity_paths.get(&n.npc_node_id),
+                "dialogueTreeId": n.dialogue_tree_id,
+                "questId": n.quest_id,
+            })).collect::<Vec<_>>(),
+            "inventory": project.adventure.inventory,
+            "accessibility": project.adventure.accessibility,
         });
     }
     let mapping_text = format!(

@@ -1,0 +1,173 @@
+{
+  "conditionOps": [
+    "==",
+    "!=",
+    ">",
+    ">=",
+    "<",
+    "<=",
+    "has"
+  ],
+  "defaultAccessibility": {
+    "autoAdvance": false,
+    "backlogSize": 60,
+    "fastForward": true,
+    "skippable": true,
+    "subtitleScale": 1,
+    "textSpeedCharsPerSec": 42,
+    "textSpeedPreset": "normal"
+  },
+  "defaultInventory": {
+    "capacity": 16,
+    "columns": 4,
+    "controllerNav": true,
+    "enabled": true,
+    "equipSlots": [
+      "weapon",
+      "trinket"
+    ],
+    "layout": "grid",
+    "rtlMirror": true,
+    "showWeight": true,
+    "touchNav": true,
+    "weightLimit": 20
+  },
+  "dialogueSpeeds": [
+    "slow",
+    "normal",
+    "fast",
+    "instant"
+  ],
+  "effectKinds": [
+    "setVar",
+    "addVar",
+    "giveItem",
+    "takeItem",
+    "startQuest",
+    "setQuestStage",
+    "advanceQuest",
+    "addReputation",
+    "cameraMove"
+  ],
+  "equipSlots": [
+    "weapon",
+    "armor",
+    "trinket"
+  ],
+  "icons": [
+    {
+      "author": "Rob Tuytel",
+      "hash": "a696a2db6ec57430e3c69c8818d339a362f7ffc737aa6e1d4d8dc4a86fb3aa5a",
+      "id": "polyhaven:metal_plate",
+      "licence": "CC0 1.0 Universal",
+      "licenceEvidence": "CC0 confirmed on the Poly Haven asset API listing and polyhaven.com/license (verified 2026-12-26)",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "name": "Metal Plate",
+      "sourceUrl": "https://polyhaven.com/a/metal_plate"
+    },
+    {
+      "author": "Rob Tuytel",
+      "hash": "493902b5e7660e71de8e8e9ef4eaa1f540ee2cb314fa97bb267c13fcf71ee092",
+      "id": "polyhaven:brown_planks_05",
+      "licence": "CC0 1.0 Universal",
+      "licenceEvidence": "CC0 confirmed on the Poly Haven asset API listing and polyhaven.com/license (verified 2026-12-26)",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "name": "Brown Planks 05",
+      "sourceUrl": "https://polyhaven.com/a/brown_planks_05"
+    },
+    {
+      "author": "Rob Tuytel, Dimitrios Savva",
+      "hash": "3b0395acf7854ccfc9dd416416d8ade1129c603afe3e13b5d32122650099fca1",
+      "id": "polyhaven:brick_wall_001",
+      "licence": "CC0 1.0 Universal",
+      "licenceEvidence": "CC0 confirmed on the Poly Haven asset API listing and polyhaven.com/license (verified 2026-12-26)",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "name": "Brick Wall 001",
+      "sourceUrl": "https://polyhaven.com/a/brick_wall_001"
+    },
+    {
+      "author": "Rob Tuytel",
+      "hash": "af55a8a824aefde19bf1623c6918c38c488f95e2ca8d02268967ad26ad1f9761",
+      "id": "polyhaven:aerial_beach_01",
+      "licence": "CC0 1.0 Universal",
+      "licenceEvidence": "CC0 confirmed on the Poly Haven asset API listing and polyhaven.com/license (verified 2026-12-26)",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "name": "Aerial Beach 01",
+      "sourceUrl": "https://polyhaven.com/a/aerial_beach_01"
+    }
+  ],
+  "inventoryLayouts": [
+    "grid",
+    "list"
+  ],
+  "itemPresets": [
+    {
+      "icon": "🏮",
+      "iconAssetId": "polyhaven:metal_plate",
+      "id": "lantern",
+      "nameEn": "Old lantern",
+      "nameFa": "فانوس قدیمی",
+      "stackable": false,
+      "usable": true,
+      "weight": 1.2
+    },
+    {
+      "icon": "🍞",
+      "iconAssetId": "polyhaven:brown_planks_05",
+      "id": "bread",
+      "maxStack": 9,
+      "nameEn": "Bread loaf",
+      "nameFa": "قرص نان",
+      "stackable": true,
+      "usable": true,
+      "weight": 0.4
+    },
+    {
+      "icon": "🌿",
+      "iconAssetId": "polyhaven:aerial_beach_01",
+      "id": "herb",
+      "maxStack": 9,
+      "nameEn": "Mountain herb",
+      "nameFa": "سبزی کوهی",
+      "stackable": true,
+      "usable": true,
+      "weight": 0.2
+    },
+    {
+      "icon": "🪙",
+      "iconAssetId": "polyhaven:metal_plate",
+      "id": "coin",
+      "maxStack": 99,
+      "nameEn": "Copper coin",
+      "nameFa": "سکهٔ مسی",
+      "stackable": true,
+      "usable": false,
+      "weight": 0.05
+    }
+  ],
+  "objectiveKinds": [
+    "talk",
+    "fetch",
+    "return",
+    "reach",
+    "custom"
+  ],
+  "templateId": "adventure-template-v1",
+  "templateVersion": 1,
+  "variants": [
+    {
+      "id": "village",
+      "nameEn": "Adventure village",
+      "nameFa": "دهکدهٔ ماجراجویی",
+      "summaryEn": "Small village with an elder, merchant and child; bilingual dialogue, the Lost Lantern quest (talk, fetch, return), inventory and saving.",
+      "summaryFa": "دهکدهٔ کوچک با سالمند، بازرگان و بچه؛ گفت‌وگوی دوزبانه، مأموریت «فانوس گم‌شده» (گفت‌وگو، برداشتن، برگشتن)، کیف و ذخیره."
+    }
+  ],
+  "weakBudget": {
+    "activeAudio": 2,
+    "dialogues": 8,
+    "items": 20,
+    "quests": 6
+  },
+  "weakTargetFps": 30
+}

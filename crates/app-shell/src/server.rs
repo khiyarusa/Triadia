@@ -266,6 +266,11 @@ fn handle(mut request: Request, state: &AppState) {
         return;
     }
 
+    if method == Method::Get && path == "/api/adventure/library" {
+        respond_json(request, 200, &ir::adventure::adventure_library());
+        return;
+    }
+
     if method == Method::Get && path == "/api/ai/library" {
         respond_json(request, 200, &ir::ai::ai_library());
         return;
@@ -791,6 +796,78 @@ fn handle(mut request: Request, state: &AppState) {
                             "issues": issues,
                             "presetFps": ir::anim::animation_fps_for_preset(project.settings.preset),
                             "budget": ir::anim::animated_character_budget(project.settings.preset),
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Get && action == "adventure" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let issues: Vec<_> = ir::validate_project(&project)
+                        .into_iter()
+                        .filter(|i| i.code.starts_with("ADVENTURE_"))
+                        .collect();
+                    let story = ir::adventure::validate_story(&project);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "config": project.adventure,
+                            "library": ir::adventure::adventure_library(),
+                            "issues": issues,
+                            "story": story,
+                            "preset": ir::validate::preset_name_en(project.settings.preset),
+                            "templateActive": project.adventure.is_active(),
+                            "dialogues": project.adventure.dialogues.len(),
+                            "quests": project.adventure.quests.len(),
+                            "items": project.adventure.items.len(),
+                            "npcs": project.adventure.npcs.len(),
+                            "missingTranslations": ir::adventure::missing_translations(&project.adventure),
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "adventure/validate-story" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let mut project = bus.project().clone();
+                    if let Some(cfg) = body.get("adventure") {
+                        if let Ok(parsed) =
+                            serde_json::from_value::<ir::adventure::AdventureConfig>(cfg.clone())
+                        {
+                            project.adventure = parsed;
+                        }
+                    }
+                    let story = ir::adventure::validate_story(&project);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "story": story,
+                            "missingTranslations": ir::adventure::missing_translations(&project.adventure),
+                            "messageFa": story.message_fa,
+                            "messageEn": story.message_en,
                             "hash": bus.project_hash(),
                         }),
                     );

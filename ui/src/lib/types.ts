@@ -244,6 +244,27 @@ export interface StateUiConfig {
   save?: SaveConfig;
 }
 
+export interface AdventureCondition { variable: string; op: string; value: unknown; }
+export interface StoryEffect { kind: string; target: string; value: unknown; }
+export interface DialogueChoice { id: string; textFa: string; textEn: string; nextLineId?: string | null; conditions: AdventureCondition[]; effects: StoryEffect[]; once?: boolean; }
+export interface DialogueLine { id: string; speakerFa: string; speakerEn: string; textFa: string; textEn: string; portraitAssetId?: string | null; voiceAssetId?: string | null; voiceStub?: boolean; textSpeed?: number | null; cameraMove?: string | null; timelineCue?: string | null; conditions: AdventureCondition[]; effects: StoryEffect[]; nextLineId?: string | null; choices: DialogueChoice[]; ending: boolean; }
+export interface DialogueTree { id: string; nameFa: string; nameEn: string; npcNodeId: string; startLineId: string; lines: DialogueLine[]; repeatable?: boolean; }
+export interface ItemDef { id: string; nameFa: string; nameEn: string; descriptionFa: string; descriptionEn: string; icon: string; iconAssetId?: string | null; iconSourceUrl?: string; iconLicence?: string; iconLicenceUrl?: string; iconAuthor?: string; iconHash?: string; stackable: boolean; maxStack: number; weight: number; usable: boolean; equipSlot?: string | null; useEffects: StoryEffect[]; tags: string[]; }
+export interface QuestObjective { id: string; kind: string; target: string; count: number; textFa: string; textEn: string; markerNodeId?: string | null; markerRadius?: number; optional?: boolean; }
+export interface QuestStage { id: string; nameFa: string; nameEn: string; objectives: QuestObjective[]; nextStageId?: string | null; rewards: StoryEffect[]; }
+export interface QuestDef { id: string; nameFa: string; nameEn: string; descriptionFa: string; descriptionEn: string; giverNodeId: string; startStageId: string; stages: QuestStage[]; repeatable?: boolean; journalVisible?: boolean; }
+export interface NpcInteraction { id: string; npcNodeId: string; promptFa: string; promptEn: string; dialogueTreeId?: string | null; questId?: string | null; facingRange: number; facePlayer: boolean; scheduleStub: string; scheduleTimes: string[]; reputationVariable: string; }
+export interface AccessibilityConfig { textSpeedCharsPerSec: number; textSpeedPreset: string; skippable: boolean; fastForward: boolean; backlogSize: number; autoAdvance: boolean; subtitleScale: number; }
+export interface CutsceneHook { id: string; dialogueTreeId: string; lineId: string; cameraMove: string; holdSecs: number; }
+export interface AdventureConfig {
+  templateId?: string; templateVersion: number; variant?: string; playerNodeId?: string;
+  dialogues: DialogueTree[]; quests: QuestDef[]; items: ItemDef[];
+  inventory: { enabled: boolean; layout: string; columns: number; capacity: number; showWeight: boolean; weightLimit: number; equipSlots: string[]; rtlMirror: boolean; controllerNav: boolean; touchNav: boolean };
+  npcs: NpcInteraction[]; accessibility: AccessibilityConfig; cutsceneHooks: CutsceneHook[];
+}
+export interface AdventureIconRecord { id: string; name: string; sourceUrl: string; author: string; licence: string; licenceUrl: string; licenceEvidence: string; hash: string; }
+export interface AdventureStoryValidation { valid: boolean; dialogCount: number; questCount: number; itemCount: number; missingTranslations: string[]; issues: ValidationIssue[]; messageFa: string; messageEn: string; }
+
 export interface Project {
   irVersion: number;
   id: string;
@@ -266,6 +287,7 @@ export interface Project {
   characters?: CharacterConfig;
   fps?: FpsConfig;
   racing?: RacingConfig;
+  adventure?: AdventureConfig;
 }
 
 

@@ -141,6 +141,10 @@ jobs:
         run: cargo run -p app-shell --example export_slice -- race-windows dist/export-race-windows
       - name: Export racing template Android APK
         run: cargo run -p app-shell --example export_slice -- race-android dist/export-race-android
+      - name: Export adventure template Windows build
+        run: cargo run -p app-shell --example export_slice -- adventure-windows dist/export-adventure-windows
+      - name: Export adventure template Android APK
+        run: cargo run -p app-shell --example export_slice -- adventure-android dist/export-adventure-android
       - uses: actions/upload-artifact@v4
         with:
           name: triadia-slice-windows
@@ -165,6 +169,14 @@ jobs:
         with:
           name: triadia-race-android
           path: dist/export-race-android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: triadia-adventure-windows
+          path: dist/export-adventure-windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: triadia-adventure-android
+          path: dist/export-adventure-android
 
   windows-clean-run:
     name: Clean-machine Windows build run (no Godot installed)
@@ -183,6 +195,10 @@ jobs:
         with:
           name: triadia-race-windows
           path: racewinbuild
+      - uses: actions/download-artifact@v4
+        with:
+          name: triadia-adventure-windows
+          path: adventurewinbuild
       - name: Run exported exe standalone
         shell: pwsh
         run: |
@@ -211,6 +227,16 @@ jobs:
           if ($raceOut -notmatch "TRIADIA_RACE_TEST_DONE") { throw "exported racing self-test marker missing" }
           if ($raceOut -notmatch "TRIADIA_RACE_READY:template=racing-template-v1") { throw "exported racing template marker missing" }
           if ($raceOut -match "SCRIPT ERROR|ERROR:") { throw "exported racing build reported runtime errors" }
+          $advExe = Get-ChildItem -Path adventurewinbuild -Recurse -Filter *.exe | Where-Object { $_.Name -notlike "*console*" } | Select-Object -First 1
+          if (-not $advExe) { throw "exported adventure exe missing" }
+          Write-Host "Running adventure $($advExe.FullName)"
+          $advOut = & $advExe.FullName --headless --audio-driver Dummy -- --adventure-test=1 2>&1 | Out-String
+          Write-Host $advOut
+          if ($LASTEXITCODE -ne 0) { throw "exported adventure build exited $LASTEXITCODE" }
+          if ($advOut -notmatch "TRIADIA_ADVENTURE_TEST_DONE") { throw "exported adventure self-test marker missing" }
+          if ($advOut -notmatch "TRIADIA_ADVENTURE_READY:template=adventure-template-v1") { throw "exported adventure template marker missing" }
+          if ($advOut -notmatch "TRIADIA_ADVENTURE_TEST_SAVE:ok=true") { throw "exported adventure save roundtrip failed" }
+          if ($advOut -match "SCRIPT ERROR|ERROR:") { throw "exported adventure build reported runtime errors" }
 
   windows-artifact:
     name: Windows app-shell artifact

@@ -33,6 +33,11 @@ pub fn canonicalize_project(project: &Project) -> Project {
     out.characters.rig_profiles.sort_by(|a, b| a.id.cmp(&b.id));
     out.fps.tutorial_cards.sort_by(|a, b| a.id.cmp(&b.id));
     out.racing.ai_racers.sort_by(|a, b| a.id.cmp(&b.id));
+    out.adventure.dialogues.sort_by(|a, b| a.id.cmp(&b.id));
+    out.adventure.quests.sort_by(|a, b| a.id.cmp(&b.id));
+    out.adventure.items.sort_by(|a, b| a.id.cmp(&b.id));
+    out.adventure.npcs.sort_by(|a, b| a.id.cmp(&b.id));
+    out.adventure.cutscene_hooks.sort_by(|a, b| a.id.cmp(&b.id));
     out
 }
 

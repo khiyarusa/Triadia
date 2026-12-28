@@ -260,6 +260,7 @@ pub fn project_strategy() -> impl Strategy<Value = Project> {
                 characters: Default::default(),
                 fps: Default::default(),
                 racing: Default::default(),
+                adventure: Default::default(),
             }
         })
 }

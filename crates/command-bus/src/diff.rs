@@ -1115,6 +1115,33 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
             new.racing.vehicle.max_speed
         ));
     }
+    if old.adventure != new.adventure {
+        changed_fields.push(FieldChange {
+            target_id: "adventure".into(),
+            target_name: "adventure".into(),
+            field: "adventure".into(),
+            old: json_val(&old.adventure),
+            new: json_val(&new.adventure),
+            label_fa: "ماجراجویی".into(),
+            label_en: "Adventure".into(),
+        });
+        human_fa.push(format!(
+            "تنظیمات ماجراجویی عوض می‌شن (نسخهٔ {}، {} گفت‌وگو، {} مأموریت، {} آیتم، {} NPC)",
+            fa_number(new.adventure.template_version),
+            fa_number(new.adventure.dialogues.len()),
+            fa_number(new.adventure.quests.len()),
+            fa_number(new.adventure.items.len()),
+            fa_number(new.adventure.npcs.len())
+        ));
+        human_en.push(format!(
+            "Adventure settings change (version {}, {} dialogue(s), {} quest(s), {} item(s), {} NPC(s))",
+            new.adventure.template_version,
+            new.adventure.dialogues.len(),
+            new.adventure.quests.len(),
+            new.adventure.items.len(),
+            new.adventure.npcs.len()
+        ));
+    }
     if old.name_fa != new.name_fa || old.name_en != new.name_en {
         changed_fields.push(FieldChange {
             target_id: "project".into(),

@@ -1,3 +1,4 @@
+use ir::adventure::AdventureConfig;
 use ir::ai::{AiDifficulty, EnemyAgent, NavMeshConfig};
 use ir::anim::AnimConfig;
 use ir::characters::{CharacterConfig, CharacterDef};
@@ -281,6 +282,30 @@ pub enum Command {
         characters: ir::characters::CharacterConfig,
         fps: FpsConfig,
         racing: RacingConfig,
+        template_origin: String,
+    },
+    // ---- Stage 24 adventure: dialogue, quests, inventory ----
+    SetAdventureConfig {
+        adventure: AdventureConfig,
+    },
+    ApplyAdventureTemplate {
+        variant: String,
+        #[serde(default)]
+        seed: Option<u64>,
+    },
+    UpdateAdventureTemplate {},
+    RestoreAdventureTemplateSnapshot {
+        scene_index: usize,
+        scene: Scene,
+        behaviors: Vec<BehaviorDef>,
+        combat: CombatConfig,
+        ai: ir::ai::AiConfig,
+        state_ui: ir::state_ui::StateUiConfig,
+        anim: AnimConfig,
+        characters: ir::characters::CharacterConfig,
+        fps: FpsConfig,
+        racing: RacingConfig,
+        adventure: AdventureConfig,
         template_origin: String,
     },
     InstallAsset {
@@ -727,6 +752,10 @@ impl Command {
             Command::ApplyRacingTemplate { .. } => "applyRacingTemplate",
             Command::UpdateRacingTemplate {} => "updateRacingTemplate",
             Command::RestoreRacingTemplateSnapshot { .. } => "restoreRacingTemplateSnapshot",
+            Command::SetAdventureConfig { .. } => "setAdventureConfig",
+            Command::ApplyAdventureTemplate { .. } => "applyAdventureTemplate",
+            Command::UpdateAdventureTemplate {} => "updateAdventureTemplate",
+            Command::RestoreAdventureTemplateSnapshot { .. } => "restoreAdventureTemplateSnapshot",
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",
@@ -813,6 +842,7 @@ impl Command {
                 | Command::RestoreBehaviorExact { .. }
                 | Command::RestoreFpsTemplateSnapshot { .. }
                 | Command::RestoreRacingTemplateSnapshot { .. }
+                | Command::RestoreAdventureTemplateSnapshot { .. }
         )
     }
 
@@ -1141,6 +1171,18 @@ impl Command {
             Command::UpdateRacingTemplate {} => Some((
                 "قراره نسخهٔ قالب مسابقه به‌روز بشه بدون اینکه ویرایش‌های تو عوض بشن. مطمئنی؟".into(),
                 "This updates the racing template version without overwriting your edits. Are you sure?".into(),
+            )),
+            Command::SetAdventureConfig { .. } => Some((
+                "قراره گفت‌وگوها، مأموریت‌ها، آیتم‌ها، کیف یا تنظیمات ماجراجویی عوض بشن. مطمئنی؟".into(),
+                "This changes adventure dialogues, quests, items, inventory or accessibility settings. Are you sure?".into(),
+            )),
+            Command::ApplyAdventureTemplate { variant, .. } => Some((
+                format!("قراره صحنه با قالب ماجراجویی «{variant}» جایگزین بشه (یک تراکنش با Undo). مطمئنی؟"),
+                format!("This replaces the scene with the adventure template \"{variant}\" (one undoable transaction). Are you sure?"),
+            )),
+            Command::UpdateAdventureTemplate {} => Some((
+                "قراره نسخهٔ قالب ماجراجویی به‌روز بشه بدون اینکه ویرایش‌های تو عوض بشن. مطمئنی؟".into(),
+                "This updates the adventure template version without overwriting your edits. Are you sure?".into(),
             )),
 _ => None,
         }

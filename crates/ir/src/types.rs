@@ -1,3 +1,4 @@
+use crate::adventure::AdventureConfig;
 use crate::ai::AiConfig;
 use crate::anim::AnimConfig;
 use crate::characters::CharacterConfig;
@@ -63,6 +64,9 @@ pub struct Project {
     /// Stage 23 racing template vehicle, track, AI racers and camera config.
     #[serde(default, skip_serializing_if = "RacingConfig::is_default")]
     pub racing: RacingConfig,
+    /// Stage 24 adventure dialogue, quest, inventory and NPC config.
+    #[serde(default, skip_serializing_if = "AdventureConfig::is_default")]
+    pub adventure: AdventureConfig,
 }
 
 fn default_created_with() -> String {
@@ -93,6 +97,7 @@ impl Default for Project {
             characters: CharacterConfig::default(),
             fps: FpsConfig::default(),
             racing: RacingConfig::default(),
+            adventure: AdventureConfig::default(),
         }
     }
 }

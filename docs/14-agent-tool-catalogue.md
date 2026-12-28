@@ -916,3 +916,23 @@ ordered checkpoints, AI racers weak budget warning above 4. Seed+parameters
 deterministically reproduce the same track IR hash; template application and
 config edits are exact-undo Command Bus transactions with agent Broad
 confirmation and audit.
+
+## Stage 24 amendment — adventure tools
+
+| Tool id | fa / en name | Inputs | Outputs | Cost | Confirmation | Commands |
+|---|---|---|---|---|---|---|
+| `adventure_build_village` | ساختن دهکدهٔ ماجراجویی / Build adventure village | variant?, seed? | quests, dialogues, items, diff, undo | 16 | Broad | applyAdventureTemplate |
+| `adventure_draft_dialogue` | نوشتن درخت گفت‌وگو / Draft dialogue tree | adventure | diff, issues, undo | 12 | Broad | setAdventureConfig |
+| `adventure_build_quest` | ساختن زنجیرهٔ مأموریت / Build quest chain | adventure | quests, story, diff, undo | 10 | Broad | setAdventureConfig |
+| `adventure_create_items` | تعریف آیتم‌ها و کیف / Define items and inventory | adventure | items, inventory, diff, undo | 8 | Broad | setAdventureConfig |
+| `adventure_validate_story` | اعتبارسنجی داستان و ترجمه / Validate story and translations | none | valid, issues, missingTranslations, messageFa/En | 4 | None | — (read-only) |
+
+Caps: no dialogue soft-locks (dangling line/choice targets, no reachable
+ending, cycle without exit), effects/conditions only reference existing state
+variables/items/quests, quest fetch/talk/return targets must exist, item icons
+require a known CC0 registry record or project asset with source+licence+hash,
+weak preset budget warning above 20 items / 6 quests / 8 dialogues, and every
+visible fa/en string pair is checked. Template apply, config edits and version
+updates are exact-undo Command Bus transactions; agent mutations require Broad
+confirmation and write audit with tool + token cost; Undo restores the exact
+prior hash.

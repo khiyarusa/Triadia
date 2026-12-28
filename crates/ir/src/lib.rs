@@ -3,6 +3,7 @@
 //! One IR document is the single source of truth for the editor preview,
 //! deterministic Godot codegen, agent tools and project save files.
 
+pub mod adventure;
 pub mod ai;
 pub mod anim;
 pub mod canonical;
@@ -25,6 +26,7 @@ pub mod terrain;
 pub mod types;
 pub mod validate;
 
+pub use adventure::*;
 pub use ai::*;
 pub use canonical::{
     canonical_json, canonical_json_value, canonical_scene_json, canonicalize_project,
