@@ -1171,6 +1171,39 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
             new.platformer.movement.jump_height
         ));
     }
+    if old.vfx != new.vfx {
+        changed_fields.push(FieldChange {
+            target_id: "vfx".into(),
+            target_name: "vfx".into(),
+            field: "vfx".into(),
+            old: json_val(&old.vfx),
+            new: json_val(&new.vfx),
+            label_fa: "جلوه‌ها".into(),
+            label_en: "VFX".into(),
+        });
+        human_fa.push(format!(
+            "تنظیمات VFX عوض می‌شن (نسخهٔ {}، {} امیتر، {} ذره، آب‌وهوا {})",
+            fa_number(new.vfx.template_version),
+            fa_number(new.vfx.emitters.len() as u32),
+            fa_number(new.vfx.emitters.iter().map(|e| e.amount).sum::<u32>()),
+            if new.vfx.weather.enabled {
+                new.vfx.weather.kind.clone()
+            } else {
+                "خاموش".to_string()
+            }
+        ));
+        human_en.push(format!(
+            "VFX settings change (version {}, {} emitter(s), {} particles, weather {})",
+            new.vfx.template_version,
+            new.vfx.emitters.len(),
+            new.vfx.emitters.iter().map(|e| e.amount).sum::<u32>(),
+            if new.vfx.weather.enabled {
+                new.vfx.weather.kind.clone()
+            } else {
+                "off".to_string()
+            }
+        ));
+    }
     if old.name_fa != new.name_fa || old.name_en != new.name_en {
         changed_fields.push(FieldChange {
             target_id: "project".into(),

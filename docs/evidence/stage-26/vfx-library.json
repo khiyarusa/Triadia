@@ -1,0 +1,313 @@
+{
+  "budgets": {
+    "balanced": {
+      "maxCollisionEmitters": 2,
+      "maxEmitters": 18,
+      "maxOverdrawLayers": 4,
+      "maxParticles": 900,
+      "maxTrails": 8,
+      "maxWeatherParticles": 500,
+      "preset": "balanced"
+    },
+    "ultra": {
+      "maxCollisionEmitters": 4,
+      "maxEmitters": 32,
+      "maxOverdrawLayers": 16,
+      "maxParticles": 3000,
+      "maxTrails": 16,
+      "maxWeatherParticles": 1400,
+      "preset": "ultra"
+    },
+    "weak": {
+      "maxCollisionEmitters": 1,
+      "maxEmitters": 10,
+      "maxOverdrawLayers": 2,
+      "maxParticles": 260,
+      "maxTrails": 4,
+      "maxWeatherParticles": 180,
+      "preset": "weak"
+    }
+  },
+  "defaultAccessibility": {
+    "flashIntensityCap": 0.35,
+    "flashingEnabled": true,
+    "keepGameplayVisible": true,
+    "reduceMotion": false
+  },
+  "defaultWeather": {
+    "audioAssetId": null,
+    "density": 0.6,
+    "enabled": false,
+    "fogDensity": 0.02,
+    "gameplayHooks": [
+      "wet_ground",
+      "rain_splash"
+    ],
+    "kind": "rain",
+    "splashCollision": true,
+    "wind": [
+      0.6,
+      0,
+      0.2
+    ]
+  },
+  "easings": [
+    "linear",
+    "ease_in",
+    "ease_out",
+    "ease_in_out"
+  ],
+  "godotMapping": [
+    {
+      "field": "amount/rate",
+      "godot": "GPUParticles3D.amount / process_material particle_flag_align_y"
+    },
+    {
+      "field": "lifetime",
+      "godot": "GPUParticles3D.lifetime + CPUParticles3D.lifetime"
+    },
+    {
+      "field": "shape/shapeSize/radius",
+      "godot": "ParticleProcessMaterial emission_shape + emission_box_extents / emission_sphere_radius"
+    },
+    {
+      "field": "velocity/spreadDeg/gravity",
+      "godot": "ParticleProcessMaterial direction, initial_velocity_min/max, spread, gravity"
+    },
+    {
+      "field": "sizeCurve/alpha",
+      "godot": "ParticleProcessMaterial scale_min/max + color_ramp alpha"
+    },
+    {
+      "field": "colorStart/End",
+      "godot": "ParticleProcessMaterial color + color_ramp"
+    },
+    {
+      "field": "collision",
+      "godot": "GPUParticles3D.collision_base_size + GPUParticlesCollisionBox3D child"
+    },
+    {
+      "field": "mode",
+      "godot": "GPUParticles3D / CPUParticles3D"
+    }
+  ],
+  "modes": [
+    "gpu",
+    "cpu"
+  ],
+  "presets": [
+    {
+      "additive": true,
+      "amount": 80,
+      "collision": false,
+      "collisionCost": 0,
+      "colorEnd": "#e63946",
+      "colorStart": "#ffd166",
+      "flashIntensity": 0.35,
+      "id": "fire",
+      "lifetime": 1,
+      "mode": "gpu",
+      "nameEn": "Fire",
+      "nameFa": "آتش",
+      "oneShot": false,
+      "rate": 28,
+      "shape": "sphere",
+      "subEmitterStub": true
+    },
+    {
+      "additive": false,
+      "amount": 60,
+      "collision": false,
+      "collisionCost": 0,
+      "colorEnd": "#3c4046",
+      "colorStart": "#8b8f96",
+      "flashIntensity": 0,
+      "id": "smoke",
+      "lifetime": 2.6,
+      "mode": "gpu",
+      "nameEn": "Smoke",
+      "nameFa": "دود",
+      "oneShot": false,
+      "rate": 18,
+      "shape": "sphere",
+      "subEmitterStub": false
+    },
+    {
+      "additive": true,
+      "amount": 70,
+      "collision": true,
+      "collisionCost": 2,
+      "colorEnd": "#ff7a1a",
+      "colorStart": "#fff2a8",
+      "flashIntensity": 0.55,
+      "id": "sparks",
+      "lifetime": 0.55,
+      "mode": "gpu",
+      "nameEn": "Sparks",
+      "nameFa": "جرقه",
+      "oneShot": false,
+      "rate": 42,
+      "shape": "cone",
+      "subEmitterStub": false
+    },
+    {
+      "additive": true,
+      "amount": 70,
+      "collision": false,
+      "collisionCost": 0,
+      "colorEnd": "#39d5ff",
+      "colorStart": "#b388ff",
+      "flashIntensity": 0.3,
+      "id": "magic",
+      "lifetime": 1.4,
+      "mode": "gpu",
+      "nameEn": "Magic",
+      "nameFa": "جادو",
+      "oneShot": false,
+      "rate": 24,
+      "shape": "ring",
+      "subEmitterStub": false
+    },
+    {
+      "additive": false,
+      "amount": 60,
+      "collision": false,
+      "collisionCost": 0,
+      "colorEnd": "#5f9ed6",
+      "colorStart": "#9fd7ff",
+      "flashIntensity": 0,
+      "id": "rain",
+      "lifetime": 0.9,
+      "mode": "gpu",
+      "nameEn": "Rain",
+      "nameFa": "باران",
+      "oneShot": false,
+      "rate": 60,
+      "shape": "box",
+      "subEmitterStub": false
+    },
+    {
+      "additive": false,
+      "amount": 60,
+      "collision": false,
+      "collisionCost": 0,
+      "colorEnd": "#bfe6ff",
+      "colorStart": "#ffffff",
+      "flashIntensity": 0,
+      "id": "snow",
+      "lifetime": 3,
+      "mode": "cpu",
+      "nameEn": "Snow",
+      "nameFa": "برف",
+      "oneShot": false,
+      "rate": 20,
+      "shape": "box",
+      "subEmitterStub": false
+    },
+    {
+      "additive": false,
+      "amount": 50,
+      "collision": false,
+      "collisionCost": 0,
+      "colorEnd": "#8f7c5a",
+      "colorStart": "#c9b48a",
+      "flashIntensity": 0,
+      "id": "dust",
+      "lifetime": 1.8,
+      "mode": "cpu",
+      "nameEn": "Dust",
+      "nameFa": "گرد و خاک",
+      "oneShot": false,
+      "rate": 14,
+      "shape": "box",
+      "subEmitterStub": false
+    },
+    {
+      "additive": true,
+      "amount": 70,
+      "collision": false,
+      "collisionCost": 0,
+      "colorEnd": "#ff4d1c",
+      "colorStart": "#fff1b8",
+      "flashIntensity": 0.8,
+      "id": "explosion",
+      "lifetime": 0.8,
+      "mode": "gpu",
+      "nameEn": "Explosion",
+      "nameFa": "انفجار",
+      "oneShot": true,
+      "rate": 0,
+      "shape": "sphere",
+      "subEmitterStub": true
+    },
+    {
+      "additive": true,
+      "amount": 50,
+      "collision": false,
+      "collisionCost": 0,
+      "colorEnd": "#2bd67b",
+      "colorStart": "#8dffb0",
+      "flashIntensity": 0.1,
+      "id": "heal",
+      "lifetime": 1.6,
+      "mode": "gpu",
+      "nameEn": "Heal",
+      "nameFa": "درمان",
+      "oneShot": false,
+      "rate": 16,
+      "shape": "ring",
+      "subEmitterStub": false
+    },
+    {
+      "additive": false,
+      "amount": 70,
+      "collision": false,
+      "collisionCost": 0,
+      "colorEnd": "#42c7ff",
+      "colorStart": "#ff5fa2",
+      "flashIntensity": 0.25,
+      "id": "confetti",
+      "lifetime": 2.2,
+      "mode": "gpu",
+      "nameEn": "Confetti",
+      "nameFa": "کاغذرنگی",
+      "oneShot": false,
+      "rate": 26,
+      "shape": "box",
+      "subEmitterStub": false
+    }
+  ],
+  "shapes": [
+    "point",
+    "sphere",
+    "box",
+    "cone",
+    "ring"
+  ],
+  "templateId": "vfx-board-v1",
+  "templateVersion": 1,
+  "variants": [
+    {
+      "id": "board",
+      "nameEn": "VFX board",
+      "nameFa": "تختهٔ نمایش VFX",
+      "summaryEn": "Ten emitters (fire, smoke, sparks, magic, rain, snow, dust, explosion, heal, confetti) on pedestals with rainy weather and night lighting; comparable on weak and ultra.",
+      "summaryFa": "ده امیتر (آتش، دود، جرقه، جادو، باران، برف، گرد، انفجار، درمان، کاغذرنگی) روی سکو، آب‌وهوای بارانی و صحنهٔ شب؛ قابل مقایسه روی سبک و فوق‌العاده."
+    }
+  ],
+  "weakTargetFps": 30,
+  "weatherHooks": [
+    "wet_ground",
+    "rain_splash",
+    "reduced_traction",
+    "cold_damage",
+    "visibility_fog",
+    "audio_rain"
+  ],
+  "weatherKinds": [
+    "clear",
+    "rain",
+    "snow",
+    "fog"
+  ]
+}

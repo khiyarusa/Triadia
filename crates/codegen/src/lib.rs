@@ -17,6 +17,7 @@ pub mod gdscript;
 pub mod godot;
 pub mod platformer_script;
 pub mod racing_script;
+pub mod vfx_script;
 
 use gdscript::{
     escape_gd, hud_script, CHECKPOINT_GD, COLLECTIBLE_GD, GOAL_TRIGGER_GD, LIVE_TWEAKS_GD,
@@ -201,6 +202,9 @@ fn build_project_godot(
     }
     if project.platformer.is_active() {
         out.push_str("PlatformerRuntime=\"*res://scripts/platformer_runtime.gd\"\n");
+    }
+    if project.vfx.is_active() {
+        out.push_str("VfxRuntime=\"*res://scripts/vfx_runtime.gd\"\n");
     }
     if ir::cards::has_card_stacks(project) {
         out.push_str("CardStacks=\"*res://scripts/card_stacks.gd\"\n");
@@ -722,6 +726,12 @@ pub fn generate_project(
                 .into_bytes(),
         );
     }
+    if project.vfx.is_active() {
+        files.insert(
+            "scripts/vfx_runtime.gd".into(),
+            crate::vfx_script::vfx_runtime_script(project).into_bytes(),
+        );
+    }
 
     // Clean stale scene/asset files so regenerating from scratch matches.
     let scenes_dir = out_dir.join("scenes");
@@ -1050,6 +1060,31 @@ pub fn generate_project(
                 "checkpoints": l.checkpoint_node_ids.len(),
                 "unlockAfter": l.unlock_after,
             })).collect::<Vec<_>>(),
+        });
+    }
+    if project.vfx.is_active() {
+        mapping_json["vfx"] = serde_json::json!({
+            "runtimeFile": "res://scripts/vfx_runtime.gd",
+            "templateId": project.vfx.template_id,
+            "templateVersion": project.vfx.template_version,
+            "variant": project.vfx.variant,
+            "preset": ir::validate::preset_name_en(project.settings.preset),
+            "budget": ir::vfx::vfx_budget(project.settings.preset),
+            "stats": ir::vfx::vfx_stats(project),
+            "emitters": project.vfx.emitters.iter().map(|e| serde_json::json!({
+                "id": e.id, "preset": e.preset, "amount": e.amount, "mode": e.mode,
+                "shape": e.shape, "lifetime": e.lifetime, "collision": e.collision,
+                "collisionCost": e.collision_cost, "flashIntensity": e.flash_intensity,
+                "effectiveFlash": ir::vfx::effective_flash(e, &project.vfx.accessibility),
+            })).collect::<Vec<_>>(),
+            "trails": project.vfx.trails,
+            "decals": project.vfx.decals,
+            "weather": project.vfx.weather,
+            "accessibility": project.vfx.accessibility,
+            "environment": {
+                "timeOfDay": project.scenes.first().map(|s| s.environment.time_of_day).unwrap_or(0.0),
+                "fogEnabled": project.scenes.first().map(|s| s.environment.fog_enabled).unwrap_or(false),
+            },
         });
     }
     let mapping_text = format!(

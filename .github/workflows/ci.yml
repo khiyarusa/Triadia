@@ -149,6 +149,10 @@ jobs:
         run: cargo run -p app-shell --example export_slice -- platformer-windows dist/export-platformer-windows
       - name: Export platformer template Android APK
         run: cargo run -p app-shell --example export_slice -- platformer-android dist/export-platformer-android
+      - name: Export VFX board Windows build
+        run: cargo run -p app-shell --example export_slice -- vfx-windows dist/export-vfx-windows
+      - name: Export VFX board Android APK
+        run: cargo run -p app-shell --example export_slice -- vfx-android dist/export-vfx-android
       - uses: actions/upload-artifact@v4
         with:
           name: triadia-slice-windows
@@ -189,6 +193,14 @@ jobs:
         with:
           name: triadia-platformer-android
           path: dist/export-platformer-android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: triadia-vfx-windows
+          path: dist/export-vfx-windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: triadia-vfx-android
+          path: dist/export-vfx-android
 
   windows-clean-run:
     name: Clean-machine Windows build run (no Godot installed)
@@ -215,6 +227,10 @@ jobs:
         with:
           name: triadia-platformer-windows
           path: platformerwinbuild
+      - uses: actions/download-artifact@v4
+        with:
+          name: triadia-vfx-windows
+          path: vfxwinbuild
       - name: Run exported exe standalone
         shell: pwsh
         run: |
@@ -264,6 +280,17 @@ jobs:
           if ($pfOut -notmatch "TRIADIA_PF_TEST_CARRY:.*:ok=true") { throw "exported platformer carry test failed" }
           if ($pfOut -notmatch "TRIADIA_PF_TEST_SAVE:ok=true") { throw "exported platformer save test failed" }
           if ($pfOut -match "SCRIPT ERROR|ERROR:") { throw "exported platformer build reported runtime errors" }
+          $vfxExe = Get-ChildItem -Path vfxwinbuild -Recurse -Filter *.exe | Where-Object { $_.Name -notlike "*console*" } | Select-Object -First 1
+          if (-not $vfxExe) { throw "exported VFX exe missing" }
+          Write-Host "Running VFX $($vfxExe.FullName)"
+          $vfxOut = & $vfxExe.FullName --headless --audio-driver Dummy -- --skip-menu=1 --vfx-test=1 2>&1 | Out-String
+          Write-Host $vfxOut
+          if ($LASTEXITCODE -ne 0) { throw "exported VFX build exited $LASTEXITCODE" }
+          if ($vfxOut -notmatch "TRIADIA_VFX_TEST_DONE") { throw "exported VFX self-test marker missing" }
+          if ($vfxOut -notmatch "TRIADIA_VFX_READY:template=vfx-board-v1") { throw "exported VFX template marker missing" }
+          if ($vfxOut -notmatch "TRIADIA_VFX_TEST_COUNTS:.*:within=true:ok=true") { throw "exported VFX count/budget test failed" }
+          if ($vfxOut -notmatch "TRIADIA_VFX_TEST_FLASH:.*:ok=true") { throw "exported VFX flash cap test failed" }
+          if ($vfxOut -match "SCRIPT ERROR|ERROR:") { throw "exported VFX build reported runtime errors" }
 
   windows-artifact:
     name: Windows app-shell artifact

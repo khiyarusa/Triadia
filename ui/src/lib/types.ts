@@ -276,6 +276,16 @@ export interface PlatformerConfig { templateId?: string; templateVersion: number
 export interface JumpArc { jumpVelocity: number; airTimeSecs: number; maxHeight: number; distanceFlat: number; walkDistance: number; }
 export interface ReachabilityReport { valid: boolean; jump: JumpArc; margin: number; levels: { levelId: string; valid: boolean; checkedGaps: number; unreachableGaps: string[] }[]; messageFa: string; messageEn: string; }
 
+export interface VfxCurve { start: number; end: number; easing: string; }
+export interface VfxEmitter { id: string; nameFa: string; nameEn: string; preset: string; nodeId?: string | null; position: [number, number, number]; shape: string; shapeSize: [number, number, number]; radius: number; amount: number; lifetime: number; rate: number; velocity: [number, number, number]; spreadDeg: number; gravity: [number, number, number]; colorStart: string; colorEnd: string; sizeCurve: VfxCurve; alphaStart: number; alphaEnd: number; sizeStart: number; emissive: boolean; additive: boolean; subEmitterStub: boolean; collision: boolean; collisionCost: number; mode: string; seed: number; trailId?: string | null; decalStub: boolean; flashIntensity: number; enabled: boolean; oneShot: boolean; }
+export interface VfxTrail { id: string; nameFa: string; nameEn: string; nodeId?: string | null; widthStart: number; widthEnd: number; lifetime: number; colorStart: string; colorEnd: string; ribbon: boolean; }
+export interface VfxDecal { id: string; textureAssetId?: string | null; size: [number, number, number]; lifetime: number; maxCount: number; stub: boolean; }
+export interface WeatherConfig { enabled: boolean; kind: string; density: number; wind: [number, number, number]; fogDensity: number; splashCollision: boolean; gameplayHooks: string[]; audioAssetId?: string | null; }
+export interface VfxAccessibility { flashingEnabled: boolean; flashIntensityCap: number; reduceMotion: boolean; keepGameplayVisible: boolean; }
+export interface VfxConfig { templateId?: string; templateVersion: number; variant?: string; emitters: VfxEmitter[]; trails: VfxTrail[]; decals: VfxDecal[]; weather: WeatherConfig; accessibility: VfxAccessibility; }
+export interface VfxBudget { preset: string; maxParticles: number; maxEmitters: number; maxTrails: number; maxWeatherParticles: number; maxCollisionEmitters: number; maxOverdrawLayers: number; }
+export interface VfxStats { preset: string; emitterCount: number; requestedParticles: number; cappedParticles: number; weatherParticles: number; trailCount: number; collisionEmitters: number; overdrawLayers: number; budget: VfxBudget; withinBudget: boolean; capsApplied: string[]; messageFa: string; messageEn: string; }
+
 export interface Project {
   irVersion: number;
   id: string;
@@ -300,6 +310,7 @@ export interface Project {
   racing?: RacingConfig;
   adventure?: AdventureConfig;
   platformer?: PlatformerConfig;
+  vfx?: VfxConfig;
 }
 
 

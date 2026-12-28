@@ -956,3 +956,23 @@ level, and any gap with `gapX > jumpDistance×0.92` or
 `riseY > jumpHeight×0.9` is rejected bilingually before Play. Template apply
 and config edits are exact-undo Command Bus transactions with agent Broad
 confirmation and audit cost; version updates preserve edits.
+
+## Stage 26 amendment — VFX tools
+
+| Tool id | fa / en name | Inputs | Outputs | Cost | Confirmation | Commands |
+|---|---|---|---|---|---|---|
+| `vfx_apply_board` | ساختن تختهٔ نمایش VFX / Build VFX board | variant?, seed? | emitters, weather, budget, diff, undo | 16 | Broad | applyVfxTemplate |
+| `vfx_apply_preset` | اعمال پریست VFX / Apply VFX preset | vfx | emitters, budget, diff, undo | 10 | Broad | setVfxConfig |
+| `vfx_tune_curves` | تنظیم کمان و اندازه و فلاش VFX / Tune VFX curves and flash | vfx | emitters, accessibility, diff, undo | 8 | Broad | setVfxConfig |
+| `vfx_place_weather` | قرار دادن آب‌وهوا / Place weather | vfx | weather, budget, diff, undo | 8 | Broad | setVfxConfig |
+| `vfx_budget_check` | بررسی بودجهٔ VFX / Check VFX budget | none | stats, issues, messageFa/En | 4 | None | — (read-only) |
+
+Caps: emitter amount 1–2000, lifetime 0.05–20 s, flash 0–1 clamped to the
+accessibility cap, shapes/easings/modes/weather kinds/hooks enumerated, node
+and decal/texture/audio asset references must exist, gameplay visibility must
+stay on with emitters, weak/balanced/ultra budgets 260/900/3000 particles,
+10/18/32 emitters, 180/500/1400 weather particles, 1/2/4 collision emitters,
+2/4/16 additive layers (counts capped automatically at codegen/runtime with
+fa/en over-budget and overdraw warnings). Template/config/version commands are
+exact-undo Command Bus transactions; agent mutations require Broad confirmation
+and write audit cost; Undo restores the exact prior hash.

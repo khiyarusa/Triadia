@@ -276,6 +276,11 @@ fn handle(mut request: Request, state: &AppState) {
         return;
     }
 
+    if method == Method::Get && path == "/api/vfx/library" {
+        respond_json(request, 200, &ir::vfx::vfx_library());
+        return;
+    }
+
     if method == Method::Get && path == "/api/ai/library" {
         respond_json(request, 200, &ir::ai::ai_library());
         return;
@@ -801,6 +806,79 @@ fn handle(mut request: Request, state: &AppState) {
                             "issues": issues,
                             "presetFps": ir::anim::animation_fps_for_preset(project.settings.preset),
                             "budget": ir::anim::animated_character_budget(project.settings.preset),
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Get && action == "vfx" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let issues: Vec<_> = ir::validate_project(&project)
+                        .into_iter()
+                        .filter(|i| i.code.starts_with("VFX_"))
+                        .collect();
+                    let stats = ir::vfx::vfx_stats(&project);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "config": project.vfx,
+                            "library": ir::vfx::vfx_library(),
+                            "issues": issues,
+                            "stats": stats,
+                            "budgets": {
+                                "weak": ir::vfx::vfx_budget(ir::types::Preset::Weak),
+                                "balanced": ir::vfx::vfx_budget(ir::types::Preset::Balanced),
+                                "ultra": ir::vfx::vfx_budget(ir::types::Preset::Ultra),
+                            },
+                            "preset": ir::validate::preset_name_en(project.settings.preset),
+                            "templateActive": project.vfx.is_active(),
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "vfx/budget-check" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let mut project = bus.project().clone();
+                    if let Some(cfg) = body.get("vfx") {
+                        if let Ok(parsed) =
+                            serde_json::from_value::<ir::vfx::VfxConfig>(cfg.clone())
+                        {
+                            project.vfx = parsed;
+                        }
+                    }
+                    let stats = ir::vfx::vfx_stats(&project);
+                    let issues: Vec<_> = ir::vfx::validate_vfx(&project);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "stats": stats,
+                            "issues": issues,
+                            "messageFa": stats.message_fa,
+                            "messageEn": stats.message_en,
                             "hash": bus.project_hash(),
                         }),
                     );

@@ -26,6 +26,7 @@ pub mod templates;
 pub mod terrain;
 pub mod types;
 pub mod validate;
+pub mod vfx;
 
 pub use adventure::*;
 pub use ai::*;
@@ -59,6 +60,7 @@ pub use types::*;
 pub use validate::{
     has_errors, preset_name_en, preset_name_fa, validate_project, IssueSeverity, ValidationIssue,
 };
+pub use vfx::*;
 
 /// Renameable product name. Tentative and unconfirmed; never add a suffix.
 pub const PRODUCT_NAME: &str = "Triadia";

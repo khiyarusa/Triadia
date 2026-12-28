@@ -228,6 +228,9 @@ impl Transaction {
                         | Command::SetPlatformerConfig { .. }
                         | Command::ApplyPlatformerTemplate { .. }
                         | Command::UpdatePlatformerTemplate {}
+                        | Command::SetVfxConfig { .. }
+                        | Command::ApplyVfxTemplate { .. }
+                        | Command::UpdateVfxTemplate {}
                 ) || matches!(
                     c,
                     Command::AddBehaviorCard { behavior } | Command::SetBehaviorCard { behavior }
@@ -2515,6 +2518,103 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
             project.racing = racing.clone();
             project.adventure = adventure.clone();
             project.platformer = platformer.clone();
+            project.template_origin = template_origin.clone();
+            Ok(Vec::new())
+        }
+        Command::SetVfxConfig { vfx } => {
+            let old = std::mem::replace(&mut project.vfx, vfx.clone());
+            Ok(vec![Command::SetVfxConfig { vfx: old }])
+        }
+        Command::ApplyVfxTemplate { variant, seed } => {
+            if variant != "board" && !variant.is_empty() {
+                return Err(character_cmd_error(
+                    "VFX_TEMPLATE_VARIANT",
+                    &format!("حالت قالب VFX «{variant}» شناخته نشد."),
+                    &format!("VFX template variant \"{variant}\" is not recognised."),
+                ));
+            }
+            if project.scenes.is_empty() {
+                return Err(character_cmd_error(
+                    "NO_SCENE",
+                    "برای قالب VFX اول یک صحنه لازمه.",
+                    "The VFX template needs a scene first.",
+                ));
+            }
+            let scene_index = 0usize;
+            let scene_id = project.scenes[scene_index].id.clone();
+            let build =
+                ir::vfx::build_vfx_template(&scene_id, &project.id, "board", seed.unwrap_or(26));
+            let old_scene = std::mem::replace(&mut project.scenes[scene_index], build.scene);
+            let old_behaviors = std::mem::take(&mut project.behaviors);
+            let old_combat = std::mem::take(&mut project.combat);
+            let old_ai = std::mem::take(&mut project.ai);
+            let old_state_ui = std::mem::replace(&mut project.state_ui, build.state_ui);
+            let old_anim = std::mem::take(&mut project.anim);
+            let old_characters = std::mem::take(&mut project.characters);
+            let old_fps = std::mem::take(&mut project.fps);
+            let old_racing = std::mem::take(&mut project.racing);
+            let old_adventure = std::mem::take(&mut project.adventure);
+            let old_platformer = std::mem::take(&mut project.platformer);
+            let old_vfx = std::mem::replace(&mut project.vfx, build.vfx);
+            let old_origin = std::mem::replace(
+                &mut project.template_origin,
+                format!("vfx-board-v{}", ir::vfx::VFX_TEMPLATE_VERSION),
+            );
+            Ok(vec![Command::RestoreVfxTemplateSnapshot {
+                scene_index,
+                scene: old_scene,
+                behaviors: old_behaviors,
+                combat: old_combat,
+                ai: old_ai,
+                state_ui: old_state_ui,
+                anim: old_anim,
+                characters: old_characters,
+                fps: old_fps,
+                racing: old_racing,
+                adventure: old_adventure,
+                platformer: old_platformer,
+                vfx: old_vfx,
+                template_origin: old_origin,
+            }])
+        }
+        Command::UpdateVfxTemplate {} => {
+            let old = project.vfx.clone();
+            let changes = ir::vfx::upgrade_vfx_template_preserving_edits(project);
+            if changes.is_empty() {
+                return Ok(vec![]);
+            }
+            Ok(vec![Command::SetVfxConfig { vfx: old }])
+        }
+        Command::RestoreVfxTemplateSnapshot {
+            scene_index,
+            scene,
+            behaviors,
+            combat,
+            ai,
+            state_ui,
+            anim,
+            characters,
+            fps,
+            racing,
+            adventure,
+            platformer,
+            vfx,
+            template_origin,
+        } => {
+            if let Some(slot) = project.scenes.get_mut(*scene_index) {
+                *slot = scene.clone();
+            }
+            project.behaviors = behaviors.clone();
+            project.combat = combat.clone();
+            project.ai = ai.clone();
+            project.state_ui = state_ui.clone();
+            project.anim = anim.clone();
+            project.characters = characters.clone();
+            project.fps = fps.clone();
+            project.racing = racing.clone();
+            project.adventure = adventure.clone();
+            project.platformer = platformer.clone();
+            project.vfx = vfx.clone();
             project.template_origin = template_origin.clone();
             Ok(Vec::new())
         }

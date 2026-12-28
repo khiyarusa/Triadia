@@ -8,6 +8,7 @@ use crate::platformer::PlatformerConfig;
 use crate::racing::RacingConfig;
 use crate::state_ui::StateUiConfig;
 use crate::terrain::Terrain;
+use crate::vfx::VfxConfig;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -71,6 +72,9 @@ pub struct Project {
     /// Stage 25 platformer movement, platforms, hazards, levels and flow.
     #[serde(default, skip_serializing_if = "PlatformerConfig::is_default")]
     pub platformer: PlatformerConfig,
+    /// Stage 26 particles, trails, decals, weather and VFX budgets.
+    #[serde(default, skip_serializing_if = "VfxConfig::is_default")]
+    pub vfx: VfxConfig,
 }
 
 fn default_created_with() -> String {
@@ -103,6 +107,7 @@ impl Default for Project {
             racing: RacingConfig::default(),
             adventure: AdventureConfig::default(),
             platformer: PlatformerConfig::default(),
+            vfx: VfxConfig::default(),
         }
     }
 }

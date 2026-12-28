@@ -39,6 +39,9 @@ pub fn canonicalize_project(project: &Project) -> Project {
     out.adventure.npcs.sort_by(|a, b| a.id.cmp(&b.id));
     out.adventure.cutscene_hooks.sort_by(|a, b| a.id.cmp(&b.id));
     out.platformer.levels.sort_by(|a, b| a.id.cmp(&b.id));
+    out.vfx.emitters.sort_by(|a, b| a.id.cmp(&b.id));
+    out.vfx.trails.sort_by(|a, b| a.id.cmp(&b.id));
+    out.vfx.decals.sort_by(|a, b| a.id.cmp(&b.id));
     for lv in &mut out.platformer.levels {
         lv.gaps.sort_by(|a, b| a.id.cmp(&b.id));
         lv.platforms.sort_by(|a, b| a.id.cmp(&b.id));

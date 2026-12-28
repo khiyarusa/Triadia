@@ -9,6 +9,7 @@ use ir::racing::RacingConfig;
 use ir::state_ui::{HudConfig, MenusConfig, SaveConfig, VariableDef};
 use ir::terrain::*;
 use ir::types::*;
+use ir::vfx::VfxConfig;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -332,6 +333,32 @@ pub enum Command {
         racing: RacingConfig,
         adventure: ir::adventure::AdventureConfig,
         platformer: PlatformerConfig,
+        template_origin: String,
+    },
+    // ---- Stage 26 particles and VFX ----
+    SetVfxConfig {
+        vfx: VfxConfig,
+    },
+    ApplyVfxTemplate {
+        variant: String,
+        #[serde(default)]
+        seed: Option<u64>,
+    },
+    UpdateVfxTemplate {},
+    RestoreVfxTemplateSnapshot {
+        scene_index: usize,
+        scene: Scene,
+        behaviors: Vec<BehaviorDef>,
+        combat: CombatConfig,
+        ai: ir::ai::AiConfig,
+        state_ui: ir::state_ui::StateUiConfig,
+        anim: AnimConfig,
+        characters: ir::characters::CharacterConfig,
+        fps: FpsConfig,
+        racing: RacingConfig,
+        adventure: ir::adventure::AdventureConfig,
+        platformer: PlatformerConfig,
+        vfx: VfxConfig,
         template_origin: String,
     },
     InstallAsset {
@@ -788,6 +815,10 @@ impl Command {
             Command::RestorePlatformerTemplateSnapshot { .. } => {
                 "restorePlatformerTemplateSnapshot"
             }
+            Command::SetVfxConfig { .. } => "setVfxConfig",
+            Command::ApplyVfxTemplate { .. } => "applyVfxTemplate",
+            Command::UpdateVfxTemplate {} => "updateVfxTemplate",
+            Command::RestoreVfxTemplateSnapshot { .. } => "restoreVfxTemplateSnapshot",
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",
@@ -876,6 +907,7 @@ impl Command {
                 | Command::RestoreRacingTemplateSnapshot { .. }
                 | Command::RestoreAdventureTemplateSnapshot { .. }
                 | Command::RestorePlatformerTemplateSnapshot { .. }
+                | Command::RestoreVfxTemplateSnapshot { .. }
         )
     }
 
@@ -1228,6 +1260,18 @@ impl Command {
             Command::UpdatePlatformerTemplate {} => Some((
                 "قراره نسخهٔ قالب پلتفرمر به‌روز بشه بدون اینکه ویرایش‌های تو عوض بشن. مطمئنی؟".into(),
                 "This updates the platformer template version without overwriting your edits. Are you sure?".into(),
+            )),
+            Command::SetVfxConfig { .. } => Some((
+                "قراره امیترها، کمان‌ها، دنباله‌ها، دکال‌ها، آب‌وهوا یا دسترس‌پذیری VFX عوض بشن. مطمئنی؟".into(),
+                "This changes VFX emitters, curves, trails, decals, weather or accessibility. Are you sure?".into(),
+            )),
+            Command::ApplyVfxTemplate { variant, .. } => Some((
+                format!("قراره صحنه با تختهٔ VFX «{variant}» جایگزین بشه (یک تراکنش با Undo). مطمئنی؟"),
+                format!("This replaces the scene with the VFX board \"{variant}\" (one undoable transaction). Are you sure?"),
+            )),
+            Command::UpdateVfxTemplate {} => Some((
+                "قراره نسخهٔ قالب VFX به‌روز بشه بدون اینکه ویرایش‌های تو عوض بشن. مطمئنی؟".into(),
+                "This updates the VFX template version without overwriting your edits. Are you sure?".into(),
             )),
 _ => None,
         }

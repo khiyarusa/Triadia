@@ -476,6 +476,10 @@ export const api = {
   fps: (id: string) => request<Record<string, unknown>>(`/api/projects/${id}/fps`),
   racingLibrary: () => request<Record<string, unknown>>('/api/racing/library'),
   racing: (id: string) => request<Record<string, unknown>>(`/api/projects/${id}/racing`),
+  vfxLibrary: () => request<Record<string, unknown>>('/api/vfx/library'),
+  vfx: (id: string) => request<{ config: import('./types').VfxConfig; library: Record<string, unknown>; issues: import('./types').ValidationIssue[]; stats: import('./types').VfxStats; budgets: Record<string, import('./types').VfxBudget>; preset: string; templateActive: boolean; hash: string }>(`/api/projects/${id}/vfx`),
+  vfxBudgetCheck: (id: string, payload?: { vfx?: unknown }) =>
+    post<{ stats: import('./types').VfxStats; issues: import('./types').ValidationIssue[]; messageFa: string; messageEn: string }>(`/api/projects/${id}/vfx/budget-check`, payload ?? {}),
   platformerLibrary: () => request<Record<string, unknown>>('/api/platformer/library'),
   platformer: (id: string) => request<{ config: import('./types').PlatformerConfig; library: Record<string, unknown>; issues: import('./types').ValidationIssue[]; reachability: import('./types').ReachabilityReport; templateActive: boolean; levels: number; jumpArc: import('./types').JumpArc; hash: string }>(`/api/projects/${id}/platformer`),
   platformerValidateReachability: (id: string, payload?: { platformer?: unknown }) =>
