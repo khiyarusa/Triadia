@@ -1,0 +1,125 @@
+{
+  "controllerDefaults": {
+    "controllerSupport": true,
+    "crouchHeight": 0.95,
+    "footstepHooks": true,
+    "fov": 75,
+    "headBob": true,
+    "headBobAmount": 0.04,
+    "invertY": false,
+    "leanStub": false,
+    "mouseSensitivity": 1,
+    "sprintMultiplier": 1.45,
+    "standHeight": 1.9,
+    "touchControls": true
+  },
+  "crosshairDefaults": {
+    "color": "#e8f7ff",
+    "gap": 6,
+    "hitMarker": true,
+    "opacity": 0.9,
+    "size": 14,
+    "style": "cross"
+  },
+  "crosshairStyles": [
+    "dot",
+    "cross",
+    "ring",
+    "none"
+  ],
+  "templateId": "fps-template-v1",
+  "templateVersion": 1,
+  "tutorialCards": [
+    {
+      "bodyEn": "Look with the mouse, hold Shift to sprint and C to crouch. Sensitivity, FOV and invert-Y live in this IR and the FPS panel; every edit is undoable.",
+      "bodyFa": "با ماوس بچرخ، Shift برای دویدن و C برای خم‌شدن. حساسیت، FOV و invert-Y از همین IR و پنل FPS عوض می‌شن؛ هر تغییر با Undo برمی‌گرده.",
+      "id": "tut-controller",
+      "tag": "controller",
+      "targetNodeId": "player",
+      "titleEn": "First-person controller",
+      "titleFa": "کنترل اول‌شخص"
+    },
+    {
+      "bodyEn": "The weapon rides the camera with sway, ADS (right mouse), muzzle flash and reload hooks. Firing and health come from the stage 19 combat system.",
+      "bodyFa": "اسلحه به دوربین وصله: sway، نشانه‌گیری ADS (کلیک راست)، فلش دهانه و قلاب بارگذاری. تیراندازی و جان از سامانهٔ رزم مرحلهٔ ۱۹ میان.",
+      "id": "tut-viewmodel",
+      "tag": "viewmodel",
+      "targetNodeId": "player",
+      "titleEn": "Viewmodel and firing",
+      "titleFa": "ویومدل و شلیک"
+    },
+    {
+      "bodyEn": "Waves mode spaces enemies within the graphics-preset budget and wins at the score goal; target-range mode uses static targets. Enemies use the stage 18 AI brain.",
+      "bodyFa": "حالت موج دشمن‌ها رو با بودجهٔ حالت گرافیکی می‌چینه و با رسیدن به امتیاز هدف می‌بری؛ حالت تیراندازی هدف ثابت داره. دشمن‌ها همون مغز AI مرحلهٔ ۱۸ هستن.",
+      "id": "tut-waves",
+      "tag": "waves",
+      "targetNodeId": "enemy-0",
+      "titleEn": "Enemy waves and targets",
+      "titleFa": "موج دشمن و هدف"
+    },
+    {
+      "bodyEn": "Health, ammo and ground-weapon pickups come from the combat pickup table; walk into one to collect it.",
+      "bodyFa": "جعبه‌های جان و مهمات و اسلحهٔ زمینی از جدول برداشتنی‌های رزم میان؛ کنار هرکدوم برو تا برداشته بشه.",
+      "id": "tut-pickups",
+      "tag": "pickups",
+      "targetNodeId": "pickup-health",
+      "titleEn": "Health, ammo and pickups",
+      "titleFa": "جان، مهمات و برداشتنی‌ها"
+    },
+    {
+      "bodyEn": "Health, ammo, score and wave indicators are stage 17 HUD widgets; menus, settings and saving come from the same IR.",
+      "bodyFa": "نشانگر جان، مهمات، امتیاز و موج از ویجت‌های HUD مرحلهٔ ۱۷ میان؛ منو/تنظیمات/ذخیره هم از همون IR ساخته می‌شن.",
+      "id": "tut-hud",
+      "tag": "hud",
+      "titleEn": "HUD, menus and saving",
+      "titleFa": "HUD، منو و ذخیره"
+    },
+    {
+      "bodyEn": "Crosshair style, shake and hit flash are toggled from the FPS and Combat panels; the weak preset caps enemies and lighting.",
+      "bodyFa": "سبک نشانه‌گذاری، لرزش و فلش ضربه از پنل‌های FPS و رزم خاموش/تنظیم می‌شن؛ حالت سبک بودجهٔ دشمن و روشنایی رو محدود می‌کنه.",
+      "id": "tut-accessibility",
+      "tag": "accessibility",
+      "titleEn": "Accessibility and weak devices",
+      "titleFa": "دسترس‌پذیری و دستگاه ضعیف"
+    }
+  ],
+  "variants": [
+    {
+      "id": "waves",
+      "nameEn": "Enemy waves arena",
+      "nameFa": "میدان موج دشمن",
+      "summaryEn": "24×24 warehouse with 4 AI enemies, 4 spawn points, pickups, HUD and menus/save; clear the score goal to win.",
+      "summaryFa": "انبار ۲۴×۲۴ با ۴ دشمن AI، ۴ نقطهٔ ظهور، برداشتنی‌ها، HUD و منو/ذخیره؛ با رسیدن به امتیاز هدف برنده می‌شی."
+    },
+    {
+      "id": "range",
+      "nameEn": "Target range",
+      "nameFa": "میدان تیراندازی هدف",
+      "summaryEn": "Same warehouse with 5 static targets for tuning sensitivity, FOV and crosshair without enemies.",
+      "summaryFa": "همون انبار با ۵ هدف ثابت برای تنظیم حساسیت، FOV و نشانه‌گذاری بدون دشمن."
+    }
+  ],
+  "viewmodelDefaults": {
+    "adsFov": 52,
+    "adsStub": true,
+    "muzzleFlash": true,
+    "offset": [
+      0.26,
+      -0.24,
+      -0.46
+    ],
+    "reloadHooks": true,
+    "sway": 0.35
+  },
+  "wavesDefaults": {
+    "enabled": false,
+    "mode": "waves",
+    "scoreGoal": 12,
+    "spawnIntervalSecs": 2.5,
+    "targetCount": 5,
+    "targetDistance": 14,
+    "totalWaves": 3,
+    "waveSize": 4
+  },
+  "weakTargetFps": 30
+}

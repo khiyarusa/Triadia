@@ -1,0 +1,9 @@
+{
+  "origin": "fps-range-v1",
+  "variant": "range",
+  "nodes": 31,
+  "enemies": 0,
+  "targets": 5,
+  "drag": 1,
+  "touch": true
+}

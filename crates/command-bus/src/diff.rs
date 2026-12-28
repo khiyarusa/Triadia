@@ -1057,6 +1057,39 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
             new.characters.rig_profiles.len()
         ));
     }
+    if old.fps != new.fps {
+        changed_fields.push(FieldChange {
+            target_id: "fps".into(),
+            target_name: "fps".into(),
+            field: "fps".into(),
+            old: json_val(&old.fps),
+            new: json_val(&new.fps),
+            label_fa: "قالب اول‌شخص".into(),
+            label_en: "FPS template".into(),
+        });
+        human_fa.push(format!(
+            "تنظیمات اول‌شخص عوض می‌شن (نسخهٔ {}، حالت {}، حساسیت {}، FOV {})",
+            fa_number(new.fps.template_version),
+            if new.fps.variant.is_empty() {
+                "—".to_string()
+            } else {
+                new.fps.variant.clone()
+            },
+            fa_number(new.fps.controller.mouse_sensitivity),
+            fa_number(new.fps.controller.fov)
+        ));
+        human_en.push(format!(
+            "FPS settings change (version {}, variant {}, sensitivity {}, FOV {})",
+            new.fps.template_version,
+            if new.fps.variant.is_empty() {
+                "—".to_string()
+            } else {
+                new.fps.variant.clone()
+            },
+            new.fps.controller.mouse_sensitivity,
+            new.fps.controller.fov
+        ));
+    }
     if old.name_fa != new.name_fa || old.name_en != new.name_en {
         changed_fields.push(FieldChange {
             target_id: "project".into(),

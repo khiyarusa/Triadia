@@ -886,3 +886,18 @@ are blocked by the existing asset pipeline; every download/install records
 source, licence and SHA-256. Every mutating tool previews Diff, needs
 confirmation for agent actors, writes audit with tool + token cost, and Undo
 restores the exact prior hash.
+
+## Stage 22 amendment — FPS template tools
+
+| Tool id | fa / en name | Inputs | Outputs | Cost | Confirmation | Commands |
+|---|---|---|---|---|---|---|
+| `fps_create_template` | ساختن قالب اول‌شخص / Create FPS template | variant (waves/range) | variant, templateVersion, nodes, diff, undo | 18 | Broad | applyFpsTemplate |
+| `fps_configure_controller` | تنظیم کنترل اول‌شخص / Configure FPS controller | sensitivity?, fov?, invertY?, headBob?, touchControls? | controller, diff, undo | 8 | Broad | setFpsConfig |
+| `fps_configure_viewmodel` | تنظیم ویومدل و نشانه / Configure FPS viewmodel | sway?, adsStub?, muzzleFlash?, crosshairStyle? | viewmodel, crosshair, diff, undo | 8 | Broad | setFpsConfig |
+| `fps_update_template` | به‌روزرسانی نسخهٔ قالب FPS / Update FPS template version | none | templateVersion, diff, undo | 6 | Broad | updateFpsTemplate |
+
+Caps: sensitivity 0.1–10, FOV 50–120, ADS FOV 30–100, sway 0–2, wave size
+0–64 (weak enemy budget warning above preset cap), score goal 1–10000. Template
+apply replaces the scene and related combat/AI/state-UI/animation config in one
+transaction; Undo restores the exact prior hash. Version updates preserve all
+scene/config user edits and only append missing tutorial cards.

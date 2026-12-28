@@ -133,6 +133,10 @@ jobs:
         run: cargo run -p app-shell --example export_slice -- windows dist/export-windows
       - name: Export Android test APK
         run: cargo run -p app-shell --example export_slice -- android dist/export-android
+      - name: Export FPS template Windows build
+        run: cargo run -p app-shell --example export_slice -- fps-windows dist/export-fps-windows
+      - name: Export FPS template Android APK
+        run: cargo run -p app-shell --example export_slice -- fps-android dist/export-fps-android
       - uses: actions/upload-artifact@v4
         with:
           name: triadia-slice-windows
@@ -141,6 +145,14 @@ jobs:
         with:
           name: triadia-slice-android
           path: dist/export-android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: triadia-fps-windows
+          path: dist/export-fps-windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: triadia-fps-android
+          path: dist/export-fps-android
 
   windows-clean-run:
     name: Clean-machine Windows build run (no Godot installed)
@@ -151,16 +163,29 @@ jobs:
         with:
           name: triadia-slice-windows
           path: winbuild
+      - uses: actions/download-artifact@v4
+        with:
+          name: triadia-fps-windows
+          path: fpswinbuild
       - name: Run exported exe standalone
         shell: pwsh
         run: |
           $exe = Get-ChildItem -Path winbuild -Recurse -Filter *.exe | Where-Object { $_.Name -notlike "*console*" } | Select-Object -First 1
-          if (-not $exe) { throw "exported exe missing" }
-          Write-Host "Running $($exe.FullName)"
+          if (-not $exe) { throw "exported slice exe missing" }
+          Write-Host "Running slice $($exe.FullName)"
           $out = & $exe.FullName --headless --quit-after 40 2>&1 | Out-String
           Write-Host $out
-          if ($LASTEXITCODE -ne 0) { throw "exported build exited $LASTEXITCODE" }
-          if ($out -match "SCRIPT ERROR|ERROR:") { throw "exported build reported runtime errors" }
+          if ($LASTEXITCODE -ne 0) { throw "exported slice build exited $LASTEXITCODE" }
+          if ($out -match "SCRIPT ERROR|ERROR:") { throw "exported slice build reported runtime errors" }
+          $fpsExe = Get-ChildItem -Path fpswinbuild -Recurse -Filter *.exe | Where-Object { $_.Name -notlike "*console*" } | Select-Object -First 1
+          if (-not $fpsExe) { throw "exported FPS exe missing" }
+          Write-Host "Running FPS $($fpsExe.FullName)"
+          $fpsOut = & $fpsExe.FullName --headless --audio-driver Dummy -- --fps-test=1 2>&1 | Out-String
+          Write-Host $fpsOut
+          if ($LASTEXITCODE -ne 0) { throw "exported FPS build exited $LASTEXITCODE" }
+          if ($fpsOut -notmatch "TRIADIA_FPS_TEST_DONE") { throw "exported FPS self-test marker missing" }
+          if ($fpsOut -notmatch "TRIADIA_FPS_READY:template=fps-template-v1") { throw "exported FPS template marker missing" }
+          if ($fpsOut -match "SCRIPT ERROR|ERROR:") { throw "exported FPS build reported runtime errors" }
 
   windows-artifact:
     name: Windows app-shell artifact

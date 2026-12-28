@@ -2,6 +2,7 @@ use crate::ai::AiConfig;
 use crate::anim::AnimConfig;
 use crate::characters::CharacterConfig;
 use crate::combat::CombatConfig;
+use crate::fps::FpsConfig;
 use crate::state_ui::StateUiConfig;
 use crate::terrain::Terrain;
 use serde::{Deserialize, Serialize};
@@ -55,6 +56,9 @@ pub struct Project {
     /// Stage 21 character definitions, rigs and creator-lite outfits.
     #[serde(default, skip_serializing_if = "CharacterConfig::is_default")]
     pub characters: CharacterConfig,
+    /// Stage 22 first-person template controller, viewmodel and waves config.
+    #[serde(default, skip_serializing_if = "FpsConfig::is_default")]
+    pub fps: FpsConfig,
 }
 
 fn default_created_with() -> String {
@@ -83,6 +87,7 @@ impl Default for Project {
             combat: CombatConfig::default(),
             anim: AnimConfig::default(),
             characters: CharacterConfig::default(),
+            fps: FpsConfig::default(),
         }
     }
 }

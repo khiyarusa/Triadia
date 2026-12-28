@@ -216,6 +216,9 @@ impl Transaction {
                         | Command::CreateCharacter { .. }
                         | Command::UpdateCharacter { .. }
                         | Command::DeleteCharacter { .. }
+                        | Command::SetFpsConfig { .. }
+                        | Command::ApplyFpsTemplate { .. }
+                        | Command::UpdateFpsTemplate {}
                 ) || matches!(
                     c,
                     Command::AddBehaviorCard { behavior } | Command::SetBehaviorCard { behavior }
@@ -2167,6 +2170,82 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
             }
             inv.push(Command::UpdateCharacter { character: old });
             Ok(inv)
+        }
+        Command::SetFpsConfig { fps } => {
+            let old = std::mem::replace(&mut project.fps, fps.clone());
+            Ok(vec![Command::SetFpsConfig { fps: old }])
+        }
+        Command::ApplyFpsTemplate { variant } => {
+            if !ir::fps::FPS_VARIANTS.contains(&variant.as_str()) {
+                return Err(character_cmd_error(
+                    "FPS_TEMPLATE_VARIANT",
+                    &format!("حالت قالب FPS «{variant}» شناخته نشد."),
+                    &format!("FPS template variant \"{variant}\" is not recognised."),
+                ));
+            }
+            if project.scenes.is_empty() {
+                return Err(character_cmd_error(
+                    "NO_SCENE",
+                    "برای قالب FPS اول یک صحنه لازمه.",
+                    "The FPS template needs a scene first.",
+                ));
+            }
+            let scene_index = 0usize;
+            let scene_id = project.scenes[scene_index].id.clone();
+            let build = ir::fps::build_fps_template(&scene_id, &project.id, variant);
+            let old_scene = std::mem::replace(&mut project.scenes[scene_index], build.scene);
+            let old_behaviors = std::mem::take(&mut project.behaviors);
+            let old_combat = std::mem::replace(&mut project.combat, build.combat);
+            let old_ai = std::mem::replace(&mut project.ai, build.ai);
+            let old_state_ui = std::mem::replace(&mut project.state_ui, build.state_ui);
+            let old_anim = std::mem::replace(&mut project.anim, build.anim);
+            let old_fps = std::mem::replace(&mut project.fps, build.fps);
+            let old_origin = std::mem::replace(
+                &mut project.template_origin,
+                format!("fps-{variant}-v{}", ir::fps::FPS_TEMPLATE_VERSION),
+            );
+            Ok(vec![Command::RestoreFpsTemplateSnapshot {
+                scene_index,
+                scene: old_scene,
+                behaviors: old_behaviors,
+                combat: old_combat,
+                ai: old_ai,
+                state_ui: old_state_ui,
+                anim: old_anim,
+                fps: old_fps,
+                template_origin: old_origin,
+            }])
+        }
+        Command::UpdateFpsTemplate {} => {
+            let old = project.fps.clone();
+            let changes = ir::fps::upgrade_template_preserving_edits(project);
+            if changes.is_empty() {
+                return Ok(vec![]);
+            }
+            Ok(vec![Command::SetFpsConfig { fps: old }])
+        }
+        Command::RestoreFpsTemplateSnapshot {
+            scene_index,
+            scene,
+            behaviors,
+            combat,
+            ai,
+            state_ui,
+            anim,
+            fps,
+            template_origin,
+        } => {
+            if let Some(slot) = project.scenes.get_mut(*scene_index) {
+                *slot = scene.clone();
+            }
+            project.behaviors = behaviors.clone();
+            project.combat = combat.clone();
+            project.ai = ai.clone();
+            project.state_ui = state_ui.clone();
+            project.anim = anim.clone();
+            project.fps = fps.clone();
+            project.template_origin = template_origin.clone();
+            Ok(Vec::new())
         }
         Command::DeleteCharacter { character_id } => {
             let def = project

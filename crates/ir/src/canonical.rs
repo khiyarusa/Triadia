@@ -31,6 +31,7 @@ pub fn canonicalize_project(project: &Project) -> Project {
     out.anim.graphs.sort_by(|a, b| a.id.cmp(&b.id));
     out.characters.characters.sort_by(|a, b| a.id.cmp(&b.id));
     out.characters.rig_profiles.sort_by(|a, b| a.id.cmp(&b.id));
+    out.fps.tutorial_cards.sort_by(|a, b| a.id.cmp(&b.id));
     out
 }
 

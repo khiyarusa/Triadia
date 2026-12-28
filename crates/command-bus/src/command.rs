@@ -2,6 +2,7 @@ use ir::ai::{AiDifficulty, EnemyAgent, NavMeshConfig};
 use ir::anim::AnimConfig;
 use ir::characters::{CharacterConfig, CharacterDef};
 use ir::combat::CombatConfig;
+use ir::fps::FpsConfig;
 use ir::state_ui::{HudConfig, MenusConfig, SaveConfig, VariableDef};
 use ir::terrain::*;
 use ir::types::*;
@@ -237,6 +238,26 @@ pub enum Command {
     },
     DeleteCharacter {
         character_id: String,
+    },
+    // ---- Stage 22 first-person template ----
+    SetFpsConfig {
+        fps: FpsConfig,
+    },
+    ApplyFpsTemplate {
+        variant: String,
+    },
+    UpdateFpsTemplate {},
+    /// Internal exact snapshot inverse for ApplyFpsTemplate.
+    RestoreFpsTemplateSnapshot {
+        scene_index: usize,
+        scene: Scene,
+        behaviors: Vec<BehaviorDef>,
+        combat: CombatConfig,
+        ai: ir::ai::AiConfig,
+        state_ui: ir::state_ui::StateUiConfig,
+        anim: AnimConfig,
+        fps: FpsConfig,
+        template_origin: String,
     },
     InstallAsset {
         asset: AssetRef,
@@ -674,6 +695,10 @@ impl Command {
             Command::CreateCharacter { .. } => "createCharacter",
             Command::UpdateCharacter { .. } => "updateCharacter",
             Command::DeleteCharacter { .. } => "deleteCharacter",
+            Command::SetFpsConfig { .. } => "setFpsConfig",
+            Command::ApplyFpsTemplate { .. } => "applyFpsTemplate",
+            Command::UpdateFpsTemplate {} => "updateFpsTemplate",
+            Command::RestoreFpsTemplateSnapshot { .. } => "restoreFpsTemplateSnapshot",
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",
@@ -758,6 +783,7 @@ impl Command {
                 | Command::RemoveMaterialDef { .. }
                 | Command::RestoreMaterialDef { .. }
                 | Command::RestoreBehaviorExact { .. }
+                | Command::RestoreFpsTemplateSnapshot { .. }
         )
     }
 
@@ -1062,6 +1088,18 @@ impl Command {
             Command::DeleteCharacter { character_id } => Some((
                 format!("قراره شخصیت «{character_id}» و لباس‌های صحنه‌اش حذف بشن. مطمئنی؟"),
                 format!("This deletes character \"{character_id}\" and its scene outfit. Are you sure?"),
+            )),
+            Command::SetFpsConfig { .. } => Some((
+                "قراره تنظیمات کنترل، ویومدل، نشانه‌گذاری و موج‌های قالب FPS عوض بشن. مطمئنی؟".into(),
+                "This changes the FPS template controller, viewmodel, crosshair and wave settings. Are you sure?".into(),
+            )),
+            Command::ApplyFpsTemplate { variant } => Some((
+                format!("قراره صحنه با قالب اول‌شخص «{variant}» جایگزین بشه (یک تراکنش با Undo). مطمئنی؟"),
+                format!("This replaces the scene with the FPS template \"{variant}\" (one transaction, undoable). Are you sure?"),
+            )),
+            Command::UpdateFpsTemplate {} => Some((
+                "قراره نسخهٔ قالب FPS به‌روز بشه بدون اینکه ویرایش‌های تو عوض بشن. مطمئنی؟".into(),
+                "This updates the FPS template version without overwriting your edits. Are you sure?".into(),
             )),
 _ => None,
         }

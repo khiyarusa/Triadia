@@ -470,5 +470,7 @@ export const api = {
     payload: { assetId?: string; scaleFactor?: number; facingDeg?: number; profileId?: string; heightMeters?: number }
   ) => post<{ input: unknown; report: RigCheckReport; preset: string }>(`/api/projects/${id}/characters/rig-check`, payload),
   charactersBudgetReport: (id: string) =>
-    request<{ report: Record<string, unknown>; issues: ValidationIssue[]; hash: string }>(`/api/projects/${id}/characters/budget-report`)
+    request<{ report: Record<string, unknown>; issues: ValidationIssue[]; hash: string }>(`/api/projects/${id}/characters/budget-report`),
+  fpsLibrary: () => request<Record<string, unknown>>('/api/fps/library'),
+  fps: (id: string) => request<Record<string, unknown>>(`/api/projects/${id}/fps`)
 };

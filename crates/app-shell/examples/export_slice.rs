@@ -22,19 +22,45 @@ fn copy_dir(src: &std::path::Path, dst: &std::path::Path) -> std::io::Result<()>
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let target = args.get(1).cloned().unwrap_or_else(|| "windows".into());
+    let requested = args.get(1).cloned().unwrap_or_else(|| "windows".into());
     let out_dir = PathBuf::from(args.get(2).cloned().unwrap_or_else(|| "dist/export".into()));
-    let mut project = ir::slice_project("proj-ci-export", "برش نهایی", "Slice export");
+    let (target, fps) = match requested.as_str() {
+        "fps-windows" => ("windows", true),
+        "fps-android" => ("android", true),
+        "fps-linux" => ("linux", true),
+        other => (other, false),
+    };
+    let mut project = if fps {
+        let mut p = ir::slice_project("proj-ci-fps-export", "میدان تیراندازی", "FPS arena");
+        let build = ir::fps::build_fps_template(&p.scenes[0].id, &p.id, "waves");
+        p.scenes[0] = build.scene;
+        p.combat = build.combat;
+        p.ai = build.ai;
+        p.state_ui = build.state_ui;
+        p.anim = build.anim;
+        p.fps = build.fps;
+        p.behaviors.clear();
+        p.template_origin = format!("fps-waves-v{}", ir::fps::FPS_TEMPLATE_VERSION);
+        p
+    } else {
+        ir::slice_project("proj-ci-export", "برش نهایی", "Slice export")
+    };
     project.settings.preset = Preset::Weak;
-    project.settings.export.windows.name = "slice".into();
+    let base_name = if fps { "fps-arena" } else { "slice" };
+    let pkg = if fps {
+        "com.triadia.fpsarena"
+    } else {
+        "com.triadia.slice"
+    };
+    project.settings.export.windows.name = base_name.into();
     project.settings.export.windows.version = "0.1.0".into();
-    project.settings.export.android.name = "slice".into();
-    project.settings.export.android.package_id = "com.triadia.slice".into();
+    project.settings.export.android.name = base_name.into();
+    project.settings.export.android.package_id = pkg.into();
     project.settings.export.android.version = "0.1.0".into();
     let work = std::env::temp_dir().join(format!("triadia-ci-export-{}", std::process::id()));
     let _ = fs::remove_dir_all(&work);
     fs::create_dir_all(work.join("assets")).unwrap();
-    let job = start_export_job(project, work.clone(), &target);
+    let job = start_export_job(project, work.clone(), target);
     let snap = loop {
         let s = snapshot(&job);
         if s.status != "running" {

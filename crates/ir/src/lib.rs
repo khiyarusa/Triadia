@@ -9,6 +9,7 @@ pub mod canonical;
 pub mod cards;
 pub mod characters;
 pub mod combat;
+pub mod fps;
 pub mod gen;
 pub mod graphics;
 pub mod level;
@@ -31,6 +32,7 @@ pub use canonical::{
 pub use cards::*;
 pub use characters::*;
 pub use combat::*;
+pub use fps::*;
 pub use graphics::*;
 pub use level::*;
 pub use licence::{classify_licence, is_blocked_licence, LicenceVerdict};

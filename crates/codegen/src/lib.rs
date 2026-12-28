@@ -11,6 +11,7 @@ pub mod ai_script;
 pub mod anim_script;
 pub mod character_script;
 pub mod combat_script;
+pub mod fps_script;
 pub mod gdscript;
 pub mod godot;
 
@@ -185,6 +186,9 @@ fn build_project_godot(
     }
     if project.characters.is_active() {
         out.push_str("CharacterRuntime=\"*res://scripts/character_runtime.gd\"\n");
+    }
+    if project.fps.is_active() {
+        out.push_str("FpsRuntime=\"*res://scripts/fps_runtime.gd\"\n");
     }
     if ir::cards::has_card_stacks(project) {
         out.push_str("CardStacks=\"*res://scripts/card_stacks.gd\"\n");
@@ -673,6 +677,12 @@ pub fn generate_project(
             crate::character_script::character_runtime_script(project, &entity_paths).into_bytes(),
         );
     }
+    if project.fps.is_active() {
+        files.insert(
+            "scripts/fps_runtime.gd".into(),
+            crate::fps_script::fps_runtime_script(project, &entity_paths).into_bytes(),
+        );
+    }
 
     // Clean stale scene/asset files so regenerating from scratch matches.
     let scenes_dir = out_dir.join("scenes");
@@ -894,6 +904,21 @@ pub fn generate_project(
                 "sourceAssetId": p.source_asset_id,
                 "weightsNormalized": p.weights_normalized,
             })).collect::<Vec<_>>(),
+        });
+    }
+    if project.fps.is_active() {
+        mapping_json["fps"] = serde_json::json!({
+            "file": "res://scripts/fps_runtime.gd",
+            "templateId": project.fps.template_id,
+            "templateVersion": project.fps.template_version,
+            "variant": project.fps.variant,
+            "playerNodeId": project.fps.player_node_id,
+            "playerNodePath": entity_paths.get(&project.fps.player_node_id),
+            "controller": project.fps.controller,
+            "viewmodel": project.fps.viewmodel,
+            "crosshair": project.fps.crosshair,
+            "waves": project.fps.waves,
+            "tutorialCards": project.fps.tutorial_cards,
         });
     }
     let mapping_text = format!(

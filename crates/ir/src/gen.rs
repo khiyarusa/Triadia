@@ -258,6 +258,7 @@ pub fn project_strategy() -> impl Strategy<Value = Project> {
                 anim: Default::default(),
                 combat: Default::default(),
                 characters: Default::default(),
+                fps: Default::default(),
             }
         })
 }

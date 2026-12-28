@@ -264,6 +264,7 @@ export interface Project {
   combat?: CombatConfig;
   anim?: AnimConfig;
   characters?: CharacterConfig;
+  fps?: FpsConfig;
 }
 
 
@@ -596,6 +597,67 @@ export interface RigCheckReport {
   suggestedFacingDeg: number;
   maxBones: number;
   maxTriangles: number;
+}
+
+export interface FpsController {
+  mouseSensitivity: number;
+  fov: number;
+  invertY: boolean;
+  headBob: boolean;
+  headBobAmount: number;
+  sprintMultiplier: number;
+  crouchHeight: number;
+  standHeight: number;
+  leanStub: boolean;
+  footstepHooks: boolean;
+  controllerSupport: boolean;
+  touchControls: boolean;
+}
+export interface FpsViewmodel {
+  sway: number;
+  adsStub: boolean;
+  adsFov: number;
+  muzzleFlash: boolean;
+  reloadHooks: boolean;
+  offset: [number, number, number];
+}
+export interface FpsCrosshair {
+  style: string;
+  size: number;
+  gap: number;
+  color: string;
+  opacity: number;
+  hitMarker: boolean;
+}
+export interface FpsWaves {
+  mode: string;
+  enabled: boolean;
+  waveSize: number;
+  totalWaves: number;
+  spawnIntervalSecs: number;
+  targetCount: number;
+  targetDistance: number;
+  scoreGoal: number;
+}
+export interface FpsTutorialCard {
+  id: string;
+  titleFa: string;
+  titleEn: string;
+  bodyFa: string;
+  bodyEn: string;
+  targetNodeId?: string | null;
+  tag: string;
+}
+export interface FpsConfig {
+  templateId: string;
+  templateVersion: number;
+  variant: string;
+  playerNodeId: string;
+  controller: FpsController;
+  viewmodel: FpsViewmodel;
+  crosshair: FpsCrosshair;
+  waves: FpsWaves;
+  tutorialCards: FpsTutorialCard[];
 }
 
 export interface ValidationIssue {

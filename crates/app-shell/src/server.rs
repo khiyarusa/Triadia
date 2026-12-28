@@ -256,6 +256,11 @@ fn handle(mut request: Request, state: &AppState) {
         return;
     }
 
+    if method == Method::Get && path == "/api/fps/library" {
+        respond_json(request, 200, &ir::fps::fps_library());
+        return;
+    }
+
     if method == Method::Get && path == "/api/ai/library" {
         respond_json(request, 200, &ir::ai::ai_library());
         return;
@@ -781,6 +786,35 @@ fn handle(mut request: Request, state: &AppState) {
                             "issues": issues,
                             "presetFps": ir::anim::animation_fps_for_preset(project.settings.preset),
                             "budget": ir::anim::animated_character_budget(project.settings.preset),
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Get && action == "fps" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let issues: Vec<_> = ir::validate_project(&project)
+                        .into_iter()
+                        .filter(|i| i.code.starts_with("FPS_"))
+                        .collect();
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "config": project.fps,
+                            "library": ir::fps::fps_library(),
+                            "issues": issues,
+                            "preset": ir::validate::preset_name_en(project.settings.preset),
+                            "templateActive": project.fps.is_active(),
+                            "templateHash": ir::fps::template_snapshot_hash(&project),
+                            "nodeCount": project.scenes.first().map(|s| s.nodes.len()).unwrap_or(0),
                             "hash": bus.project_hash(),
                         }),
                     );
@@ -2799,6 +2833,10 @@ fn handle(mut request: Request, state: &AppState) {
                 .get("animDemo")
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
+            let fps_demo = body
+                .get("fpsDemo")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
             let actor: Actor = body
                 .get("actor")
                 .cloned()
@@ -2857,6 +2895,9 @@ fn handle(mut request: Request, state: &AppState) {
             }
             if anim_demo {
                 user_args.push("--anim-demo".into());
+            }
+            if fps_demo {
+                user_args.push("--fps-demo=1".into());
             }
             let replay_path = project_dir.join(".triadia/play/replay.jsonl");
             match crate::play::spawn_play(
