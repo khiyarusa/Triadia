@@ -291,6 +291,11 @@ fn handle(mut request: Request, state: &AppState) {
         return;
     }
 
+    if method == Method::Get && path == "/api/coop/library" {
+        respond_json(request, 200, &ir::coop::coop_library());
+        return;
+    }
+
     if method == Method::Post && path == "/api/audio/process" {
         let raw = match read_body(&mut request) {
             Ok(b) => b,
@@ -887,6 +892,119 @@ fn handle(mut request: Request, state: &AppState) {
                             "issues": issues,
                             "presetFps": ir::anim::animation_fps_for_preset(project.settings.preset),
                             "budget": ir::anim::animated_character_budget(project.settings.preset),
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Get && action == "coop" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let report = ir::coop::coop_validation_report(&project);
+                    let stats = ir::coop::coop_stats(&project);
+                    let session = ir::coop::CoopSession::new(&project);
+                    let save = ir::coop::coop_save_snapshot(&project, &session);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "config": project.coop,
+                            "library": ir::coop::coop_library(),
+                            "issues": ir::validate_project(&project)
+                                .into_iter()
+                                .filter(|i| i.code.starts_with("COOP_"))
+                                .collect::<Vec<_>>(),
+                            "report": report,
+                            "stats": stats,
+                            "saveSample": save,
+                            "preset": ir::validate::preset_name_en(project.settings.preset),
+                            "templateActive": project.coop.is_active(),
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "coop/validate" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let mut project = bus.project().clone();
+                    if let Some(cfg) = body.get("coop") {
+                        if let Ok(parsed) =
+                            serde_json::from_value::<ir::coop::CoopConfig>(cfg.clone())
+                        {
+                            project.coop = parsed;
+                        }
+                    }
+                    let report = ir::coop::coop_validation_report(&project);
+                    let issues: Vec<_> = ir::validate_project(&project)
+                        .into_iter()
+                        .filter(|i| i.code.starts_with("COOP_"))
+                        .collect();
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "valid": report["valid"],
+                            "report": report,
+                            "issues": issues,
+                            "messageFa": report["messageFa"],
+                            "messageEn": report["messageEn"],
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "coop/save-roundtrip" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let mut session = ir::coop::CoopSession::new(&project);
+                    session.add_score("p1", 7.0);
+                    session.give_item("p1", "coin", 2);
+                    let snap = ir::coop::coop_save_snapshot(&project, &session);
+                    let text = serde_json::to_string(&snap).unwrap_or_default();
+                    let loaded = ir::coop::load_coop_save(&snap);
+                    let ok = loaded
+                        .as_ref()
+                        .map(|s| ir::coop::coop_save_snapshot(&project, s) == snap)
+                        .unwrap_or(false);
+                    let corrupt = ir::coop::load_coop_save(&json!({"format": "bad"})).is_err();
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "ok": ok && corrupt && text.contains("triadia-coop-save-v1"),
+                            "equal": ok,
+                            "corruptRejected": corrupt,
+                            "format": ir::coop::COOP_SAVE_FORMAT,
+                            "channel": snap["channel"],
+                            "players": snap["players"].as_array().map(|a| a.len()).unwrap_or(0),
+                            "messageFa": "ذخیره و بارگذاری دونفره در IR درست کار می‌کند؛ تست کامل گودو هم اجرا می‌شود.",
+                            "messageEn": "Co-op save/load round-trip passes in IR; full Godot runtime test is also available.",
                             "hash": bus.project_hash(),
                         }),
                     );

@@ -1,0 +1,37 @@
+{
+  "hash": "0775c435a1100d7cb99d97acc07ce39c3b3391a601ba7863e54255971c3cd1ec",
+  "issues": [],
+  "messageEn": "Co-op setup is valid; slots, devices, camera, HUD and rules were checked.",
+  "messageFa": "تنظیمات دونفره سالم‌اند؛ جای بازیکن‌ها، دستگاه‌ها، دوربین، HUD و قوانین بررسی شدند.",
+  "report": {
+    "dropoutPreservesRemaining": true,
+    "issues": [],
+    "messageEn": "Co-op setup is valid; slots, devices, camera, HUD and rules were checked.",
+    "messageFa": "تنظیمات دونفره سالم‌اند؛ جای بازیکن‌ها، دستگاه‌ها، دوربین، HUD و قوانین بررسی شدند.",
+    "stats": {
+      "budget": {
+        "maxAudioListeners": 1,
+        "maxHudMarkers": 2,
+        "maxLightsPerPlayer": 0,
+        "maxPlayers": 2,
+        "maxSlots": 2,
+        "maxSplitViewports": 2,
+        "preferSharedCamera": true,
+        "splitFrameCostMultiplier": 2
+      },
+      "frameCostMultiplier": 1,
+      "hudMarkers": 2,
+      "mode": "shared",
+      "over": [],
+      "players": 2,
+      "preset": "weak",
+      "slots": 2,
+      "splitViewports": 1,
+      "weakGuidanceEn": "Weak preset is happy with the shared camera and distance leash.",
+      "weakGuidanceFa": "حالت سبک با دوربین مشترک و بند فاصله سازگاره.",
+      "withinBudget": true
+    },
+    "valid": true
+  },
+  "valid": true
+}

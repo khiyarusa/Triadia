@@ -476,6 +476,12 @@ export const api = {
   fps: (id: string) => request<Record<string, unknown>>(`/api/projects/${id}/fps`),
   racingLibrary: () => request<Record<string, unknown>>('/api/racing/library'),
   racing: (id: string) => request<Record<string, unknown>>(`/api/projects/${id}/racing`),
+  coopLibrary: () => request<Record<string, unknown>>('/api/coop/library'),
+  coop: (id: string) => request<{ config: import('./types').CoopConfig; library: Record<string, unknown>; issues: import('./types').ValidationIssue[]; report: Record<string, unknown>; stats: import('./types').CoopStats; saveSample: Record<string, unknown>; preset: string; templateActive: boolean; hash: string }>(`/api/projects/${id}/coop`),
+  coopValidate: (id: string, payload?: { coop?: unknown }) =>
+    post<{ valid: boolean; report: Record<string, unknown>; issues: import('./types').ValidationIssue[]; messageFa: string; messageEn: string; hash: string }>(`/api/projects/${id}/coop/validate`, payload ?? {}),
+  coopSaveRoundtrip: (id: string) =>
+    post<{ ok: boolean; equal: boolean; corruptRejected: boolean; format: string; channel: string; players: number; messageFa: string; messageEn: string; hash: string }>(`/api/projects/${id}/coop/save-roundtrip`, {}),
   cutsceneLibrary: () => request<Record<string, unknown>>('/api/cutscene/library'),
   cutscene: (id: string) => request<{ config: import('./types').CutsceneConfig; library: Record<string, unknown>; issues: import('./types').ValidationIssue[]; stats: import('./types').CutsceneStats; report: Record<string, unknown>; preset: string; templateActive: boolean; hash: string }>(`/api/projects/${id}/cutscene`),
   cutsceneValidate: (id: string, payload?: { cutscene?: unknown }) =>

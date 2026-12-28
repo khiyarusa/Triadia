@@ -13,6 +13,7 @@ pub mod anim_script;
 pub mod audio_script;
 pub mod character_script;
 pub mod combat_script;
+pub mod coop_script;
 pub mod cutscene_script;
 pub mod fps_script;
 pub mod gdscript;
@@ -213,6 +214,9 @@ fn build_project_godot(
     }
     if project.cutscene.is_active() {
         out.push_str("CutsceneRuntime=\"*res://scripts/cutscene_runtime.gd\"\n");
+    }
+    if project.coop.is_active() {
+        out.push_str("CoopRuntime=\"*res://scripts/coop_runtime.gd\"\n");
     }
     if ir::cards::has_card_stacks(project) {
         out.push_str("CardStacks=\"*res://scripts/card_stacks.gd\"\n");
@@ -752,6 +756,12 @@ pub fn generate_project(
             crate::cutscene_script::cutscene_runtime_script(project, &entity_paths).into_bytes(),
         );
     }
+    if project.coop.is_active() {
+        files.insert(
+            "scripts/coop_runtime.gd".into(),
+            crate::coop_script::coop_runtime_script(project, &entity_paths).into_bytes(),
+        );
+    }
 
     // Clean stale scene/asset files so regenerating from scratch matches.
     let scenes_dir = out_dir.join("scenes");
@@ -1159,6 +1169,42 @@ pub fn generate_project(
                 "skipHashEqual": ir::cutscene::cutscene_end_state_hash(project, &c.id, &std::collections::BTreeMap::new(), true)
                     == ir::cutscene::cutscene_end_state_hash(project, &c.id, &std::collections::BTreeMap::new(), false),
             })).collect::<Vec<_>>(),
+        });
+    }
+    if project.coop.is_active() {
+        let coop_stats = ir::coop::coop_stats(project);
+        let mut coop_session = ir::coop::CoopSession::new(project);
+        let coop_drop_before = coop_session.players_subset_hash(Some("p2"));
+        coop_session.leave_player("p2");
+        let coop_drop_after = coop_session.players_subset_hash(Some("p2"));
+        mapping_json["coop"] = serde_json::json!({
+            "runtimeFile": "res://scripts/coop_runtime.gd",
+            "templateId": project.coop.template_id,
+            "templateVersion": project.coop.template_version,
+            "variant": project.coop.variant,
+            "mode": project.coop.mode,
+            "slots": project.coop.slots.iter().map(|s| serde_json::json!({
+                "id": s.id,
+                "playerIndex": s.player_index,
+                "nodeId": s.node_id,
+                "nodePath": entity_paths.get(&s.node_id),
+                "spawnNodeId": s.spawn_node_id,
+                "device": s.input.device,
+                "gamepadId": s.input.gamepad_id,
+                "color": s.color,
+                "markerShape": s.marker_shape,
+                "shakeEnabled": s.shake_enabled,
+                "keyboardBindings": s.input.keyboard_bindings,
+            })).collect::<Vec<_>>(),
+            "camera": project.coop.camera,
+            "hud": project.coop.hud,
+            "rules": project.coop.rules,
+            "input": project.coop.input,
+            "audio": project.coop.audio,
+            "saveFormat": ir::coop::COOP_SAVE_FORMAT,
+            "onlineMultiplayer": project.coop.online_multiplayer,
+            "stats": coop_stats,
+            "dropoutPreservesRemaining": coop_drop_before == coop_drop_after,
         });
     }
     let mapping_text = format!(

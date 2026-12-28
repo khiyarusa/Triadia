@@ -1,0 +1,137 @@
+{
+  "accessibility": {
+    "colorblindMarkers": true,
+    "independentShake": true,
+    "markerShapes": [
+      "circle",
+      "triangle"
+    ]
+  },
+  "actions": [
+    "move_forward",
+    "move_back",
+    "move_left",
+    "move_right",
+    "jump",
+    "run"
+  ],
+  "budgets": {
+    "balanced": {
+      "maxAudioListeners": 1,
+      "maxHudMarkers": 2,
+      "maxLightsPerPlayer": 1,
+      "maxPlayers": 2,
+      "maxSlots": 2,
+      "maxSplitViewports": 2,
+      "preferSharedCamera": false,
+      "splitFrameCostMultiplier": 1.8
+    },
+    "ultra": {
+      "maxAudioListeners": 1,
+      "maxHudMarkers": 2,
+      "maxLightsPerPlayer": 2,
+      "maxPlayers": 2,
+      "maxSlots": 2,
+      "maxSplitViewports": 2,
+      "preferSharedCamera": false,
+      "splitFrameCostMultiplier": 1.6
+    },
+    "weak": {
+      "maxAudioListeners": 1,
+      "maxHudMarkers": 2,
+      "maxLightsPerPlayer": 0,
+      "maxPlayers": 2,
+      "maxSlots": 2,
+      "maxSplitViewports": 2,
+      "preferSharedCamera": true,
+      "splitFrameCostMultiplier": 2
+    }
+  },
+  "cameraModes": [
+    "shared_leash",
+    "split_follow",
+    "fixed"
+  ],
+  "devices": [
+    "keyboard",
+    "gamepad",
+    "touch_left",
+    "touch_right"
+  ],
+  "disconnectRules": [
+    "drop_to_single",
+    "pause",
+    "keep_slot"
+  ],
+  "edgeCases": {
+    "deviceUnplugged": "Disconnect behavior drop_to_single/pause/keep_slot; P2 falls back to keyboard arrows if configured.",
+    "p2LeavesMidLevel": "Remaining player state hash stays equal; camera falls back to shared/single and HUD hides P2.",
+    "pauseOwnership": "pause_owner host means only P1 can pause; any allows either player."
+  },
+  "godotMapping": {
+    "audio": "Single AudioListener3D policy shared_mix/focus_p1/focus_active",
+    "hud": "Per-player CanvasLayer labels with colourblind-safe shape marker and player number text",
+    "players": "Two CharacterBody3D nodes driven by CoopRuntime with separate InputMap actions p1_* and p2_*",
+    "save": "triadia-coop-save-v1 JSON channel with per-player score/health/inventory/position",
+    "shared": "Single Camera3D framing weighted midpoint with separation zoom clamp and leash radius",
+    "split": "SubViewportContainer + SubViewport(shared world_3d) + Camera3D per player"
+  },
+  "hudAnchors": [
+    "top_left",
+    "top_right",
+    "bottom_left",
+    "bottom_right"
+  ],
+  "listenerPolicies": [
+    "shared_mix",
+    "focus_p1",
+    "focus_active"
+  ],
+  "markerShapes": [
+    "circle",
+    "triangle"
+  ],
+  "modes": [
+    "shared",
+    "split"
+  ],
+  "onlineMultiplayer": false,
+  "pauseOwners": [
+    "host",
+    "any"
+  ],
+  "reviveModes": [
+    "instant",
+    "teammate",
+    "timer"
+  ],
+  "saveFormat": "triadia-coop-save-v1",
+  "scoreModes": [
+    "shared",
+    "individual",
+    "competitive"
+  ],
+  "splitOrientations": [
+    "horizontal",
+    "vertical",
+    "dynamic"
+  ],
+  "templateId": "coop-showcase-v1",
+  "templateVersion": 1,
+  "variants": [
+    {
+      "id": "platformer",
+      "nameEn": "Platformer co-op",
+      "nameFa": "پلتفرمر دونفره",
+      "summaryEn": "Arena with three platforms, two players, shared camera leash 9 m, separate HUD, teammate revive and shared inventory.",
+      "summaryFa": "میدان با سه سکو، دو بازیکن، دوربین مشترک با بند ۹ متری، HUD جدا، زنده‌کردن هم‌تیمی و کیف مشترک."
+    },
+    {
+      "id": "third_person",
+      "nameEn": "Third-person co-op",
+      "nameFa": "سه‌بعدی دونفره",
+      "summaryEn": "Open arena with horizontal split-screen, per-player follow camera and individual score.",
+      "summaryFa": "میدان باز با دونمای افقی، دوربین دنبال‌کنندهٔ هر بازیکن و امتیاز جداگانه."
+    }
+  ]
+}

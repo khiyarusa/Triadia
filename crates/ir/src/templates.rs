@@ -558,6 +558,7 @@ pub fn slice_project(id: &str, name_fa: &str, name_en: &str) -> Project {
         vfx: Default::default(),
         audio: Default::default(),
         cutscene: Default::default(),
+        coop: Default::default(),
     }
 }
 
@@ -600,6 +601,7 @@ pub fn blank_project(id: &str, name_fa: &str, name_en: &str) -> Project {
         vfx: Default::default(),
         audio: Default::default(),
         cutscene: Default::default(),
+        coop: Default::default(),
     }
 }
 

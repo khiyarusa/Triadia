@@ -4,6 +4,7 @@ use ir::anim::AnimConfig;
 use ir::audio::AudioConfig;
 use ir::characters::{CharacterConfig, CharacterDef};
 use ir::combat::CombatConfig;
+use ir::coop::CoopConfig;
 use ir::cutscene::CutsceneConfig;
 use ir::fps::FpsConfig;
 use ir::platformer::PlatformerConfig;
@@ -422,6 +423,43 @@ pub enum Command {
         audio: AudioConfig,
         cutscene: CutsceneConfig,
         template_origin: String,
+    },
+    // ---- Stage 29 local co-op: slots, camera, HUD, rules ----
+    SetCoopConfig {
+        coop: CoopConfig,
+    },
+    ApplyCoopTemplate {
+        variant: String,
+        #[serde(default)]
+        seed: Option<u64>,
+    },
+    ConvertSceneToCoop {
+        mode: String,
+    },
+    UpdateCoopTemplate {},
+    RestoreCoopTemplateSnapshot {
+        scene_index: usize,
+        scene: Scene,
+        behaviors: Vec<BehaviorDef>,
+        combat: CombatConfig,
+        ai: ir::ai::AiConfig,
+        state_ui: ir::state_ui::StateUiConfig,
+        anim: AnimConfig,
+        characters: ir::characters::CharacterConfig,
+        fps: FpsConfig,
+        racing: RacingConfig,
+        adventure: ir::adventure::AdventureConfig,
+        platformer: PlatformerConfig,
+        vfx: VfxConfig,
+        audio: AudioConfig,
+        cutscene: CutsceneConfig,
+        coop: CoopConfig,
+        template_origin: String,
+    },
+    RestoreCoopConvertSnapshot {
+        scene_index: usize,
+        scene: Scene,
+        coop: CoopConfig,
     },
     InstallAsset {
         asset: AssetRef,
@@ -890,6 +928,12 @@ impl Command {
             Command::BuildCutsceneFromDescription { .. } => "buildCutsceneFromDescription",
             Command::UpdateCutsceneTemplate {} => "updateCutsceneTemplate",
             Command::RestoreCutsceneTemplateSnapshot { .. } => "restoreCutsceneTemplateSnapshot",
+            Command::SetCoopConfig { .. } => "setCoopConfig",
+            Command::ApplyCoopTemplate { .. } => "applyCoopTemplate",
+            Command::ConvertSceneToCoop { .. } => "convertSceneToCoop",
+            Command::UpdateCoopTemplate {} => "updateCoopTemplate",
+            Command::RestoreCoopTemplateSnapshot { .. } => "restoreCoopTemplateSnapshot",
+            Command::RestoreCoopConvertSnapshot { .. } => "restoreCoopConvertSnapshot",
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",
@@ -981,6 +1025,8 @@ impl Command {
                 | Command::RestoreVfxTemplateSnapshot { .. }
                 | Command::RestoreAudioTemplateSnapshot { .. }
                 | Command::RestoreCutsceneTemplateSnapshot { .. }
+                | Command::RestoreCoopTemplateSnapshot { .. }
+                | Command::RestoreCoopConvertSnapshot { .. }
         )
     }
 
@@ -1373,6 +1419,22 @@ impl Command {
             Command::UpdateCutsceneTemplate {} => Some((
                 "قراره نسخهٔ قالب صحنهٔ سینمایی به‌روز بشه بدون اینکه ویرایش‌های تو عوض بشن. مطمئنی؟".into(),
                 "This updates the cutscene template version without overwriting your edits. Are you sure?".into(),
+            )),
+            Command::SetCoopConfig { .. } => Some((
+                "قراره جای بازیکن‌ها، دستگاه‌ها، دوربین دونفره، HUD یا قوانین بازی عوض بشن. مطمئنی؟".into(),
+                "This changes co-op player slots, devices, camera, HUD or game rules. Are you sure?".into(),
+            )),
+            Command::ApplyCoopTemplate { variant, .. } => Some((
+                format!("قراره صحنه با قالب دونفرهٔ «{variant}» جایگزین بشه (یک تراکنش با Undo). مطمئنی؟"),
+                format!("This replaces the scene with the co-op template \"{variant}\" (one undoable transaction). Are you sure?"),
+            )),
+            Command::ConvertSceneToCoop { .. } => Some((
+                "قراره صحنهٔ فعلی به دونفرهٔ محلی تبدیل بشه و بازیکن دوم اضافه بشه. مطمئنی؟".into(),
+                "This converts the current scene to local co-op and adds a second player. Are you sure?".into(),
+            )),
+            Command::UpdateCoopTemplate {} => Some((
+                "قراره نسخهٔ قالب دونفره به‌روز بشه بدون اینکه ویرایش‌های تو عوض بشن. مطمئنی؟".into(),
+                "This updates the co-op template version without overwriting your edits. Are you sure?".into(),
             )),
 _ => None,
         }

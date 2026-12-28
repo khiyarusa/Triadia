@@ -85,6 +85,9 @@ pub struct Project {
         skip_serializing_if = "crate::cutscene::CutsceneConfig::is_default"
     )]
     pub cutscene: crate::cutscene::CutsceneConfig,
+    /// Stage 29 local co-op slots, camera, HUD, rules and budgets.
+    #[serde(default, skip_serializing_if = "crate::coop::CoopConfig::is_default")]
+    pub coop: crate::coop::CoopConfig,
 }
 
 fn default_created_with() -> String {
@@ -120,6 +123,7 @@ impl Default for Project {
             vfx: VfxConfig::default(),
             audio: AudioConfig::default(),
             cutscene: crate::cutscene::CutsceneConfig::default(),
+            coop: crate::coop::CoopConfig::default(),
         }
     }
 }

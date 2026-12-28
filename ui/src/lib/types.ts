@@ -314,6 +314,16 @@ export interface CutsceneConfig { templateId?: string; templateVersion: number; 
 export interface CutsceneBudget { maxCutscenes: number; maxTracksPerCutscene: number; maxKeyframesPerCutscene: number; maxShotsPerCutscene: number; maxDurationSecs: number; maxPreloadItems: number; maxActiveDialogues: number; }
 export interface CutsceneStats { preset: string; cutsceneCount: number; trackCount: number; keyframeCount: number; shotCount: number; preloadCount: number; maxDurationSecs: number; budget: CutsceneBudget; withinBudget: boolean; over: string[]; }
 
+export interface CoopInputBinding { device: string; gamepadId: number; gamepadEnabled: boolean; touchSide: string; deadzone: number; keyboardBindings: Record<string, string>; }
+export interface CoopSlot { id: string; playerIndex: number; nameFa: string; nameEn: string; nodeId: string; spawnNodeId: string; input: CoopInputBinding; enabled: boolean; joinedDefault: boolean; color: string; markerShape: string; shakeEnabled: boolean; respawnDelaySecs: number; lives: number; cameraWeight: number; hudVisible: boolean; }
+export interface CoopCamera { mode: string; splitOrientation: string; sharedLeashRadius: number; sharedMinDistance: number; smoothing: number; splitGap: number; zoomWithSeparation: boolean; }
+export interface CoopHud { perPlayer: boolean; p1Anchor: string; p2Anchor: string; scoreMode: string; colorblindMarkers: boolean; independentShake: boolean; showPlayerNumberText: boolean; }
+export interface CoopRules { revive: boolean; reviveMode: string; reviveSeconds: number; reviveHealth: number; sharedInventory: boolean; friendlyFire: boolean; scoreMode: string; downedTimeoutSecs: number; }
+export interface CoopInputConfig { pressToJoin: boolean; joinAction: string; p1Device: string; p2Device: string; disconnectBehavior: string; pauseOwner: string; }
+export interface CoopAudioConfig { listenerPolicy: string; perPlayerIndicators: boolean; }
+export interface CoopConfig { templateId?: string; templateVersion: number; variant?: string; maxPlayers: number; mode: string; slots: CoopSlot[]; camera: CoopCamera; hud: CoopHud; rules: CoopRules; input: CoopInputConfig; audio: CoopAudioConfig; coopSaveChannel: string; onlineMultiplayer: boolean; }
+export interface CoopStats { preset: string; mode: string; players: number; slots: number; splitViewports: number; hudMarkers: number; frameCostMultiplier: number; budget: { maxPlayers: number; maxSlots: number; maxSplitViewports: number; maxHudMarkers: number; maxAudioListeners: number; maxLightsPerPlayer: number; splitFrameCostMultiplier: number; preferSharedCamera: boolean }; withinBudget: boolean; over: string[]; weakGuidanceFa: string; weakGuidanceEn: string; }
+
 export interface Project {
   irVersion: number;
   id: string;
@@ -341,6 +351,7 @@ export interface Project {
   vfx?: VfxConfig;
   audio?: AudioConfig;
   cutscene?: CutsceneConfig;
+  coop?: CoopConfig;
 }
 
 

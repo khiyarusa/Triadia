@@ -1231,6 +1231,47 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
             new.audio.buses.len()
         ));
     }
+    if old.coop != new.coop {
+        let slots = new.coop.slots.len();
+        let devices: Vec<String> = new
+            .coop
+            .slots
+            .iter()
+            .map(|s| format!("{}:{}", s.id, s.input.device))
+            .collect();
+        changed_fields.push(FieldChange {
+            target_id: "coop".into(),
+            target_name: "coop".into(),
+            field: "coop".into(),
+            old: json_val(&old.coop),
+            new: json_val(&new.coop),
+            label_fa: "دونفره".into(),
+            label_en: "Co-op".into(),
+        });
+        human_fa.push(format!(
+            "تنظیمات دونفره عوض می‌شن (نسخهٔ {}، {} جای بازیکن، حالت {}، دوربین {})",
+            fa_number(new.coop.template_version),
+            fa_number(slots as u32),
+            if new.coop.mode.is_empty() {
+                "shared"
+            } else {
+                new.coop.mode.as_str()
+            },
+            new.coop.camera.mode
+        ));
+        human_en.push(format!(
+            "Co-op settings change (version {}, {} player slot(s), mode {}, camera {})",
+            new.coop.template_version,
+            slots,
+            if new.coop.mode.is_empty() {
+                "shared"
+            } else {
+                new.coop.mode.as_str()
+            },
+            new.coop.camera.mode
+        ));
+        let _ = devices;
+    }
     if old.cutscene != new.cutscene {
         let shots: usize = new.cutscene.cutscenes.iter().map(|c| c.shots.len()).sum();
         let tracks: usize = new.cutscene.cutscenes.iter().map(|c| c.tracks.len()).sum();

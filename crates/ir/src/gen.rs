@@ -265,6 +265,7 @@ pub fn project_strategy() -> impl Strategy<Value = Project> {
                 vfx: Default::default(),
                 audio: Default::default(),
                 cutscene: Default::default(),
+                coop: Default::default(),
             }
         })
 }

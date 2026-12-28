@@ -238,6 +238,10 @@ impl Transaction {
                         | Command::ApplyCutsceneTemplate { .. }
                         | Command::BuildCutsceneFromDescription { .. }
                         | Command::UpdateCutsceneTemplate {}
+                        | Command::SetCoopConfig { .. }
+                        | Command::ApplyCoopTemplate { .. }
+                        | Command::ConvertSceneToCoop { .. }
+                        | Command::UpdateCoopTemplate {}
                 ) || matches!(
                     c,
                     Command::AddBehaviorCard { behavior } | Command::SetBehaviorCard { behavior }
@@ -2694,6 +2698,161 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
                 return Ok(vec![]);
             }
             Ok(vec![Command::SetAudioConfig { audio: old }])
+        }
+        Command::SetCoopConfig { coop } => {
+            let old = std::mem::replace(&mut project.coop, coop.clone());
+            Ok(vec![Command::SetCoopConfig { coop: old }])
+        }
+        Command::ApplyCoopTemplate { variant, seed } => {
+            let norm = if variant == "third_person" {
+                "third_person"
+            } else if variant == "platformer" || variant.is_empty() {
+                "platformer"
+            } else {
+                return Err(character_cmd_error(
+                    "COOP_TEMPLATE_VARIANT",
+                    &format!("حالت قالب دونفرهٔ «{variant}» شناخته نشد."),
+                    &format!("Co-op template variant \"{variant}\" is not recognised."),
+                ));
+            };
+            if project.scenes.is_empty() {
+                return Err(character_cmd_error(
+                    "NO_SCENE",
+                    "برای قالب دونفره اول یک صحنه لازمه.",
+                    "The co-op template needs a scene first.",
+                ));
+            }
+            let scene_index = 0usize;
+            let scene_id = project.scenes[scene_index].id.clone();
+            let build =
+                ir::coop::build_coop_template(&scene_id, &project.id, norm, seed.unwrap_or(29));
+            let old_scene = std::mem::replace(&mut project.scenes[scene_index], build.scene);
+            let old_behaviors = std::mem::take(&mut project.behaviors);
+            let old_combat = std::mem::take(&mut project.combat);
+            let old_ai = std::mem::take(&mut project.ai);
+            let old_state_ui = std::mem::replace(&mut project.state_ui, build.state_ui);
+            let old_anim = std::mem::take(&mut project.anim);
+            let old_characters = std::mem::take(&mut project.characters);
+            let old_fps = std::mem::take(&mut project.fps);
+            let old_racing = std::mem::take(&mut project.racing);
+            let old_adventure = std::mem::take(&mut project.adventure);
+            let old_platformer = std::mem::take(&mut project.platformer);
+            let old_vfx = std::mem::take(&mut project.vfx);
+            let old_audio = std::mem::take(&mut project.audio);
+            let old_cutscene = std::mem::take(&mut project.cutscene);
+            let old_coop = std::mem::replace(&mut project.coop, build.coop);
+            let old_origin = std::mem::replace(
+                &mut project.template_origin,
+                format!("coop-{norm}-v{}", ir::coop::COOP_TEMPLATE_VERSION),
+            );
+            Ok(vec![Command::RestoreCoopTemplateSnapshot {
+                scene_index,
+                scene: old_scene,
+                behaviors: old_behaviors,
+                combat: old_combat,
+                ai: old_ai,
+                state_ui: old_state_ui,
+                anim: old_anim,
+                characters: old_characters,
+                fps: old_fps,
+                racing: old_racing,
+                adventure: old_adventure,
+                platformer: old_platformer,
+                vfx: old_vfx,
+                audio: old_audio,
+                cutscene: old_cutscene,
+                coop: old_coop,
+                template_origin: old_origin,
+            }])
+        }
+        Command::ConvertSceneToCoop { mode } => {
+            let conv = ir::coop::convert_scene_to_coop(project, mode).map_err(|(fa, en)| {
+                let code = if en.contains("No player Character") {
+                    "COOP_NO_PLAYER"
+                } else {
+                    "COOP_CONVERT"
+                };
+                character_cmd_error(code, &fa, &en)
+            })?;
+            if project.scenes.is_empty() {
+                return Err(character_cmd_error(
+                    "NO_SCENE",
+                    "برای تبدیل به دونفره اول یک صحنه لازمه.",
+                    "A scene is needed before converting to co-op.",
+                ));
+            }
+            let scene_index = 0usize;
+            let old_scene = std::mem::replace(&mut project.scenes[scene_index], conv.scene);
+            let old_coop = std::mem::replace(&mut project.coop, conv.config);
+            Ok(vec![Command::RestoreCoopConvertSnapshot {
+                scene_index,
+                scene: old_scene,
+                coop: old_coop,
+            }])
+        }
+        Command::UpdateCoopTemplate {} => {
+            let old = project.coop.clone();
+            if project.coop.template_id.is_empty() {
+                project.coop.template_id = ir::coop::COOP_TEMPLATE_ID.into();
+            }
+            project.coop.template_version = project
+                .coop
+                .template_version
+                .max(ir::coop::COOP_TEMPLATE_VERSION);
+            if project.coop == old {
+                return Ok(vec![]);
+            }
+            Ok(vec![Command::SetCoopConfig { coop: old }])
+        }
+        Command::RestoreCoopTemplateSnapshot {
+            scene_index,
+            scene,
+            behaviors,
+            combat,
+            ai,
+            state_ui,
+            anim,
+            characters,
+            fps,
+            racing,
+            adventure,
+            platformer,
+            vfx,
+            audio,
+            cutscene,
+            coop,
+            template_origin,
+        } => {
+            if let Some(slot) = project.scenes.get_mut(*scene_index) {
+                *slot = scene.clone();
+            }
+            project.behaviors = behaviors.clone();
+            project.combat = combat.clone();
+            project.ai = ai.clone();
+            project.state_ui = state_ui.clone();
+            project.anim = anim.clone();
+            project.characters = characters.clone();
+            project.fps = fps.clone();
+            project.racing = racing.clone();
+            project.adventure = adventure.clone();
+            project.platformer = platformer.clone();
+            project.vfx = vfx.clone();
+            project.audio = audio.clone();
+            project.cutscene = cutscene.clone();
+            project.coop = coop.clone();
+            project.template_origin = template_origin.clone();
+            Ok(Vec::new())
+        }
+        Command::RestoreCoopConvertSnapshot {
+            scene_index,
+            scene,
+            coop,
+        } => {
+            if let Some(slot) = project.scenes.get_mut(*scene_index) {
+                *slot = scene.clone();
+            }
+            project.coop = coop.clone();
+            Ok(Vec::new())
         }
         Command::SetCutsceneConfig { cutscene } => {
             let old = std::mem::replace(&mut project.cutscene, cutscene.clone());

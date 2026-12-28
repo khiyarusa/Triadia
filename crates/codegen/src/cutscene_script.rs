@@ -305,7 +305,8 @@ func _resolve_target(look: Dictionary) -> Vector3:
 		var nid: String = str(look.get("nodeId", ""))
 		var path: String = str(_paths.get(nid, ""))
 		if not path.is_empty():
-			var node: Node = get_node_or_null(path)
+			var abs_path: String = path if path.begins_with("/root/") else "/root/" + path
+			var node: Node = get_node_or_null(abs_path)
 			if node != null and node is Node3D:
 				return (node as Node3D).global_position
 	return _v3(look.get("point", [0.0, 1.0, 0.0]), Vector3(0.0, 1.0, 0.0))
@@ -542,7 +543,8 @@ func _node_for(target_id: String) -> Node3D:
 	var path: String = str(_paths.get(target_id, ""))
 	if path.is_empty():
 		return null
-	var node: Node = get_node_or_null(path)
+	var abs_path: String = path if path.begins_with("/root/") else "/root/" + path
+	var node: Node = get_node_or_null(abs_path)
 	return node as Node3D
 
 func _apply_sample(sample: Dictionary) -> void:

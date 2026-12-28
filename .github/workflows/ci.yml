@@ -161,6 +161,10 @@ jobs:
         run: cargo run -p app-shell --example export_slice -- cutscene-windows dist/export-cutscene-windows
       - name: Export cutscene intro Android APK
         run: cargo run -p app-shell --example export_slice -- cutscene-android dist/export-cutscene-android
+      - name: Export co-op arena Windows build
+        run: cargo run -p app-shell --example export_slice -- coop-windows dist/export-coop-windows
+      - name: Export co-op arena Android APK
+        run: cargo run -p app-shell --example export_slice -- coop-android dist/export-coop-android
       - uses: actions/upload-artifact@v4
         with:
           name: triadia-slice-windows
@@ -225,6 +229,14 @@ jobs:
         with:
           name: triadia-cutscene-android
           path: dist/export-cutscene-android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: triadia-coop-windows
+          path: dist/export-coop-windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: triadia-coop-android
+          path: dist/export-coop-android
 
   windows-clean-run:
     name: Clean-machine Windows build run (no Godot installed)
@@ -263,6 +275,10 @@ jobs:
         with:
           name: triadia-cutscene-windows
           path: cutscenewinbuild
+      - uses: actions/download-artifact@v4
+        with:
+          name: triadia-coop-windows
+          path: coopwinbuild
       - name: Run exported exe standalone
         shell: pwsh
         run: |
@@ -345,6 +361,17 @@ jobs:
           if ($cutOut -notmatch "TRIADIA_CUTSCENE_TEST_SKIP:.*:equal=true:.*:ok=true") { throw "exported cutscene skip safety failed" }
           if ($cutOut -notmatch "TRIADIA_CUTSCENE_TEST_TRIGGER:.*:ok=true") { throw "exported cutscene trigger test failed" }
           if ($cutOut -match "SCRIPT ERROR|ERROR:") { throw "exported cutscene build reported runtime errors" }
+          $coopExe = Get-ChildItem -Path coopwinbuild -Recurse -Filter *.exe | Where-Object { $_.Name -notlike "*console*" } | Select-Object -First 1
+          if (-not $coopExe) { throw "exported co-op exe missing" }
+          Write-Host "Running co-op $($coopExe.FullName)"
+          $coopOut = & $coopExe.FullName --headless --audio-driver Dummy -- --skip-menu=1 --coop-test=1 2>&1 | Out-String
+          Write-Host $coopOut
+          if ($LASTEXITCODE -ne 0) { throw "exported co-op build exited $LASTEXITCODE" }
+          if ($coopOut -notmatch "TRIADIA_COOP_TEST_DONE") { throw "exported co-op self-test marker missing" }
+          if ($coopOut -notmatch "TRIADIA_COOP_READY:template=coop-showcase-v1") { throw "exported co-op template marker missing" }
+          if ($coopOut -notmatch "TRIADIA_COOP_TEST_GAMEPADS:.*:ok=true") { throw "exported co-op gamepad test failed" }
+          if ($coopOut -notmatch "TRIADIA_COOP_TEST_DROPOUT:.*:ok=true") { throw "exported co-op dropout test failed" }
+          if ($coopOut -match "SCRIPT ERROR|ERROR:") { throw "exported co-op build reported runtime errors" }
 
   windows-artifact:
     name: Windows app-shell artifact

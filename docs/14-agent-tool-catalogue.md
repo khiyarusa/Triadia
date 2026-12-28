@@ -1082,3 +1082,28 @@ moz1.
 
 This entry registers the tool and its contract; actual FreeCAD execution is
 only expected on hosts that have it installed, never on moz1.
+
+## Stage 29 amendment — local co-op tools
+
+| Tool id | fa / en name | Inputs | Outputs | Cost | Confirmation | Commands |
+|---|---|---|---|---|---|---|
+| `coop_apply_template` | ساختن قالب دونفرهٔ محلی / Build local co-op template | variant?, seed? | slots, camera, hud, rules, budget, diff, undo | 16 | Broad | applyCoopTemplate |
+| `coop_convert_scene` | تبدیل صحنه به دونفره / Convert scene to co-op | mode | slots, spawn, diff, undo | 12 | Broad | convertSceneToCoop |
+| `coop_assign_devices` | انتساب دستگاه‌ها و کلیدبندی بازیکن‌ها / Assign co-op devices and bindings | coop | slots, devices, input, diff, undo | 8 | Broad | setCoopConfig |
+| `coop_configure_camera_rules` | تنظیم دوربین، HUD و قوانین دونفره / Configure co-op camera, HUD and rules | coop | camera, hud, rules, issues, diff, undo | 8 | Broad | setCoopConfig |
+| `coop_validate` | اعتبارسنجی دونفره / Validate co-op setup | none | valid, issues, stats, dropoutPreservesRemaining, messageFa/En | 4 | None | — (read-only) |
+
+Caps: max 2 slots/players, devices enumerated (keyboard/gamepad/touch halves),
+no shared keyboard, duplicate gamepad id or duplicate touch half
+(`COOP_DEVICE_CONFLICT`), distinct marker colour and shape per player
+(`COOP_ACCESSIBILITY`), distinct HUD anchors, leash 2–40 m with spawn
+separation ≤ leash (`COOP_LEASH`), revive 0.5–30 s and health 1–100, score
+modes consistent between HUD and rules, disconnect rule and pause owner
+enumerated, audio listener policy enumerated, online multiplayer explicitly
+rejected (`COOP_ONLINE_OUT_OF_SCOPE`). Weak/balanced/ultra budgets: 2
+players/slots/viewports/HUD markers, 1 listener, 0/1/2 lights per player,
+split cost 2.0/1.8/1.6×, weak recommends shared camera with
+`COOP_SPLIT_WEAK_WARNING`; over-budget raises `COOP_BUDGET`. All mutations
+are exact-undo Command Bus transactions with agent Broad confirmation, audit
+tool + cost, and Undo restoring the exact prior hash. Leaving mid-level
+preserves the remaining player's state hash and rejoining is fresh at spawn.

@@ -46,6 +46,9 @@ fn main() {
         "cutscene-windows" => ("windows", "cutscene"),
         "cutscene-android" => ("android", "cutscene"),
         "cutscene-linux" => ("linux", "cutscene"),
+        "coop-windows" => ("windows", "coop"),
+        "coop-android" => ("android", "coop"),
+        "coop-linux" => ("linux", "coop"),
         other => (other, "slice"),
     };
     let mut project = match kind {
@@ -190,6 +193,24 @@ fn main() {
             );
             p
         }
+        "coop" => {
+            let mut p = ir::slice_project("proj-ci-coop-export", "میدان دونفره", "Co-op arena");
+            let build = ir::coop::build_coop_template(&p.scenes[0].id, &p.id, "platformer", 29);
+            p.scenes[0] = build.scene;
+            p.state_ui = build.state_ui;
+            p.coop = build.coop;
+            p.behaviors.clear();
+            p.combat = ir::types::Project::default().combat;
+            p.ai = ir::ai::AiConfig::default();
+            p.anim = ir::anim::AnimConfig::default();
+            p.characters = ir::characters::CharacterConfig::default();
+            p.fps = ir::fps::FpsConfig::default();
+            p.racing = ir::racing::RacingConfig::default();
+            p.platformer = ir::platformer::PlatformerConfig::default();
+            p.vfx = ir::vfx::VfxConfig::default();
+            p.template_origin = format!("coop-platformer-v{}", ir::coop::COOP_TEMPLATE_VERSION);
+            p
+        }
         _ => ir::slice_project("proj-ci-export", "برش نهایی", "Slice export"),
     };
     project.settings.preset = Preset::Weak;
@@ -201,6 +222,7 @@ fn main() {
         "vfx" => "vfx-board",
         "audio" => "audio-plaza",
         "cutscene" => "cutscene-courtyard",
+        "coop" => "coop-arena",
         _ => "slice",
     };
     let pkg = match kind {
@@ -211,6 +233,7 @@ fn main() {
         "vfx" => "com.triadia.vfxboard",
         "audio" => "com.triadia.audioplaza",
         "cutscene" => "com.triadia.cutscenecourtyard",
+        "coop" => "com.triadia.cooparena",
         _ => "com.triadia.slice",
     };
     project.settings.export.windows.name = base_name.into();
