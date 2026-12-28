@@ -38,6 +38,14 @@ pub fn canonicalize_project(project: &Project) -> Project {
     out.adventure.items.sort_by(|a, b| a.id.cmp(&b.id));
     out.adventure.npcs.sort_by(|a, b| a.id.cmp(&b.id));
     out.adventure.cutscene_hooks.sort_by(|a, b| a.id.cmp(&b.id));
+    out.platformer.levels.sort_by(|a, b| a.id.cmp(&b.id));
+    for lv in &mut out.platformer.levels {
+        lv.gaps.sort_by(|a, b| a.id.cmp(&b.id));
+        lv.platforms.sort_by(|a, b| a.id.cmp(&b.id));
+        lv.hazards.sort_by(|a, b| a.id.cmp(&b.id));
+        lv.collectibles.sort_by(|a, b| a.id.cmp(&b.id));
+        lv.checkpoint_node_ids.sort();
+    }
     out
 }
 

@@ -2374,9 +2374,15 @@ pub fn save_system_script(project: &Project, entity_paths: &BTreeMap<String, Str
     g.blank();
     let mut out = g.finish();
     out.push_str(SAVE_SYSTEM_BODY);
-    if project.adventure.is_active() {
+    if project.adventure.is_active() || project.platformer.is_active() {
         let marker = "\tsave_completed.emit(str(data.get(\"slot\", \"1\")), true, \"بازی بارگذاری شد.\", \"Game loaded.\")";
-        let inject = "\tfor ar in get_tree().get_nodes_in_group(\"adventure_runtime\"):\n\t\tif ar.has_method(\"sync_from_state\"):\n\t\t\tar.call(\"sync_from_state\")\n";
+        let mut inject = String::new();
+        if project.adventure.is_active() {
+            inject.push_str("\tfor ar in get_tree().get_nodes_in_group(\"adventure_runtime\"):\n\t\tif ar.has_method(\"sync_from_state\"):\n\t\t\tar.call(\"sync_from_state\")\n");
+        }
+        if project.platformer.is_active() {
+            inject.push_str("\tfor ar in get_tree().get_nodes_in_group(\"platformer_runtime\"):\n\t\tif ar.has_method(\"sync_from_state\"):\n\t\t\tar.call(\"sync_from_state\")\n");
+        }
         out = out.replace(marker, &format!("{inject}{marker}"));
     }
     out

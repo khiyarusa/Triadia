@@ -4,6 +4,7 @@ use ir::anim::AnimConfig;
 use ir::characters::{CharacterConfig, CharacterDef};
 use ir::combat::CombatConfig;
 use ir::fps::FpsConfig;
+use ir::platformer::PlatformerConfig;
 use ir::racing::RacingConfig;
 use ir::state_ui::{HudConfig, MenusConfig, SaveConfig, VariableDef};
 use ir::terrain::*;
@@ -306,6 +307,31 @@ pub enum Command {
         fps: FpsConfig,
         racing: RacingConfig,
         adventure: AdventureConfig,
+        template_origin: String,
+    },
+    // ---- Stage 25 platformer deep ----
+    SetPlatformerConfig {
+        platformer: PlatformerConfig,
+    },
+    ApplyPlatformerTemplate {
+        variant: String,
+        #[serde(default)]
+        seed: Option<u64>,
+    },
+    UpdatePlatformerTemplate {},
+    RestorePlatformerTemplateSnapshot {
+        scene_index: usize,
+        scene: Scene,
+        behaviors: Vec<BehaviorDef>,
+        combat: CombatConfig,
+        ai: ir::ai::AiConfig,
+        state_ui: ir::state_ui::StateUiConfig,
+        anim: AnimConfig,
+        characters: ir::characters::CharacterConfig,
+        fps: FpsConfig,
+        racing: RacingConfig,
+        adventure: ir::adventure::AdventureConfig,
+        platformer: PlatformerConfig,
         template_origin: String,
     },
     InstallAsset {
@@ -756,6 +782,12 @@ impl Command {
             Command::ApplyAdventureTemplate { .. } => "applyAdventureTemplate",
             Command::UpdateAdventureTemplate {} => "updateAdventureTemplate",
             Command::RestoreAdventureTemplateSnapshot { .. } => "restoreAdventureTemplateSnapshot",
+            Command::SetPlatformerConfig { .. } => "setPlatformerConfig",
+            Command::ApplyPlatformerTemplate { .. } => "applyPlatformerTemplate",
+            Command::UpdatePlatformerTemplate {} => "updatePlatformerTemplate",
+            Command::RestorePlatformerTemplateSnapshot { .. } => {
+                "restorePlatformerTemplateSnapshot"
+            }
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",
@@ -843,6 +875,7 @@ impl Command {
                 | Command::RestoreFpsTemplateSnapshot { .. }
                 | Command::RestoreRacingTemplateSnapshot { .. }
                 | Command::RestoreAdventureTemplateSnapshot { .. }
+                | Command::RestorePlatformerTemplateSnapshot { .. }
         )
     }
 
@@ -1183,6 +1216,18 @@ impl Command {
             Command::UpdateAdventureTemplate {} => Some((
                 "قراره نسخهٔ قالب ماجراجویی به‌روز بشه بدون اینکه ویرایش‌های تو عوض بشن. مطمئنی؟".into(),
                 "This updates the adventure template version without overwriting your edits. Are you sure?".into(),
+            )),
+            Command::SetPlatformerConfig { .. } => Some((
+                "قراره حرکت، دوربین، سکوها، خطرها، مرحله‌ها یا جریان بازی پلتفرمر عوض بشن. مطمئنی؟".into(),
+                "This changes platformer movement, camera, platforms, hazards, levels or flow. Are you sure?".into(),
+            )),
+            Command::ApplyPlatformerTemplate { variant, .. } => Some((
+                format!("قراره صحنه با قالب پلتفرمر «{variant}» جایگزین بشه (یک تراکنش با Undo). مطمئنی؟"),
+                format!("This replaces the scene with the platformer template \"{variant}\" (one undoable transaction). Are you sure?"),
+            )),
+            Command::UpdatePlatformerTemplate {} => Some((
+                "قراره نسخهٔ قالب پلتفرمر به‌روز بشه بدون اینکه ویرایش‌های تو عوض بشن. مطمئنی؟".into(),
+                "This updates the platformer template version without overwriting your edits. Are you sure?".into(),
             )),
 _ => None,
         }

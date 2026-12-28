@@ -145,6 +145,10 @@ jobs:
         run: cargo run -p app-shell --example export_slice -- adventure-windows dist/export-adventure-windows
       - name: Export adventure template Android APK
         run: cargo run -p app-shell --example export_slice -- adventure-android dist/export-adventure-android
+      - name: Export platformer template Windows build
+        run: cargo run -p app-shell --example export_slice -- platformer-windows dist/export-platformer-windows
+      - name: Export platformer template Android APK
+        run: cargo run -p app-shell --example export_slice -- platformer-android dist/export-platformer-android
       - uses: actions/upload-artifact@v4
         with:
           name: triadia-slice-windows
@@ -177,6 +181,14 @@ jobs:
         with:
           name: triadia-adventure-android
           path: dist/export-adventure-android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: triadia-platformer-windows
+          path: dist/export-platformer-windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: triadia-platformer-android
+          path: dist/export-platformer-android
 
   windows-clean-run:
     name: Clean-machine Windows build run (no Godot installed)
@@ -199,6 +211,10 @@ jobs:
         with:
           name: triadia-adventure-windows
           path: adventurewinbuild
+      - uses: actions/download-artifact@v4
+        with:
+          name: triadia-platformer-windows
+          path: platformerwinbuild
       - name: Run exported exe standalone
         shell: pwsh
         run: |
@@ -237,6 +253,17 @@ jobs:
           if ($advOut -notmatch "TRIADIA_ADVENTURE_READY:template=adventure-template-v1") { throw "exported adventure template marker missing" }
           if ($advOut -notmatch "TRIADIA_ADVENTURE_TEST_SAVE:ok=true") { throw "exported adventure save roundtrip failed" }
           if ($advOut -match "SCRIPT ERROR|ERROR:") { throw "exported adventure build reported runtime errors" }
+          $pfExe = Get-ChildItem -Path platformerwinbuild -Recurse -Filter *.exe | Where-Object { $_.Name -notlike "*console*" } | Select-Object -First 1
+          if (-not $pfExe) { throw "exported platformer exe missing" }
+          Write-Host "Running platformer $($pfExe.FullName)"
+          $pfOut = & $pfExe.FullName --headless --audio-driver Dummy -- --skip-menu=1 --pf-force-touch=1 --pf-test=1 2>&1 | Out-String
+          Write-Host $pfOut
+          if ($LASTEXITCODE -ne 0) { throw "exported platformer build exited $LASTEXITCODE" }
+          if ($pfOut -notmatch "TRIADIA_PF_TEST_DONE") { throw "exported platformer self-test marker missing" }
+          if ($pfOut -notmatch "TRIADIA_PF_READY:template=platformer-template-v1") { throw "exported platformer template marker missing" }
+          if ($pfOut -notmatch "TRIADIA_PF_TEST_CARRY:.*:ok=true") { throw "exported platformer carry test failed" }
+          if ($pfOut -notmatch "TRIADIA_PF_TEST_SAVE:ok=true") { throw "exported platformer save test failed" }
+          if ($pfOut -match "SCRIPT ERROR|ERROR:") { throw "exported platformer build reported runtime errors" }
 
   windows-artifact:
     name: Windows app-shell artifact

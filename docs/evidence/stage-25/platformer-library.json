@@ -1,0 +1,178 @@
+{
+  "cameraDefaults": {
+    "deadZoneX": 1.2,
+    "deadZoneY": 1.4,
+    "distance": 9,
+    "fov": 55,
+    "height": 3.2,
+    "lookahead": 2.4,
+    "sideFollow": true,
+    "smoothing": 8,
+    "verticalCatchupSpeed": 6
+  },
+  "collectibleKinds": [
+    "coin",
+    "star",
+    "secret"
+  ],
+  "economyDefaults": {
+    "coinValue": 10,
+    "currencyEn": "Coins",
+    "currencyFa": "سکه",
+    "gradeA": 70,
+    "gradeB": 50,
+    "gradeC": 25,
+    "gradeS": 90,
+    "secretValue": 100,
+    "showCounter": true,
+    "starValue": 50
+  },
+  "feelPresets": [
+    "tight",
+    "floaty",
+    "classic"
+  ],
+  "flowDefaults": {
+    "ghostReuseRacingModel": true,
+    "ghostStub": true,
+    "levelSelect": true,
+    "maxLives": 3,
+    "respawnDelay": 0.6,
+    "speedrunMode": true,
+    "speedrunTargetSecs": 30,
+    "timerVisible": true,
+    "worldMapStub": true
+  },
+  "grades": [
+    "S",
+    "A",
+    "B",
+    "C",
+    "fail"
+  ],
+  "hazardKinds": [
+    "spikes",
+    "lava",
+    "water",
+    "crusher",
+    "laser"
+  ],
+  "jumpArcTight": {
+    "airTimeSecs": 0.9500000000000013,
+    "distanceFlat": 7.03000000000001,
+    "jumpVelocity": 12.489995996796797,
+    "maxHeight": 2.8964425762829475,
+    "walkDistance": 4.275000000000006
+  },
+  "movementDefaults": {
+    "accel": 32,
+    "airControl": 0.65,
+    "coyoteTime": 0.12,
+    "dashDistance": 5,
+    "dashSpeed": 18,
+    "dashStub": true,
+    "decel": 28,
+    "gravity": 26,
+    "jumpBuffer": 0.12,
+    "jumpCutMultiplier": 0.45,
+    "jumpHeight": 3,
+    "maxFallSpeed": 22,
+    "preset": "tight",
+    "runSpeed": 7.4,
+    "variableJump": true,
+    "walkSpeed": 4.5,
+    "wallJumpHeight": 2.4,
+    "wallJumpPush": 5.5,
+    "wallSlideSpeed": 2.4
+  },
+  "movementPresets": {
+    "classic": {
+      "accel": 36,
+      "airControl": 0.5,
+      "coyoteTime": 0.1,
+      "dashDistance": 5,
+      "dashSpeed": 18,
+      "dashStub": true,
+      "decel": 36,
+      "gravity": 22,
+      "jumpBuffer": 0.1,
+      "jumpCutMultiplier": 0.45,
+      "jumpHeight": 2.8,
+      "maxFallSpeed": 22,
+      "preset": "classic",
+      "runSpeed": 7,
+      "variableJump": true,
+      "walkSpeed": 4.2,
+      "wallJumpHeight": 2.2,
+      "wallJumpPush": 5.5,
+      "wallSlideSpeed": 2.4
+    },
+    "floaty": {
+      "accel": 20,
+      "airControl": 0.8,
+      "coyoteTime": 0.16,
+      "dashDistance": 5,
+      "dashSpeed": 18,
+      "dashStub": true,
+      "decel": 16,
+      "gravity": 16,
+      "jumpBuffer": 0.16,
+      "jumpCutMultiplier": 0.55,
+      "jumpHeight": 3.3,
+      "maxFallSpeed": 22,
+      "preset": "floaty",
+      "runSpeed": 6.4,
+      "variableJump": true,
+      "walkSpeed": 4,
+      "wallJumpHeight": 2.4,
+      "wallJumpPush": 5.5,
+      "wallSlideSpeed": 2.4
+    },
+    "tight": {
+      "accel": 32,
+      "airControl": 0.65,
+      "coyoteTime": 0.12,
+      "dashDistance": 5,
+      "dashSpeed": 18,
+      "dashStub": true,
+      "decel": 28,
+      "gravity": 26,
+      "jumpBuffer": 0.12,
+      "jumpCutMultiplier": 0.45,
+      "jumpHeight": 3,
+      "maxFallSpeed": 22,
+      "preset": "tight",
+      "runSpeed": 7.4,
+      "variableJump": true,
+      "walkSpeed": 4.5,
+      "wallJumpHeight": 2.4,
+      "wallJumpPush": 5.5,
+      "wallSlideSpeed": 2.4
+    }
+  },
+  "platformKinds": [
+    "moving",
+    "falling",
+    "rotating",
+    "bounce",
+    "conveyor"
+  ],
+  "templateId": "platformer-template-v1",
+  "templateVersion": 1,
+  "variants": [
+    {
+      "id": "level-pack",
+      "nameEn": "Three-level platformer pack",
+      "nameFa": "بستهٔ سه‌مرحله‌ای پلتفرمر",
+      "summaryEn": "Three jumping levels of rising difficulty: moving/falling/bounce/conveyor platforms, hazards, checkpoints, coins/stars/secrets, speedrun timer and saving.",
+      "summaryFa": "سه مرحلهٔ پرشی با سختی فزاینده: سکوهای متحرک/افتان/جهنده/نوار نقاله، خطرها، چک‌پوینت، سکه/ستاره/راز، تایمر سرعت و نجات."
+    }
+  ],
+  "weakBudget": {
+    "collectibles": 48,
+    "hazards": 16,
+    "nodes": 180,
+    "platforms": 24
+  },
+  "weakTargetFps": 30
+}

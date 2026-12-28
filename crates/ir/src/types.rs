@@ -4,6 +4,7 @@ use crate::anim::AnimConfig;
 use crate::characters::CharacterConfig;
 use crate::combat::CombatConfig;
 use crate::fps::FpsConfig;
+use crate::platformer::PlatformerConfig;
 use crate::racing::RacingConfig;
 use crate::state_ui::StateUiConfig;
 use crate::terrain::Terrain;
@@ -67,6 +68,9 @@ pub struct Project {
     /// Stage 24 adventure dialogue, quest, inventory and NPC config.
     #[serde(default, skip_serializing_if = "AdventureConfig::is_default")]
     pub adventure: AdventureConfig,
+    /// Stage 25 platformer movement, platforms, hazards, levels and flow.
+    #[serde(default, skip_serializing_if = "PlatformerConfig::is_default")]
+    pub platformer: PlatformerConfig,
 }
 
 fn default_created_with() -> String {
@@ -98,6 +102,7 @@ impl Default for Project {
             fps: FpsConfig::default(),
             racing: RacingConfig::default(),
             adventure: AdventureConfig::default(),
+            platformer: PlatformerConfig::default(),
         }
     }
 }

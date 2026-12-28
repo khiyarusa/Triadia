@@ -271,6 +271,11 @@ fn handle(mut request: Request, state: &AppState) {
         return;
     }
 
+    if method == Method::Get && path == "/api/platformer/library" {
+        respond_json(request, 200, &ir::platformer::platformer_library());
+        return;
+    }
+
     if method == Method::Get && path == "/api/ai/library" {
         respond_json(request, 200, &ir::ai::ai_library());
         return;
@@ -796,6 +801,76 @@ fn handle(mut request: Request, state: &AppState) {
                             "issues": issues,
                             "presetFps": ir::anim::animation_fps_for_preset(project.settings.preset),
                             "budget": ir::anim::animated_character_budget(project.settings.preset),
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Get && action == "platformer" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let issues: Vec<_> = ir::validate_project(&project)
+                        .into_iter()
+                        .filter(|i| i.code.starts_with("PF_"))
+                        .collect();
+                    let report = ir::platformer::reachability_report(&project);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "config": project.platformer,
+                            "library": ir::platformer::platformer_library(),
+                            "issues": issues,
+                            "reachability": report,
+                            "preset": ir::validate::preset_name_en(project.settings.preset),
+                            "templateActive": project.platformer.is_active(),
+                            "levels": project.platformer.levels.len(),
+                            "jumpArc": ir::platformer::simulate_jump(&project.platformer.movement),
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "platformer/validate-reachability" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let mut project = bus.project().clone();
+                    if let Some(cfg) = body.get("platformer") {
+                        if let Ok(parsed) =
+                            serde_json::from_value::<ir::platformer::PlatformerConfig>(cfg.clone())
+                        {
+                            project.platformer = parsed;
+                        }
+                    }
+                    let report = ir::platformer::reachability_report(&project);
+                    let issues: Vec<_> = ir::platformer::validate_platformer(&project);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "report": report,
+                            "issues": issues,
+                            "messageFa": report.message_fa,
+                            "messageEn": report.message_en,
                             "hash": bus.project_hash(),
                         }),
                     );

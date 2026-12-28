@@ -936,3 +936,23 @@ visible fa/en string pair is checked. Template apply, config edits and version
 updates are exact-undo Command Bus transactions; agent mutations require Broad
 confirmation and write audit with tool + token cost; Undo restores the exact
 prior hash.
+
+## Stage 25 amendment — platformer tools
+
+| Tool id | fa / en name | Inputs | Outputs | Cost | Confirmation | Commands |
+|---|---|---|---|---|---|---|
+| `platformer_generate_levels` | ساختن بستهٔ سه‌مرحله‌ای پلتفرمر / Generate platformer levels | variant?, seed? | levels, reachability, diff, undo | 16 | Broad | applyPlatformerTemplate |
+| `platformer_tune_movement` | تنظیم حس حرکت پلتفرمر / Tune platformer movement | platformer | movement, jumpArc, diff, undo | 8 | Broad | setPlatformerConfig |
+| `platformer_place_hazards` | چیدن خطرها و سکوهای پلتفرمر / Place platformer hazards | platformer | levels, issues, diff, undo | 10 | Broad | setPlatformerConfig |
+| `platformer_configure_flow` | تنظیم اقتصاد و جریان مراحل / Configure economy and level flow | platformer | economy, flow, diff, undo | 8 | Broad | setPlatformerConfig |
+| `platformer_validate_reachability` | اعتبارسنجی پرش‌ها و دسترسی‌پذیری / Validate jump reachability | none | valid, jump, levels, messageFa/En | 4 | None | — (read-only) |
+
+Caps: movement ranges (walk 1–12, run 2–16, jump 0.5–8 m, gravity 6–60,
+coyote/buffer 0.02–0.4 s, dash 5–40 speed/1–15 distance), camera ranges
+(distance 3–30, lookahead 0–8, dead zones 0–6, catch-up 1–20), economy values
+and descending grade thresholds 0–100, lives 1–9, platform/hazard kinds
+enumerated, node references must exist, level unlock must refer to an earlier
+level, and any gap with `gapX > jumpDistance×0.92` or
+`riseY > jumpHeight×0.9` is rejected bilingually before Play. Template apply
+and config edits are exact-undo Command Bus transactions with agent Broad
+confirmation and audit cost; version updates preserve edits.

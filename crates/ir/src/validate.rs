@@ -818,6 +818,7 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
     issues.extend(crate::fps::validate_fps(project));
     issues.extend(crate::racing::validate_racing(project));
     issues.extend(crate::adventure::validate_adventure(project));
+    issues.extend(crate::platformer::validate_platformer(project));
 
     // Behaviors must target an existing node (or a prefab template node for
     // cards that propagate to prefab instances).

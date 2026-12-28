@@ -265,6 +265,17 @@ export interface AdventureConfig {
 export interface AdventureIconRecord { id: string; name: string; sourceUrl: string; author: string; licence: string; licenceUrl: string; licenceEvidence: string; hash: string; }
 export interface AdventureStoryValidation { valid: boolean; dialogCount: number; questCount: number; itemCount: number; missingTranslations: string[]; issues: ValidationIssue[]; messageFa: string; messageEn: string; }
 
+export interface MovementTuning { preset: string; walkSpeed: number; runSpeed: number; accel: number; decel: number; jumpHeight: number; gravity: number; coyoteTime: number; jumpBuffer: number; variableJump: boolean; jumpCutMultiplier: number; wallSlideSpeed: number; wallJumpHeight: number; wallJumpPush: number; dashStub: boolean; dashSpeed: number; dashDistance: number; airControl: number; maxFallSpeed: number; }
+export interface PlatformerCamera { sideFollow: boolean; distance: number; height: number; lookahead: number; deadZoneX: number; deadZoneY: number; verticalCatchupSpeed: number; smoothing: number; fov: number; }
+export interface PlatformDef { id: string; nodeId: string; kind: string; axis: [number, number, number]; moveDistance: number; speed: number; pauseSecs: number; path: [number, number, number][]; loopPath: boolean; fallDelay: number; respawnSecs: number; rotateSpeedDeg: number; bouncePower: number; conveyorSpeed: number; carryPlayer: boolean; }
+export interface HazardDef { id: string; nodeId: string; kind: string; damage: number; respawn: boolean; knockback: number; width: number; height: number; activeSecs: number; periodSecs: number; }
+export interface CollectibleDef { id: string; nodeId: string; kind: string; value: number; secret: boolean; }
+export interface LevelGap { id: string; fromNodeId: string; toNodeId: string; gapX: number; riseY: number; width: number; }
+export interface PlatformLevel { id: string; nameFa: string; nameEn: string; order: number; difficulty: number; seed: number; parTimeSecs: number; timeLimitSecs?: number | null; unlockAfter?: string | null; startNodeId: string; goalNodeId: string; checkpointNodeIds: string[]; gaps: LevelGap[]; platforms: PlatformDef[]; hazards: HazardDef[]; collectibles: CollectibleDef[]; segmentCount: number; dense: boolean; }
+export interface PlatformerConfig { templateId?: string; templateVersion: number; variant?: string; playerNodeId?: string; movement: MovementTuning; camera: PlatformerCamera; levels: PlatformLevel[]; economy: { coinValue: number; starValue: number; secretValue: number; gradeS: number; gradeA: number; gradeB: number; gradeC: number; showCounter: boolean; currencyFa: string; currencyEn: string }; flow: { worldMapStub: boolean; levelSelect: boolean; speedrunMode: boolean; timerVisible: boolean; ghostStub: boolean; ghostReuseRacingModel: boolean; maxLives: number; respawnDelay: number; speedrunTargetSecs: number }; touchControls: boolean; }
+export interface JumpArc { jumpVelocity: number; airTimeSecs: number; maxHeight: number; distanceFlat: number; walkDistance: number; }
+export interface ReachabilityReport { valid: boolean; jump: JumpArc; margin: number; levels: { levelId: string; valid: boolean; checkedGaps: number; unreachableGaps: string[] }[]; messageFa: string; messageEn: string; }
+
 export interface Project {
   irVersion: number;
   id: string;
@@ -288,6 +299,7 @@ export interface Project {
   fps?: FpsConfig;
   racing?: RacingConfig;
   adventure?: AdventureConfig;
+  platformer?: PlatformerConfig;
 }
 
 

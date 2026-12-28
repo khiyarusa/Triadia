@@ -154,6 +154,7 @@ fn migrate_v0_to_v1(value: Value) -> Result<Value, String> {
         fps: Default::default(),
         racing: Default::default(),
         adventure: Default::default(),
+        platformer: Default::default(),
     };
     serde_json::to_value(&project).map_err(|e| e.to_string())
 }

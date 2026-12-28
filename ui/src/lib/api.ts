@@ -476,6 +476,10 @@ export const api = {
   fps: (id: string) => request<Record<string, unknown>>(`/api/projects/${id}/fps`),
   racingLibrary: () => request<Record<string, unknown>>('/api/racing/library'),
   racing: (id: string) => request<Record<string, unknown>>(`/api/projects/${id}/racing`),
+  platformerLibrary: () => request<Record<string, unknown>>('/api/platformer/library'),
+  platformer: (id: string) => request<{ config: import('./types').PlatformerConfig; library: Record<string, unknown>; issues: import('./types').ValidationIssue[]; reachability: import('./types').ReachabilityReport; templateActive: boolean; levels: number; jumpArc: import('./types').JumpArc; hash: string }>(`/api/projects/${id}/platformer`),
+  platformerValidateReachability: (id: string, payload?: { platformer?: unknown }) =>
+    post<{ report: import('./types').ReachabilityReport; issues: import('./types').ValidationIssue[]; messageFa: string; messageEn: string }>(`/api/projects/${id}/platformer/validate-reachability`, payload ?? {}),
   adventureLibrary: () => request<Record<string, unknown>>('/api/adventure/library'),
   adventure: (id: string) => request<{ config: import('./types').AdventureConfig; library: Record<string, unknown>; issues: import('./types').ValidationIssue[]; story: import('./types').AdventureStoryValidation; templateActive: boolean; dialogues: number; quests: number; items: number; npcs: number; missingTranslations: string[]; hash: string }>(`/api/projects/${id}/adventure`),
   adventureValidateStory: (id: string, payload?: { adventure?: unknown }) =>

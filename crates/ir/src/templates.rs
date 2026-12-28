@@ -554,6 +554,7 @@ pub fn slice_project(id: &str, name_fa: &str, name_en: &str) -> Project {
         fps: Default::default(),
         racing: Default::default(),
         adventure: Default::default(),
+        platformer: Default::default(),
     }
 }
 
@@ -592,6 +593,7 @@ pub fn blank_project(id: &str, name_fa: &str, name_en: &str) -> Project {
         fps: Default::default(),
         racing: Default::default(),
         adventure: Default::default(),
+        platformer: Default::default(),
     }
 }
 

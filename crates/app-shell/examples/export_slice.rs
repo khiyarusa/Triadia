@@ -34,6 +34,9 @@ fn main() {
         "adventure-windows" => ("windows", "adventure"),
         "adventure-android" => ("android", "adventure"),
         "adventure-linux" => ("linux", "adventure"),
+        "platformer-windows" => ("windows", "platformer"),
+        "platformer-android" => ("android", "platformer"),
+        "platformer-linux" => ("linux", "platformer"),
         other => (other, "slice"),
     };
     let mut project = match kind {
@@ -89,6 +92,28 @@ fn main() {
             );
             p
         }
+        "platformer" => {
+            let mut p =
+                ir::slice_project("proj-ci-platformer-export", "پلتفرمر", "Platformer pack");
+            let build =
+                ir::platformer::build_platformer_template(&p.scenes[0].id, &p.id, "level-pack", 25);
+            p.scenes[0] = build.scene;
+            p.state_ui = build.state_ui;
+            p.platformer = build.platformer;
+            p.behaviors.clear();
+            p.combat = ir::types::Project::default().combat;
+            p.ai = ir::ai::AiConfig::default();
+            p.anim = ir::anim::AnimConfig::default();
+            p.characters = ir::characters::CharacterConfig::default();
+            p.fps = ir::fps::FpsConfig::default();
+            p.racing = ir::racing::RacingConfig::default();
+            p.adventure = ir::adventure::AdventureConfig::default();
+            p.template_origin = format!(
+                "platformer-level-pack-v{}",
+                ir::platformer::PLATFORMER_TEMPLATE_VERSION
+            );
+            p
+        }
         _ => ir::slice_project("proj-ci-export", "برش نهایی", "Slice export"),
     };
     project.settings.preset = Preset::Weak;
@@ -96,12 +121,14 @@ fn main() {
         "fps" => "fps-arena",
         "race" => "race-circuit",
         "adventure" => "adventure-village",
+        "platformer" => "platformer-pack",
         _ => "slice",
     };
     let pkg = match kind {
         "fps" => "com.triadia.fpsarena",
         "race" => "com.triadia.racecircuit",
         "adventure" => "com.triadia.adventurevillage",
+        "platformer" => "com.triadia.platformerpack",
         _ => "com.triadia.slice",
     };
     project.settings.export.windows.name = base_name.into();

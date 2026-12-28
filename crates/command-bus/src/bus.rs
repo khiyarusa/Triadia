@@ -225,6 +225,9 @@ impl Transaction {
                         | Command::SetAdventureConfig { .. }
                         | Command::ApplyAdventureTemplate { .. }
                         | Command::UpdateAdventureTemplate {}
+                        | Command::SetPlatformerConfig { .. }
+                        | Command::ApplyPlatformerTemplate { .. }
+                        | Command::UpdatePlatformerTemplate {}
                 ) || matches!(
                     c,
                     Command::AddBehaviorCard { behavior } | Command::SetBehaviorCard { behavior }
@@ -2412,6 +2415,106 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
             project.fps = fps.clone();
             project.racing = racing.clone();
             project.adventure = adventure.clone();
+            project.template_origin = template_origin.clone();
+            Ok(Vec::new())
+        }
+        Command::SetPlatformerConfig { platformer } => {
+            let old = std::mem::replace(&mut project.platformer, platformer.clone());
+            Ok(vec![Command::SetPlatformerConfig { platformer: old }])
+        }
+        Command::ApplyPlatformerTemplate { variant, seed } => {
+            if variant != "level-pack" && !variant.is_empty() {
+                return Err(character_cmd_error(
+                    "PF_TEMPLATE_VARIANT",
+                    &format!("حالت قالب پلتفرمر «{variant}» شناخته نشد."),
+                    &format!("Platformer template variant \"{variant}\" is not recognised."),
+                ));
+            }
+            if project.scenes.is_empty() {
+                return Err(character_cmd_error(
+                    "NO_SCENE",
+                    "برای قالب پلتفرمر اول یک صحنه لازمه.",
+                    "The platformer template needs a scene first.",
+                ));
+            }
+            let scene_index = 0usize;
+            let scene_id = project.scenes[scene_index].id.clone();
+            let build = ir::platformer::build_platformer_template(
+                &scene_id,
+                &project.id,
+                "level-pack",
+                seed.unwrap_or(25),
+            );
+            let old_scene = std::mem::replace(&mut project.scenes[scene_index], build.scene);
+            let old_behaviors = std::mem::take(&mut project.behaviors);
+            let old_combat = std::mem::take(&mut project.combat);
+            let old_ai = std::mem::take(&mut project.ai);
+            let old_state_ui = std::mem::replace(&mut project.state_ui, build.state_ui);
+            let old_anim = std::mem::take(&mut project.anim);
+            let old_characters = std::mem::take(&mut project.characters);
+            let old_fps = std::mem::take(&mut project.fps);
+            let old_racing = std::mem::take(&mut project.racing);
+            let old_adventure = std::mem::take(&mut project.adventure);
+            let old_platformer = std::mem::replace(&mut project.platformer, build.platformer);
+            let old_origin = std::mem::replace(
+                &mut project.template_origin,
+                format!(
+                    "platformer-level-pack-v{}",
+                    ir::platformer::PLATFORMER_TEMPLATE_VERSION
+                ),
+            );
+            Ok(vec![Command::RestorePlatformerTemplateSnapshot {
+                scene_index,
+                scene: old_scene,
+                behaviors: old_behaviors,
+                combat: old_combat,
+                ai: old_ai,
+                state_ui: old_state_ui,
+                anim: old_anim,
+                characters: old_characters,
+                fps: old_fps,
+                racing: old_racing,
+                adventure: old_adventure,
+                platformer: old_platformer,
+                template_origin: old_origin,
+            }])
+        }
+        Command::UpdatePlatformerTemplate {} => {
+            let old = project.platformer.clone();
+            let changes = ir::platformer::upgrade_platformer_template_preserving_edits(project);
+            if changes.is_empty() {
+                return Ok(vec![]);
+            }
+            Ok(vec![Command::SetPlatformerConfig { platformer: old }])
+        }
+        Command::RestorePlatformerTemplateSnapshot {
+            scene_index,
+            scene,
+            behaviors,
+            combat,
+            ai,
+            state_ui,
+            anim,
+            characters,
+            fps,
+            racing,
+            adventure,
+            platformer,
+            template_origin,
+        } => {
+            if let Some(slot) = project.scenes.get_mut(*scene_index) {
+                *slot = scene.clone();
+            }
+            project.behaviors = behaviors.clone();
+            project.combat = combat.clone();
+            project.ai = ai.clone();
+            project.state_ui = state_ui.clone();
+            project.anim = anim.clone();
+            project.characters = characters.clone();
+            project.fps = fps.clone();
+            project.racing = racing.clone();
+            project.adventure = adventure.clone();
+            project.platformer = platformer.clone();
             project.template_origin = template_origin.clone();
             Ok(Vec::new())
         }

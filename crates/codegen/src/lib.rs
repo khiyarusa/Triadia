@@ -15,6 +15,7 @@ pub mod combat_script;
 pub mod fps_script;
 pub mod gdscript;
 pub mod godot;
+pub mod platformer_script;
 pub mod racing_script;
 
 use gdscript::{
@@ -197,6 +198,9 @@ fn build_project_godot(
     }
     if project.adventure.is_active() {
         out.push_str("AdventureRuntime=\"*res://scripts/adventure_runtime.gd\"\n");
+    }
+    if project.platformer.is_active() {
+        out.push_str("PlatformerRuntime=\"*res://scripts/platformer_runtime.gd\"\n");
     }
     if ir::cards::has_card_stacks(project) {
         out.push_str("CardStacks=\"*res://scripts/card_stacks.gd\"\n");
@@ -707,6 +711,17 @@ pub fn generate_project(
             crate::adventure_script::adventure_runtime_script(project, &entity_paths).into_bytes(),
         );
     }
+    if project.platformer.is_active() {
+        files.insert(
+            "scripts/platformer_player.gd".into(),
+            crate::platformer_script::platformer_player_script(project).into_bytes(),
+        );
+        files.insert(
+            "scripts/platformer_runtime.gd".into(),
+            crate::platformer_script::platformer_runtime_script(project, &entity_paths)
+                .into_bytes(),
+        );
+    }
 
     // Clean stale scene/asset files so regenerating from scratch matches.
     let scenes_dir = out_dir.join("scenes");
@@ -1001,6 +1016,40 @@ pub fn generate_project(
             })).collect::<Vec<_>>(),
             "inventory": project.adventure.inventory,
             "accessibility": project.adventure.accessibility,
+        });
+    }
+    if project.platformer.is_active() {
+        mapping_json["platformer"] = serde_json::json!({
+            "playerFile": "res://scripts/platformer_player.gd",
+            "runtimeFile": "res://scripts/platformer_runtime.gd",
+            "templateId": project.platformer.template_id,
+            "templateVersion": project.platformer.template_version,
+            "variant": project.platformer.variant,
+            "playerNodeId": project.platformer.player_node_id,
+            "playerNodePath": entity_paths.get(&project.platformer.player_node_id),
+            "movement": project.platformer.movement,
+            "jumpArc": ir::platformer::simulate_jump(&project.platformer.movement),
+            "reachability": ir::platformer::reachability_report(project),
+            "camera": project.platformer.camera,
+            "economy": project.platformer.economy,
+            "flow": project.platformer.flow,
+            "touchControls": project.platformer.touch_controls,
+            "levels": project.platformer.levels.iter().map(|l| serde_json::json!({
+                "id": l.id,
+                "nameFa": l.name_fa,
+                "nameEn": l.name_en,
+                "order": l.order,
+                "difficulty": l.difficulty,
+                "seed": l.seed,
+                "startNodePath": entity_paths.get(&l.start_node_id),
+                "goalNodePath": entity_paths.get(&l.goal_node_id),
+                "gaps": l.gaps.len(),
+                "platforms": l.platforms.len(),
+                "hazards": l.hazards.len(),
+                "collectibles": l.collectibles.len(),
+                "checkpoints": l.checkpoint_node_ids.len(),
+                "unlockAfter": l.unlock_after,
+            })).collect::<Vec<_>>(),
         });
     }
     let mapping_text = format!(

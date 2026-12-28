@@ -259,6 +259,7 @@ fn base_node_name(node: &Node) -> String {
 enum ScriptRole {
     PlayerController,
     RaceVehicle,
+    PlatformerPlayer,
     ThirdPersonCamera,
     MovingPlatform,
     Collectible,
@@ -273,6 +274,7 @@ impl ScriptRole {
         match self {
             ScriptRole::PlayerController => "scripts/player_controller.gd",
             ScriptRole::RaceVehicle => "scripts/race_vehicle.gd",
+            ScriptRole::PlatformerPlayer => "scripts/platformer_player.gd",
             ScriptRole::ThirdPersonCamera => "scripts/third_person_camera.gd",
             ScriptRole::MovingPlatform => "scripts/moving_platform.gd",
             ScriptRole::Collectible => "scripts/collectible.gd",
@@ -414,6 +416,9 @@ fn plan_node<'a>(node: &'a Node, project: &'a Project) -> NodePlan<'a> {
         script = Some(ScriptRole::PlayerController);
         if project.racing.is_active() && project.racing.player_node_id == node.id {
             script = Some(ScriptRole::RaceVehicle);
+        }
+        if project.platformer.is_active() && project.platformer.player_node_id == node.id {
+            script = Some(ScriptRole::PlatformerPlayer);
         }
         if let Some((
             speed,

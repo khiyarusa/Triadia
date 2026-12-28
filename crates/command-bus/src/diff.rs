@@ -1142,6 +1142,35 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
             new.adventure.npcs.len()
         ));
     }
+    if old.platformer != new.platformer {
+        changed_fields.push(FieldChange {
+            target_id: "platformer".into(),
+            target_name: "platformer".into(),
+            field: "platformer".into(),
+            old: json_val(&old.platformer),
+            new: json_val(&new.platformer),
+            label_fa: "پلتفرمر".into(),
+            label_en: "Platformer".into(),
+        });
+        human_fa.push(format!(
+            "تنظیمات پلتفرمر عوض می‌شن (نسخهٔ {}، {} مرحله، حرکت {}، پرش {} متر)",
+            fa_number(new.platformer.template_version),
+            fa_number(new.platformer.levels.len() as u32),
+            match new.platformer.movement.preset.as_str() {
+                "floaty" => "شناور",
+                "classic" => "کلاسیک",
+                _ => "دقیق",
+            },
+            fa_number(new.platformer.movement.jump_height)
+        ));
+        human_en.push(format!(
+            "Platformer settings change (version {}, {} level(s), {} feel, jump {} m)",
+            new.platformer.template_version,
+            new.platformer.levels.len(),
+            new.platformer.movement.preset,
+            new.platformer.movement.jump_height
+        ));
+    }
     if old.name_fa != new.name_fa || old.name_en != new.name_en {
         changed_fields.push(FieldChange {
             target_id: "project".into(),
