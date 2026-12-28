@@ -286,6 +286,21 @@ export interface VfxConfig { templateId?: string; templateVersion: number; varia
 export interface VfxBudget { preset: string; maxParticles: number; maxEmitters: number; maxTrails: number; maxWeatherParticles: number; maxCollisionEmitters: number; maxOverdrawLayers: number; }
 export interface VfxStats { preset: string; emitterCount: number; requestedParticles: number; cappedParticles: number; weatherParticles: number; trailCount: number; collisionEmitters: number; overdrawLayers: number; budget: VfxBudget; withinBudget: boolean; capsApplied: string[]; messageFa: string; messageEn: string; }
 
+export interface BusConfig { name: string; volumeDb: number; muted: boolean; duckUnder: string; duckDb: number; duckAttackSecs: number; duckReleaseSecs: number; limiter: boolean; }
+export interface AudioClip { id: string; nameFa: string; nameEn: string; kind: string; bus: string; assetId?: string | null; sourceUrl: string; licence: string; licenceUrl?: string; author?: string; hash: string; looped: boolean; loopStartSecs: number; loopEndSecs: number; gainDb: number; normalize: boolean; peakDb: number; loudnessLufs?: number | null; procedural?: { waveform: string; frequencyHz: number; durationSecs: number; harmonic: number; decay: number } | null; }
+export interface AudioEmitter { id: string; nodeId?: string | null; clipId: string; bus: string; spatial: boolean; autoplay: boolean; looped: boolean; volumeDb: number; pitch: number; maxDistance: number; attenuationModel: string; attenuationFilterCutoffHz: number; dopplerStub: boolean; occlusionStub: boolean; reverbZoneId?: string | null; priority: number; subtitleFa: string; subtitleEn: string; visualIndicator: boolean; enabled: boolean; }
+export interface MusicLayer { clipId: string; bus: string; volumeDb: number; loopStartSecs: number; loopEndSecs: number; fadeInSecs: number; fadeOutSecs: number; }
+export interface MusicState { id: string; nameFa: string; nameEn: string; layers: MusicLayer[]; crossfadeSecs: number; enterEvents: string[]; priority: number; }
+export interface MusicDirector { enabled: boolean; defaultState: string; states: MusicState[]; defaultCrossfadeSecs: number; restartOnEvent: boolean; }
+export interface ReverbZone { id: string; nameFa: string; nameEn: string; nodeId?: string | null; position: [number, number, number]; size: [number, number, number]; reverbType: string; wet: number; dry: boolean; priority: number; }
+export interface FootstepSurface { surface: string; tags: string[]; clipId: string; volumeDb: number; pitchVariation: number; }
+export interface AudioHook { hook: string; clipId: string; volumeDb: number; subtitleImportant: boolean; visualIndicator: boolean; }
+export interface AudioAccessibility { subtitlesEnabled: boolean; subtitleSize: number; visualSoundIndicators: boolean; monoCompatCheck: boolean; }
+export interface ExportAudioConfig { desktopBitrateKbps: number; mobileBitrateKbps: number; webBitrateKbps: number; monoForMobile: boolean; oggQuality: number; compressOnExport: boolean; }
+export interface AudioConfig { templateId?: string; templateVersion: number; variant?: string; buses: BusConfig[]; clips: AudioClip[]; emitters: AudioEmitter[]; music: MusicDirector; reverbZones: ReverbZone[]; footsteps: FootstepSurface[]; hooks: AudioHook[]; accessibility: AudioAccessibility; exportAudio: ExportAudioConfig; }
+export interface AudioStats { preset: string; requestedEmitters: number; activeEmitters: number; activeSpatial: number; musicLayers: number; reverbZones: number; budget: { preset: string; maxVoices: number; maxSpatial: number; maxMusicLayers: number; maxReverbZones: number; priorityStealing: boolean }; withinBudget: boolean; prioritySchedule: string[]; messageFa: string; messageEn: string; }
+export interface LoudnessReport { valid: boolean; clips: { id: string; kind: string; peakDb: number; lufs: number; targetLufs: number; clipping: boolean; tooLoud: boolean }[]; busVolumesDb: Record<string, number>; mixPeakDb: number; mixPeakVoiceDuckDb: number; clipping: boolean; monoCompatible: boolean; messageFa: string; messageEn: string; }
+
 export interface Project {
   irVersion: number;
   id: string;
@@ -311,6 +326,7 @@ export interface Project {
   adventure?: AdventureConfig;
   platformer?: PlatformerConfig;
   vfx?: VfxConfig;
+  audio?: AudioConfig;
 }
 
 

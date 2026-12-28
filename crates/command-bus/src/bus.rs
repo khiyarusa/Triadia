@@ -231,6 +231,9 @@ impl Transaction {
                         | Command::SetVfxConfig { .. }
                         | Command::ApplyVfxTemplate { .. }
                         | Command::UpdateVfxTemplate {}
+                        | Command::SetAudioConfig { .. }
+                        | Command::ApplyAudioTemplate { .. }
+                        | Command::UpdateAudioTemplate {}
                 ) || matches!(
                     c,
                     Command::AddBehaviorCard { behavior } | Command::SetBehaviorCard { behavior }
@@ -2615,6 +2618,111 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
             project.adventure = adventure.clone();
             project.platformer = platformer.clone();
             project.vfx = vfx.clone();
+            project.template_origin = template_origin.clone();
+            Ok(Vec::new())
+        }
+        Command::SetAudioConfig { audio } => {
+            let old = std::mem::replace(&mut project.audio, audio.clone());
+            Ok(vec![Command::SetAudioConfig { audio: old }])
+        }
+        Command::ApplyAudioTemplate { variant, seed } => {
+            if variant != "showcase" && !variant.is_empty() {
+                return Err(character_cmd_error(
+                    "AUDIO_TEMPLATE_VARIANT",
+                    &format!("حالت قالب صدا «{variant}» شناخته نشد."),
+                    &format!("Audio template variant \"{variant}\" is not recognised."),
+                ));
+            }
+            if project.scenes.is_empty() {
+                return Err(character_cmd_error(
+                    "NO_SCENE",
+                    "برای قالب صدا اول یک صحنه لازمه.",
+                    "The audio template needs a scene first.",
+                ));
+            }
+            let scene_index = 0usize;
+            let scene_id = project.scenes[scene_index].id.clone();
+            let build = ir::audio::build_audio_template(
+                &scene_id,
+                &project.id,
+                "showcase",
+                seed.unwrap_or(27),
+            );
+            let old_scene = std::mem::replace(&mut project.scenes[scene_index], build.scene);
+            let old_behaviors = std::mem::take(&mut project.behaviors);
+            let old_combat = std::mem::take(&mut project.combat);
+            let old_ai = std::mem::take(&mut project.ai);
+            let old_state_ui = std::mem::replace(&mut project.state_ui, build.state_ui);
+            let old_anim = std::mem::take(&mut project.anim);
+            let old_characters = std::mem::take(&mut project.characters);
+            let old_fps = std::mem::take(&mut project.fps);
+            let old_racing = std::mem::take(&mut project.racing);
+            let old_adventure = std::mem::take(&mut project.adventure);
+            let old_platformer = std::mem::take(&mut project.platformer);
+            let old_vfx = std::mem::take(&mut project.vfx);
+            let old_audio = std::mem::replace(&mut project.audio, build.audio);
+            let old_origin = std::mem::replace(
+                &mut project.template_origin,
+                format!("audio-showcase-v{}", ir::audio::AUDIO_TEMPLATE_VERSION),
+            );
+            Ok(vec![Command::RestoreAudioTemplateSnapshot {
+                scene_index,
+                scene: old_scene,
+                behaviors: old_behaviors,
+                combat: old_combat,
+                ai: old_ai,
+                state_ui: old_state_ui,
+                anim: old_anim,
+                characters: old_characters,
+                fps: old_fps,
+                racing: old_racing,
+                adventure: old_adventure,
+                platformer: old_platformer,
+                vfx: old_vfx,
+                audio: old_audio,
+                template_origin: old_origin,
+            }])
+        }
+        Command::UpdateAudioTemplate {} => {
+            let old = project.audio.clone();
+            let changes = ir::audio::upgrade_audio_template_preserving_edits(project);
+            if changes.is_empty() {
+                return Ok(vec![]);
+            }
+            Ok(vec![Command::SetAudioConfig { audio: old }])
+        }
+        Command::RestoreAudioTemplateSnapshot {
+            scene_index,
+            scene,
+            behaviors,
+            combat,
+            ai,
+            state_ui,
+            anim,
+            characters,
+            fps,
+            racing,
+            adventure,
+            platformer,
+            vfx,
+            audio,
+            template_origin,
+        } => {
+            if let Some(slot) = project.scenes.get_mut(*scene_index) {
+                *slot = scene.clone();
+            }
+            project.behaviors = behaviors.clone();
+            project.combat = combat.clone();
+            project.ai = ai.clone();
+            project.state_ui = state_ui.clone();
+            project.anim = anim.clone();
+            project.characters = characters.clone();
+            project.fps = fps.clone();
+            project.racing = racing.clone();
+            project.adventure = adventure.clone();
+            project.platformer = platformer.clone();
+            project.vfx = vfx.clone();
+            project.audio = audio.clone();
             project.template_origin = template_origin.clone();
             Ok(Vec::new())
         }

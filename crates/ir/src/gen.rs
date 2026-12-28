@@ -263,6 +263,7 @@ pub fn project_strategy() -> impl Strategy<Value = Project> {
                 adventure: Default::default(),
                 platformer: Default::default(),
                 vfx: Default::default(),
+                audio: Default::default(),
             }
         })
 }

@@ -153,6 +153,10 @@ jobs:
         run: cargo run -p app-shell --example export_slice -- vfx-windows dist/export-vfx-windows
       - name: Export VFX board Android APK
         run: cargo run -p app-shell --example export_slice -- vfx-android dist/export-vfx-android
+      - name: Export audio showcase Windows build
+        run: cargo run -p app-shell --example export_slice -- audio-windows dist/export-audio-windows
+      - name: Export audio showcase Android APK
+        run: cargo run -p app-shell --example export_slice -- audio-android dist/export-audio-android
       - uses: actions/upload-artifact@v4
         with:
           name: triadia-slice-windows
@@ -201,6 +205,14 @@ jobs:
         with:
           name: triadia-vfx-android
           path: dist/export-vfx-android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: triadia-audio-windows
+          path: dist/export-audio-windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: triadia-audio-android
+          path: dist/export-audio-android
 
   windows-clean-run:
     name: Clean-machine Windows build run (no Godot installed)
@@ -231,6 +243,10 @@ jobs:
         with:
           name: triadia-vfx-windows
           path: vfxwinbuild
+      - uses: actions/download-artifact@v4
+        with:
+          name: triadia-audio-windows
+          path: audiowinbuild
       - name: Run exported exe standalone
         shell: pwsh
         run: |
@@ -291,6 +307,17 @@ jobs:
           if ($vfxOut -notmatch "TRIADIA_VFX_TEST_COUNTS:.*:within=true:ok=true") { throw "exported VFX count/budget test failed" }
           if ($vfxOut -notmatch "TRIADIA_VFX_TEST_FLASH:.*:ok=true") { throw "exported VFX flash cap test failed" }
           if ($vfxOut -match "SCRIPT ERROR|ERROR:") { throw "exported VFX build reported runtime errors" }
+          $audExe = Get-ChildItem -Path audiowinbuild -Recurse -Filter *.exe | Where-Object { $_.Name -notlike "*console*" } | Select-Object -First 1
+          if (-not $audExe) { throw "exported audio exe missing" }
+          Write-Host "Running audio $($audExe.FullName)"
+          $audOut = & $audExe.FullName --headless --audio-driver Dummy -- --skip-menu=1 --audio-test=1 2>&1 | Out-String
+          Write-Host $audOut
+          if ($LASTEXITCODE -ne 0) { throw "exported audio build exited $LASTEXITCODE" }
+          if ($audOut -notmatch "TRIADIA_AUDIO_TEST_DONE") { throw "exported audio self-test marker missing" }
+          if ($audOut -notmatch "TRIADIA_AUDIO_READY:template=audio-showcase-v1") { throw "exported audio template marker missing" }
+          if ($audOut -notmatch "TRIADIA_AUDIO_TEST_DUCK:.*:ok=true") { throw "exported audio ducking test failed" }
+          if ($audOut -notmatch "TRIADIA_AUDIO_TEST_LOUDNESS:.*:ok=true") { throw "exported audio loudness test failed" }
+          if ($audOut -match "SCRIPT ERROR|ERROR:") { throw "exported audio build reported runtime errors" }
 
   windows-artifact:
     name: Windows app-shell artifact

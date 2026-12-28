@@ -10,6 +10,7 @@
 pub mod adventure_script;
 pub mod ai_script;
 pub mod anim_script;
+pub mod audio_script;
 pub mod character_script;
 pub mod combat_script;
 pub mod fps_script;
@@ -205,6 +206,9 @@ fn build_project_godot(
     }
     if project.vfx.is_active() {
         out.push_str("VfxRuntime=\"*res://scripts/vfx_runtime.gd\"\n");
+    }
+    if project.audio.is_active() {
+        out.push_str("AudioRuntime=\"*res://scripts/audio_runtime.gd\"\n");
     }
     if ir::cards::has_card_stacks(project) {
         out.push_str("CardStacks=\"*res://scripts/card_stacks.gd\"\n");
@@ -732,6 +736,12 @@ pub fn generate_project(
             crate::vfx_script::vfx_runtime_script(project).into_bytes(),
         );
     }
+    if project.audio.is_active() {
+        files.insert(
+            "scripts/audio_runtime.gd".into(),
+            crate::audio_script::audio_runtime_script(project).into_bytes(),
+        );
+    }
 
     // Clean stale scene/asset files so regenerating from scratch matches.
     let scenes_dir = out_dir.join("scenes");
@@ -1085,6 +1095,30 @@ pub fn generate_project(
                 "timeOfDay": project.scenes.first().map(|s| s.environment.time_of_day).unwrap_or(0.0),
                 "fogEnabled": project.scenes.first().map(|s| s.environment.fog_enabled).unwrap_or(false),
             },
+        });
+    }
+    if project.audio.is_active() {
+        mapping_json["audio"] = serde_json::json!({
+            "runtimeFile": "res://scripts/audio_runtime.gd",
+            "templateId": project.audio.template_id,
+            "templateVersion": project.audio.template_version,
+            "variant": project.audio.variant,
+            "preset": ir::validate::preset_name_en(project.settings.preset),
+            "buses": project.audio.buses,
+            "clips": project.audio.clips.iter().map(|c| serde_json::json!({
+                "id": c.id, "kind": c.kind, "bus": c.bus, "looped": c.looped,
+                "sourceUrl": c.source_url, "licence": c.licence, "hash": c.hash,
+                "peakDb": c.peak_db, "loudnessLufs": c.loudness_lufs,
+            })).collect::<Vec<_>>(),
+            "emitters": project.audio.emitters,
+            "music": project.audio.music,
+            "reverbZones": project.audio.reverb_zones,
+            "footsteps": project.audio.footsteps,
+            "hooks": project.audio.hooks,
+            "accessibility": project.audio.accessibility,
+            "exportAudio": project.audio.export_audio,
+            "stats": ir::audio::audio_stats(project),
+            "loudness": ir::audio::audio_loudness_report(project),
         });
     }
     let mapping_text = format!(

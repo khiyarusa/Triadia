@@ -42,6 +42,14 @@ pub fn canonicalize_project(project: &Project) -> Project {
     out.vfx.emitters.sort_by(|a, b| a.id.cmp(&b.id));
     out.vfx.trails.sort_by(|a, b| a.id.cmp(&b.id));
     out.vfx.decals.sort_by(|a, b| a.id.cmp(&b.id));
+    out.audio.clips.sort_by(|a, b| a.id.cmp(&b.id));
+    out.audio.emitters.sort_by(|a, b| a.id.cmp(&b.id));
+    out.audio.music.states.sort_by(|a, b| a.id.cmp(&b.id));
+    out.audio.reverb_zones.sort_by(|a, b| a.id.cmp(&b.id));
+    out.audio
+        .footsteps
+        .sort_by(|a, b| a.surface.cmp(&b.surface));
+    out.audio.hooks.sort_by(|a, b| a.hook.cmp(&b.hook));
     for lv in &mut out.platformer.levels {
         lv.gaps.sort_by(|a, b| a.id.cmp(&b.id));
         lv.platforms.sort_by(|a, b| a.id.cmp(&b.id));

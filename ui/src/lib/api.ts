@@ -476,6 +476,12 @@ export const api = {
   fps: (id: string) => request<Record<string, unknown>>(`/api/projects/${id}/fps`),
   racingLibrary: () => request<Record<string, unknown>>('/api/racing/library'),
   racing: (id: string) => request<Record<string, unknown>>(`/api/projects/${id}/racing`),
+  audioLibrary: () => request<Record<string, unknown>>('/api/audio/library'),
+  audio: (id: string) => request<{ config: import('./types').AudioConfig; library: Record<string, unknown>; issues: import('./types').ValidationIssue[]; stats: import('./types').AudioStats; loudness: import('./types').LoudnessReport; preset: string; templateActive: boolean; hash: string }>(`/api/projects/${id}/audio`),
+  audioLoudness: (id: string, payload?: { audio?: unknown }) =>
+    post<{ loudness: import('./types').LoudnessReport; issues: import('./types').ValidationIssue[]; messageFa: string; messageEn: string }>(`/api/projects/${id}/audio/loudness`, payload ?? {}),
+  audioProcess: (payload: { fileName: string; contentBase64: string; normalize?: boolean; trim?: boolean; detectLoop?: boolean; convertWav16?: boolean; sourceUrl?: string; licence?: string }) =>
+    post<{ fileName: string; info: Record<string, unknown>; bytesLen: number; hash: string; sourceUrl: string; licence: string }>('/api/audio/process', payload),
   vfxLibrary: () => request<Record<string, unknown>>('/api/vfx/library'),
   vfx: (id: string) => request<{ config: import('./types').VfxConfig; library: Record<string, unknown>; issues: import('./types').ValidationIssue[]; stats: import('./types').VfxStats; budgets: Record<string, import('./types').VfxBudget>; preset: string; templateActive: boolean; hash: string }>(`/api/projects/${id}/vfx`),
   vfxBudgetCheck: (id: string, payload?: { vfx?: unknown }) =>

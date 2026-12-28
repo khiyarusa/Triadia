@@ -1,6 +1,7 @@
 use ir::adventure::AdventureConfig;
 use ir::ai::{AiDifficulty, EnemyAgent, NavMeshConfig};
 use ir::anim::AnimConfig;
+use ir::audio::AudioConfig;
 use ir::characters::{CharacterConfig, CharacterDef};
 use ir::combat::CombatConfig;
 use ir::fps::FpsConfig;
@@ -359,6 +360,33 @@ pub enum Command {
         adventure: ir::adventure::AdventureConfig,
         platformer: PlatformerConfig,
         vfx: VfxConfig,
+        template_origin: String,
+    },
+    // ---- Stage 27 audio: mixer, spatial, music ----
+    SetAudioConfig {
+        audio: AudioConfig,
+    },
+    ApplyAudioTemplate {
+        variant: String,
+        #[serde(default)]
+        seed: Option<u64>,
+    },
+    UpdateAudioTemplate {},
+    RestoreAudioTemplateSnapshot {
+        scene_index: usize,
+        scene: Scene,
+        behaviors: Vec<BehaviorDef>,
+        combat: CombatConfig,
+        ai: ir::ai::AiConfig,
+        state_ui: ir::state_ui::StateUiConfig,
+        anim: AnimConfig,
+        characters: ir::characters::CharacterConfig,
+        fps: FpsConfig,
+        racing: RacingConfig,
+        adventure: ir::adventure::AdventureConfig,
+        platformer: PlatformerConfig,
+        vfx: VfxConfig,
+        audio: AudioConfig,
         template_origin: String,
     },
     InstallAsset {
@@ -819,6 +847,10 @@ impl Command {
             Command::ApplyVfxTemplate { .. } => "applyVfxTemplate",
             Command::UpdateVfxTemplate {} => "updateVfxTemplate",
             Command::RestoreVfxTemplateSnapshot { .. } => "restoreVfxTemplateSnapshot",
+            Command::SetAudioConfig { .. } => "setAudioConfig",
+            Command::ApplyAudioTemplate { .. } => "applyAudioTemplate",
+            Command::UpdateAudioTemplate {} => "updateAudioTemplate",
+            Command::RestoreAudioTemplateSnapshot { .. } => "restoreAudioTemplateSnapshot",
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",
@@ -908,6 +940,7 @@ impl Command {
                 | Command::RestoreAdventureTemplateSnapshot { .. }
                 | Command::RestorePlatformerTemplateSnapshot { .. }
                 | Command::RestoreVfxTemplateSnapshot { .. }
+                | Command::RestoreAudioTemplateSnapshot { .. }
         )
     }
 
@@ -1272,6 +1305,18 @@ impl Command {
             Command::UpdateVfxTemplate {} => Some((
                 "قراره نسخهٔ قالب VFX به‌روز بشه بدون اینکه ویرایش‌های تو عوض بشن. مطمئنی؟".into(),
                 "This updates the VFX template version without overwriting your edits. Are you sure?".into(),
+            )),
+            Command::SetAudioConfig { .. } => Some((
+                "قراره میکسر، کلیپ‌ها، امیترهای فضایی، موسیقی واکنشی، قدم‌صداها یا دسترس‌پذیری صدا عوض بشن. مطمئنی؟".into(),
+                "This changes the mixer, clips, spatial emitters, adaptive music, footsteps or audio accessibility. Are you sure?".into(),
+            )),
+            Command::ApplyAudioTemplate { variant, .. } => Some((
+                format!("قراره صحنه با میدان صدای «{variant}» جایگزین بشه (یک تراکنش با Undo). مطمئنی؟"),
+                format!("This replaces the scene with the audio showcase \"{variant}\" (one undoable transaction). Are you sure?"),
+            )),
+            Command::UpdateAudioTemplate {} => Some((
+                "قراره نسخهٔ قالب صدا به‌روز بشه بدون اینکه ویرایش‌های تو عوض بشن. مطمئنی؟".into(),
+                "This updates the audio template version without overwriting your edits. Are you sure?".into(),
             )),
 _ => None,
         }

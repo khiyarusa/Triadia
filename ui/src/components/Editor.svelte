@@ -45,6 +45,7 @@
   import AdventurePanel from './AdventurePanel.svelte';
   import PlatformerPanel from './PlatformerPanel.svelte';
   import VfxPanel from './VfxPanel.svelte';
+  import AudioPanel from './AudioPanel.svelte';
   import { togglePlay } from '../lib/play.svelte';
   import { viewportBridge } from '../lib/viewport-bridge';
 
@@ -237,7 +238,8 @@
     racing: 'racing.panel',
     adventure: 'adventure.panel',
     platformer: 'platformer.panel',
-    vfx: 'vfx.panel'
+    vfx: 'vfx.panel',
+    audio: 'audio.panel'
   };
   const railTabs = [
     { id: 'inspector', glyph: '◈', label: 'editor.inspector' },
@@ -260,7 +262,8 @@
     { id: 'racing', glyph: '⚑', label: 'racing.panel' },
     { id: 'adventure', glyph: '❖', label: 'adventure.panel' },
     { id: 'platformer', glyph: '⇅', label: 'platformer.panel' },
-    { id: 'vfx', glyph: '✦', label: 'vfx.panel' }
+    { id: 'vfx', glyph: '✦', label: 'vfx.panel' },
+    { id: 'audio', glyph: '♪', label: 'audio.panel' }
   ] as const;
 </script>
 
@@ -391,6 +394,8 @@
             <PlatformerPanel />
           {:else if editor.layout.rightTab === 'vfx'}
             <VfxPanel />
+          {:else if editor.layout.rightTab === 'audio'}
+            <AudioPanel />
           {:else if editor.layout.rightTab === 'combat'}
             <CombatPanel />
           {:else}

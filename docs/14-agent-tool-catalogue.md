@@ -976,3 +976,25 @@ stay on with emitters, weak/balanced/ultra budgets 260/900/3000 particles,
 fa/en over-budget and overdraw warnings). Template/config/version commands are
 exact-undo Command Bus transactions; agent mutations require Broad confirmation
 and write audit cost; Undo restores the exact prior hash.
+
+## Stage 27 amendment — audio tools
+
+| Tool id | fa / en name | Inputs | Outputs | Cost | Confirmation | Commands |
+|---|---|---|---|---|---|---|
+| `audio_apply_showcase` | ساختن میدان صدای نمایشی / Build audio showcase | variant?, seed? | buses, clips, music, loudness, diff, undo | 16 | Broad | applyAudioTemplate |
+| `audio_mix_levels` | تنظیم سطح میکسر / Mix bus levels | audio | buses, loudness, diff, undo | 8 | Broad | setAudioConfig |
+| `audio_assign_hooks` | اتصال قلاب‌های صدا و قدم‌صدا / Assign SFX hooks and footsteps | audio | hooks, footsteps, issues, diff, undo | 10 | Broad | setAudioConfig |
+| `audio_place_music` | تنظیم موسیقی واکنشی / Configure adaptive music | audio | music, diff, undo | 10 | Broad | setAudioConfig |
+| `audio_validate_loudness` | اعتبارسنجی بلندی و میکس صدا / Validate audio loudness | none | loudness, stats, issues, messageFa/En | 4 | None | — (read-only) |
+
+Caps: 5 fixed buses with volume -80..6 dB and duck -24..0 dB, clip gain
+-60..6 dB, peak -60..3 dB, loop points inside clip duration, emitter max
+distance 1–200 m/priority 0–10, attenuation enumerated, music events limited
+to the 8 documented events, footstep surfaces 6 fixed, 12 fixed hooks,
+subtitle size 0.5–2.5, export bitrates 32–320 kbps, loudness targets
+music -18/SFX -16/voice -16/ambient -24 LUFS with clipping flag at >= -0.1
+dBFS or mix peak > 0 dB, weak/balanced/ultra voice budgets 12/24/48 voices,
+4/8/16 spatial, 4/6/10 music layers, 2/4/8 reverb zones with priority
+stealing. Missing clips/hooks and silent active projects are flagged
+bilingually. Template/config/version commands are exact-undo Command Bus
+transactions; agent mutations require Broad confirmation and audit cost.

@@ -40,6 +40,9 @@ fn main() {
         "vfx-windows" => ("windows", "vfx"),
         "vfx-android" => ("android", "vfx"),
         "vfx-linux" => ("linux", "vfx"),
+        "audio-windows" => ("windows", "audio"),
+        "audio-android" => ("android", "audio"),
+        "audio-linux" => ("linux", "audio"),
         other => (other, "slice"),
     };
     let mut project = match kind {
@@ -135,6 +138,25 @@ fn main() {
             p.template_origin = format!("vfx-board-v{}", ir::vfx::VFX_TEMPLATE_VERSION);
             p
         }
+        "audio" => {
+            let mut p = ir::slice_project("proj-ci-audio-export", "میدان صدا", "Audio plaza");
+            let build = ir::audio::build_audio_template(&p.scenes[0].id, &p.id, "showcase", 27);
+            p.scenes[0] = build.scene;
+            p.state_ui = build.state_ui;
+            p.audio = build.audio;
+            p.behaviors.clear();
+            p.combat = ir::types::Project::default().combat;
+            p.ai = ir::ai::AiConfig::default();
+            p.anim = ir::anim::AnimConfig::default();
+            p.characters = ir::characters::CharacterConfig::default();
+            p.fps = ir::fps::FpsConfig::default();
+            p.racing = ir::racing::RacingConfig::default();
+            p.adventure = ir::adventure::AdventureConfig::default();
+            p.platformer = ir::platformer::PlatformerConfig::default();
+            p.vfx = ir::vfx::VfxConfig::default();
+            p.template_origin = format!("audio-showcase-v{}", ir::audio::AUDIO_TEMPLATE_VERSION);
+            p
+        }
         _ => ir::slice_project("proj-ci-export", "برش نهایی", "Slice export"),
     };
     project.settings.preset = Preset::Weak;
@@ -144,6 +166,7 @@ fn main() {
         "adventure" => "adventure-village",
         "platformer" => "platformer-pack",
         "vfx" => "vfx-board",
+        "audio" => "audio-plaza",
         _ => "slice",
     };
     let pkg = match kind {
@@ -152,6 +175,7 @@ fn main() {
         "adventure" => "com.triadia.adventurevillage",
         "platformer" => "com.triadia.platformerpack",
         "vfx" => "com.triadia.vfxboard",
+        "audio" => "com.triadia.audioplaza",
         _ => "com.triadia.slice",
     };
     project.settings.export.windows.name = base_name.into();

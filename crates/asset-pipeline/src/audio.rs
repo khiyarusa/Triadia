@@ -220,3 +220,192 @@ pub fn optimize_audio(
         warning_en: None,
     })
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioProcessResult {
+    pub format: String,
+    pub sample_rate: u32,
+    pub channels: u16,
+    pub bits_per_sample: u16,
+    pub duration_secs: f64,
+    pub peak: f64,
+    pub clipping: bool,
+    pub normalized: bool,
+    pub trimmed_frames: u32,
+    pub converted_wav16: bool,
+    pub loop_detected: bool,
+    pub loop_start_secs: f64,
+    pub loop_end_secs: f64,
+}
+
+fn wav_bytes(pcm: &[u8], channels: u16, sample_rate: u32, bits: u16) -> Vec<u8> {
+    let byte_rate = sample_rate * channels as u32 * (bits as u32 / 8);
+    let block_align = channels * (bits / 8);
+    let mut out = Vec::with_capacity(44 + pcm.len());
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&((36 + pcm.len()) as u32).to_le_bytes());
+    out.extend_from_slice(b"WAVEfmt ");
+    out.extend_from_slice(&16u32.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&channels.to_le_bytes());
+    out.extend_from_slice(&sample_rate.to_le_bytes());
+    out.extend_from_slice(&byte_rate.to_le_bytes());
+    out.extend_from_slice(&block_align.to_le_bytes());
+    out.extend_from_slice(&bits.to_le_bytes());
+    out.extend_from_slice(b"data");
+    out.extend_from_slice(&(pcm.len() as u32).to_le_bytes());
+    out.extend_from_slice(pcm);
+    out
+}
+
+/// Import/process pipeline for stage 27: normalize, optional silence trim,
+/// optional 8-bit -> 16-bit WAV conversion, loop detection and clipping flag.
+pub fn process_audio(
+    bytes: &[u8],
+    filename: &str,
+    normalize: bool,
+    trim: bool,
+    detect_loop: bool,
+    convert_wav16: bool,
+) -> Result<(Vec<u8>, AudioProcessResult), AssetError> {
+    let info = inspect_audio(bytes, filename)?;
+    let mut out = if normalize {
+        optimize_audio(bytes, filename, true)?.bytes
+    } else {
+        bytes.to_vec()
+    };
+    let mut trimmed_frames = 0u32;
+    let mut converted = false;
+    if info.format == "wav" && (trim || convert_wav16) {
+        let (sr, ch, mut bits, ds, dl, _) = parse_wav(&out)?;
+        let mut pcm = out[ds..ds + dl].to_vec();
+        let frame_bytes = ch as usize * (bits as usize / 8);
+        if convert_wav16 && bits == 8 {
+            let mut wide = Vec::with_capacity(pcm.len() * 2);
+            for b in &pcm {
+                let s = ((*b as f64 - 128.0) * 256.0)
+                    .round()
+                    .clamp(-32768.0, 32767.0) as i16;
+                wide.extend_from_slice(&s.to_le_bytes());
+            }
+            pcm = wide;
+            bits = 16;
+        }
+        if trim && frame_bytes > 0 {
+            let bps = bits as usize / 8;
+            let frames = pcm.len() / (ch as usize * bps);
+            let threshold = 0.004f64;
+            let amp = |fi: usize| -> f64 {
+                let mut m = 0.0f64;
+                for c in 0..ch as usize {
+                    let off = (fi * ch as usize + c) * bps;
+                    if off + bps > pcm.len() {
+                        break;
+                    }
+                    let v = if bps == 2 {
+                        i16::from_le_bytes([pcm[off], pcm[off + 1]]) as f64 / 32768.0
+                    } else {
+                        (pcm[off] as f64 - 128.0) / 128.0
+                    };
+                    m = m.max(v.abs());
+                }
+                m
+            };
+            let first = (0..frames).find(|i| amp(*i) > threshold).unwrap_or(0);
+            let last = (0..frames).rev().find(|i| amp(*i) > threshold).unwrap_or(0);
+            if last > first {
+                let trim_start = first.min(frames / 4);
+                let trim_end = (last + 1).min(frames);
+                let fb = ch as usize * bps;
+                let new_pcm = pcm[trim_start * fb..trim_end * fb].to_vec();
+                trimmed_frames = (trim_start + (frames - trim_end)) as u32;
+                pcm = new_pcm;
+            }
+        }
+        if converted || trimmed_frames > 0 || convert_wav16 && bits == 16 {
+            converted = convert_wav16;
+            out = wav_bytes(&pcm, ch, sr, bits);
+        }
+    }
+    let info2 = inspect_audio(&out, filename)?;
+    let clipping = info2.peak >= 0.99;
+    let mut loop_detected = false;
+    let mut loop_start = 0.0;
+    let mut loop_end = 0.0;
+    if detect_loop && info2.format == "wav" {
+        let (_sr, ch, bits, ds, dl, _) = parse_wav(&out)?;
+        let bps = bits as usize / 8;
+        let fb = ch as usize * bps;
+        let frames = dl / fb.max(1);
+        if frames > 8 {
+            let window = (frames / 10).max(4);
+            let rms = |a: usize, b: usize| -> f64 {
+                let mut sum = 0.0f64;
+                let mut n = 0usize;
+                for fi in a..b.min(frames) {
+                    let off = ds + fi * fb;
+                    let v = if bps == 2 {
+                        i16::from_le_bytes([out[off], out[off + 1]]) as f64 / 32768.0
+                    } else {
+                        (out[off] as f64 - 128.0) / 128.0
+                    };
+                    sum += v * v;
+                    n += 1;
+                }
+                if n == 0 {
+                    0.0
+                } else {
+                    (sum / n as f64).sqrt()
+                }
+            };
+            let head = rms(0, window);
+            let tail = rms(frames - window, frames);
+            let ratio = if head > 0.000001 { tail / head } else { 0.0 };
+            loop_detected = head > 0.001 && tail > 0.001 && (0.5..=2.0).contains(&ratio);
+            if loop_detected {
+                loop_start = 0.0;
+                loop_end = info2.duration_secs;
+            }
+        }
+    }
+    Ok((
+        out,
+        AudioProcessResult {
+            format: info2.format,
+            sample_rate: info2.sample_rate,
+            channels: info2.channels,
+            bits_per_sample: info2.bits_per_sample,
+            duration_secs: info2.duration_secs,
+            peak: info2.peak,
+            clipping,
+            normalized: normalize,
+            trimmed_frames,
+            converted_wav16: converted,
+            loop_detected,
+            loop_start_secs: loop_start,
+            loop_end_secs: loop_end,
+        },
+    ))
+}
+
+#[cfg(test)]
+mod stage27_tests {
+    use super::*;
+
+    #[test]
+    fn process_audio_normalize_trim_loop_convert_and_clipping() {
+        let tone = include_bytes!("../fixtures/audio/tone.wav");
+        let (bytes, res) = process_audio(tone, "tone.wav", true, true, true, true).unwrap();
+        assert!(res.normalized);
+        assert!(res.peak > 0.85);
+        assert!(!res.clipping);
+        assert!(res.loop_detected);
+        assert!(res.loop_end_secs > 0.2);
+        assert_eq!(res.bits_per_sample, 16);
+        inspect_audio(&bytes, "tone.wav").unwrap();
+        let broken = include_bytes!("../fixtures/audio/broken.wav");
+        let err = process_audio(broken, "broken.wav", true, true, true, true).unwrap_err();
+        assert!(!err.message_fa.is_empty() && !err.message_en.is_empty());
+    }
+}

@@ -1,0 +1,207 @@
+{
+  "attenuationModels": [
+    "inverse",
+    "linear",
+    "exponential"
+  ],
+  "buses": [
+    "Master",
+    "Music",
+    "SFX",
+    "Voice",
+    "Ambient"
+  ],
+  "clipKinds": [
+    "sfx",
+    "music",
+    "ambient",
+    "voice"
+  ],
+  "defaultAccessibility": {
+    "monoCompatCheck": true,
+    "subtitleSize": 1,
+    "subtitlesEnabled": true,
+    "visualSoundIndicators": true
+  },
+  "defaultBuses": [
+    {
+      "duckAttackSecs": 0.05,
+      "duckDb": 0,
+      "duckReleaseSecs": 0.2,
+      "duckUnder": "",
+      "limiter": true,
+      "muted": false,
+      "name": "Master",
+      "volumeDb": 0
+    },
+    {
+      "duckAttackSecs": 0.08,
+      "duckDb": -6,
+      "duckReleaseSecs": 0.35,
+      "duckUnder": "Voice",
+      "limiter": false,
+      "muted": false,
+      "name": "Music",
+      "volumeDb": -4
+    },
+    {
+      "duckAttackSecs": 0.05,
+      "duckDb": -3,
+      "duckReleaseSecs": 0.25,
+      "duckUnder": "Voice",
+      "limiter": false,
+      "muted": false,
+      "name": "SFX",
+      "volumeDb": -2
+    },
+    {
+      "duckAttackSecs": 0.05,
+      "duckDb": 0,
+      "duckReleaseSecs": 0.2,
+      "duckUnder": "",
+      "limiter": false,
+      "muted": false,
+      "name": "Voice",
+      "volumeDb": 0
+    },
+    {
+      "duckAttackSecs": 0.1,
+      "duckDb": -4,
+      "duckReleaseSecs": 0.4,
+      "duckUnder": "Voice",
+      "limiter": false,
+      "muted": false,
+      "name": "Ambient",
+      "volumeDb": -8
+    }
+  ],
+  "defaultExportAudio": {
+    "compressOnExport": true,
+    "desktopBitrateKbps": 160,
+    "mobileBitrateKbps": 112,
+    "monoForMobile": true,
+    "oggQuality": 0.6,
+    "webBitrateKbps": 96
+  },
+  "exportCompression": {
+    "balanced": {
+      "desktopKbps": 160,
+      "mobileKbps": 112,
+      "monoForMobile": true,
+      "webKbps": 96
+    },
+    "ultra": {
+      "desktopKbps": 192,
+      "mobileKbps": 160,
+      "monoForMobile": false,
+      "webKbps": 128
+    },
+    "weak": {
+      "desktopKbps": 128,
+      "mobileKbps": 96,
+      "monoForMobile": true,
+      "webKbps": 80
+    }
+  },
+  "godotMapping": {
+    "attenuation": "AudioStreamPlayer3D.max_distance + attenuation_model + attenuation_filter_cutoff_hz",
+    "buses": "AudioServer.add_bus/get_bus_index/set_bus_volume_db/set_bus_mute + ducking gain in runtime",
+    "doppler/occlusion": "doppler_tracking / occlusion stub flags",
+    "emitters": "AudioStreamPlayer3D (spatial) / AudioStreamPlayer (2D)",
+    "footsteps": "surface/tag lookup table (data, no code branches)",
+    "music": "AudioStreamPlayer layers with crossfade + loop points from AudioStreamWAV",
+    "reverb": "Area3D reverb-zone markers + AudioEffectReverb parameters per zone",
+    "subtitles": "CanvasLayer Label from emitter subtitleFa/En + visual indicator stub"
+  },
+  "loudnessTargets": {
+    "ambientLufs": -24,
+    "maxPeakDbfs": -0.1,
+    "mixCeilingDb": 0,
+    "musicLufs": -18,
+    "sfxLufs": -16,
+    "toleranceLu": 3.5,
+    "voiceLufs": -16
+  },
+  "musicEvents": [
+    "explore_start",
+    "combat_start",
+    "combat_end",
+    "win",
+    "pause",
+    "resume",
+    "player_died",
+    "menu_open"
+  ],
+  "musicStates": [
+    "explore",
+    "combat",
+    "win",
+    "pause"
+  ],
+  "reverbTypes": [
+    "room",
+    "hall",
+    "cave",
+    "outdoor"
+  ],
+  "sfxHooks": [
+    "footstep",
+    "jump",
+    "land",
+    "impact",
+    "ui_click",
+    "ui_back",
+    "weapon_fire",
+    "weapon_reload",
+    "hit",
+    "enemy_alert",
+    "pickup",
+    "dialogue_blip"
+  ],
+  "surfaces": [
+    "grass",
+    "stone",
+    "wood",
+    "metal",
+    "water",
+    "mud"
+  ],
+  "templateId": "audio-showcase-v1",
+  "templateVersion": 1,
+  "variants": [
+    {
+      "id": "showcase",
+      "nameEn": "Audio showcase",
+      "nameFa": "میدان صدا",
+      "summaryEn": "Plaza scene with 5 mixer buses, 4 adaptive music states, spatial emitters, 6 footstep surfaces, 2 reverb zones, subtitles and 13 original CC0 procedural clips.",
+      "summaryFa": "صحنهٔ میدان با ۵ گذرگاه میکسر، ۴ حالت موسیقی واکنشی، امیترهای فضایی، ۶ سطح قدم‌صدا، ۲ ناحیهٔ طنین، زیرنویس و ۱۳ کلیپ صوتی اصلی CC0."
+    }
+  ],
+  "voiceBudgets": {
+    "balanced": {
+      "maxMusicLayers": 6,
+      "maxReverbZones": 4,
+      "maxSpatial": 8,
+      "maxVoices": 24,
+      "preset": "balanced",
+      "priorityStealing": true
+    },
+    "ultra": {
+      "maxMusicLayers": 10,
+      "maxReverbZones": 8,
+      "maxSpatial": 16,
+      "maxVoices": 48,
+      "preset": "ultra",
+      "priorityStealing": true
+    },
+    "weak": {
+      "maxMusicLayers": 4,
+      "maxReverbZones": 2,
+      "maxSpatial": 4,
+      "maxVoices": 12,
+      "preset": "weak",
+      "priorityStealing": true
+    }
+  },
+  "weakTargetFps": 30
+}

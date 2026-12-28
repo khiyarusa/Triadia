@@ -1,6 +1,7 @@
 use crate::adventure::AdventureConfig;
 use crate::ai::AiConfig;
 use crate::anim::AnimConfig;
+use crate::audio::AudioConfig;
 use crate::characters::CharacterConfig;
 use crate::combat::CombatConfig;
 use crate::fps::FpsConfig;
@@ -75,6 +76,9 @@ pub struct Project {
     /// Stage 26 particles, trails, decals, weather and VFX budgets.
     #[serde(default, skip_serializing_if = "VfxConfig::is_default")]
     pub vfx: VfxConfig,
+    /// Stage 27 audio mixer buses, clips, spatial emitters and music director.
+    #[serde(default, skip_serializing_if = "AudioConfig::is_default")]
+    pub audio: AudioConfig,
 }
 
 fn default_created_with() -> String {
@@ -108,6 +112,7 @@ impl Default for Project {
             adventure: AdventureConfig::default(),
             platformer: PlatformerConfig::default(),
             vfx: VfxConfig::default(),
+            audio: AudioConfig::default(),
         }
     }
 }

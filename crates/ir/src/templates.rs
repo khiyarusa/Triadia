@@ -556,6 +556,7 @@ pub fn slice_project(id: &str, name_fa: &str, name_en: &str) -> Project {
         adventure: Default::default(),
         platformer: Default::default(),
         vfx: Default::default(),
+        audio: Default::default(),
     }
 }
 
@@ -596,6 +597,7 @@ pub fn blank_project(id: &str, name_fa: &str, name_en: &str) -> Project {
         adventure: Default::default(),
         platformer: Default::default(),
         vfx: Default::default(),
+        audio: Default::default(),
     }
 }
 

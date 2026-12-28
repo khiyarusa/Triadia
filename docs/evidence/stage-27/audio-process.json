@@ -1,0 +1,22 @@
+{
+  "bytesLen": 11066,
+  "fileName": "tone.wav",
+  "hash": "61f680786d7cce771bb8c3114bdba1c325de8b682d2b357c9d6e656abe91983d",
+  "info": {
+    "bitsPerSample": 16,
+    "channels": 1,
+    "clipping": false,
+    "convertedWav16": true,
+    "durationSecs": 0.25,
+    "format": "wav",
+    "loopDetected": true,
+    "loopEndSecs": 0.25,
+    "loopStartSecs": 0,
+    "normalized": true,
+    "peak": 0.9,
+    "sampleRate": 22050,
+    "trimmedFrames": 1
+  },
+  "licence": "CC0 1.0 Universal",
+  "sourceUrl": "crates/asset-pipeline/fixtures/audio/tone.wav"
+}

@@ -1204,6 +1204,33 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
             }
         ));
     }
+    if old.audio != new.audio {
+        changed_fields.push(FieldChange {
+            target_id: "audio".into(),
+            target_name: "audio".into(),
+            field: "audio".into(),
+            old: json_val(&old.audio),
+            new: json_val(&new.audio),
+            label_fa: "صدا".into(),
+            label_en: "Audio".into(),
+        });
+        human_fa.push(format!(
+            "تنظیمات صدا عوض می‌شن (نسخهٔ {}، {} کلیپ، {} امیتر، {} حالت موسیقی، {} گذرگاه)",
+            fa_number(new.audio.template_version),
+            fa_number(new.audio.clips.len() as u32),
+            fa_number(new.audio.emitters.len() as u32),
+            fa_number(new.audio.music.states.len() as u32),
+            fa_number(new.audio.buses.len() as u32)
+        ));
+        human_en.push(format!(
+            "Audio settings change (version {}, {} clip(s), {} emitter(s), {} music state(s), {} bus(es))",
+            new.audio.template_version,
+            new.audio.clips.len(),
+            new.audio.emitters.len(),
+            new.audio.music.states.len(),
+            new.audio.buses.len()
+        ));
+    }
     if old.name_fa != new.name_fa || old.name_en != new.name_en {
         changed_fields.push(FieldChange {
             target_id: "project".into(),

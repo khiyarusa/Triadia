@@ -281,6 +281,82 @@ fn handle(mut request: Request, state: &AppState) {
         return;
     }
 
+    if method == Method::Get && path == "/api/audio/library" {
+        respond_json(request, 200, &ir::audio::audio_library());
+        return;
+    }
+
+    if method == Method::Post && path == "/api/audio/process" {
+        let raw = match read_body(&mut request) {
+            Ok(b) => b,
+            Err(e) => {
+                respond_json(request, 400, &json!({"error": e}));
+                return;
+            }
+        };
+        let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+        let file_name = body
+            .get("fileName")
+            .and_then(|v| v.as_str())
+            .unwrap_or("clip.wav");
+        let content = body
+            .get("contentBase64")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        let Ok(bytes) = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, content)
+        else {
+            respond_json(
+                request,
+                400,
+                &json!({"error": "BAD_BASE64", "messageFa": "محتوای base64 فایل صوتی خوانده نشد.", "messageEn": "Audio file base64 could not be decoded."}),
+            );
+            return;
+        };
+        let normalize = body
+            .get("normalize")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(true);
+        let trim = body.get("trim").and_then(|v| v.as_bool()).unwrap_or(false);
+        let detect_loop = body
+            .get("detectLoop")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(true);
+        let convert = body
+            .get("convertWav16")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        match asset_pipeline::audio::process_audio(
+            &bytes,
+            file_name,
+            normalize,
+            trim,
+            detect_loop,
+            convert,
+        ) {
+            Ok((out_bytes, info)) => {
+                let hash = ir::hash_bytes(&out_bytes);
+                respond_json(
+                    request,
+                    200,
+                    &json!({
+                        "fileName": file_name,
+                        "info": info,
+                        "bytesLen": out_bytes.len(),
+                        "hash": hash,
+                        "sourceUrl": body.get("sourceUrl").cloned().unwrap_or(Value::String("user:import".into())),
+                        "licence": body.get("licence").cloned().unwrap_or(Value::String("CC0 1.0 Universal".into())),
+                    }),
+                );
+            }
+            Err(e) => respond_json(
+                request,
+                422,
+                &json!({"error": e.code, "messageFa": e.message_fa, "messageEn": e.message_en}),
+            ),
+        }
+        return;
+    }
+
     if method == Method::Get && path == "/api/ai/library" {
         respond_json(request, 200, &ir::ai::ai_library());
         return;
@@ -806,6 +882,76 @@ fn handle(mut request: Request, state: &AppState) {
                             "issues": issues,
                             "presetFps": ir::anim::animation_fps_for_preset(project.settings.preset),
                             "budget": ir::anim::animated_character_budget(project.settings.preset),
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Get && action == "audio" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let issues: Vec<_> = ir::validate_project(&project)
+                        .into_iter()
+                        .filter(|i| i.code.starts_with("AUDIO_"))
+                        .collect();
+                    let stats = ir::audio::audio_stats(&project);
+                    let loudness = ir::audio::audio_loudness_report(&project);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "config": project.audio,
+                            "library": ir::audio::audio_library(),
+                            "issues": issues,
+                            "stats": stats,
+                            "loudness": loudness,
+                            "preset": ir::validate::preset_name_en(project.settings.preset),
+                            "templateActive": project.audio.is_active(),
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "audio/loudness" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let mut project = bus.project().clone();
+                    if let Some(cfg) = body.get("audio") {
+                        if let Ok(parsed) =
+                            serde_json::from_value::<ir::audio::AudioConfig>(cfg.clone())
+                        {
+                            project.audio = parsed;
+                        }
+                    }
+                    let report = ir::audio::audio_loudness_report(&project);
+                    let issues: Vec<_> = ir::audio::validate_audio(&project);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "loudness": report,
+                            "issues": issues,
+                            "messageFa": report.message_fa,
+                            "messageEn": report.message_en,
                             "hash": bus.project_hash(),
                         }),
                     );

@@ -6,6 +6,7 @@
 pub mod adventure;
 pub mod ai;
 pub mod anim;
+pub mod audio;
 pub mod canonical;
 pub mod cards;
 pub mod characters;
@@ -30,6 +31,7 @@ pub mod vfx;
 
 pub use adventure::*;
 pub use ai::*;
+pub use audio::*;
 pub use canonical::{
     canonical_json, canonical_json_value, canonical_scene_json, canonicalize_project,
     canonicalize_value, content_hash, scene_hash,
