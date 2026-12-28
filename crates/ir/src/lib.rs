@@ -7,6 +7,7 @@ pub mod ai;
 pub mod anim;
 pub mod canonical;
 pub mod cards;
+pub mod characters;
 pub mod combat;
 pub mod gen;
 pub mod graphics;
@@ -28,6 +29,7 @@ pub use canonical::{
     canonicalize_value, content_hash, scene_hash,
 };
 pub use cards::*;
+pub use characters::*;
 pub use combat::*;
 pub use graphics::*;
 pub use level::*;

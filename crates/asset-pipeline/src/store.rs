@@ -20,6 +20,10 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     out
 }
 
+fn default_true() -> bool {
+    true
+}
+
 /// Extended provenance record stored in the project's assets.manifest.json.
 /// The IR AssetRef carries the canonical set; this adds inspection/optimisation
 /// details that the UI and export report display.
@@ -50,6 +54,14 @@ pub struct ProvenanceRecord {
     pub audio_duration_secs: f64,
     pub audio_sample_rate: u32,
     pub rig_bones: u32,
+    #[serde(default = "default_true")]
+    pub weights_normalized: bool,
+    #[serde(default)]
+    pub weighted_vertices: u64,
+    #[serde(default)]
+    pub model_dimensions: [f64; 3],
+    #[serde(default)]
+    pub model_unit_guess: String,
     pub animations: Vec<AnimationInfo>,
     pub morph_targets: u32,
     pub thumbnail: String,

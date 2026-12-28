@@ -1,5 +1,6 @@
 use crate::ai::AiConfig;
 use crate::anim::AnimConfig;
+use crate::characters::CharacterConfig;
 use crate::combat::CombatConfig;
 use crate::state_ui::StateUiConfig;
 use crate::terrain::Terrain;
@@ -51,6 +52,9 @@ pub struct Project {
     /// Stage 20 animation graphs, clips and retarget profiles.
     #[serde(default, skip_serializing_if = "AnimConfig::is_default")]
     pub anim: AnimConfig,
+    /// Stage 21 character definitions, rigs and creator-lite outfits.
+    #[serde(default, skip_serializing_if = "CharacterConfig::is_default")]
+    pub characters: CharacterConfig,
 }
 
 fn default_created_with() -> String {
@@ -78,6 +82,7 @@ impl Default for Project {
             ai: AiConfig::default(),
             combat: CombatConfig::default(),
             anim: AnimConfig::default(),
+            characters: CharacterConfig::default(),
         }
     }
 }

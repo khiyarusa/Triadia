@@ -312,6 +312,22 @@ pub fn build_provenance_record(
             .unwrap_or(0.0),
         audio_sample_rate: prepared.audio.as_ref().map(|a| a.sample_rate).unwrap_or(0),
         rig_bones: prepared.rig_bones,
+        weights_normalized: prepared
+            .gltf
+            .as_ref()
+            .map(|g| g.weights_normalized)
+            .unwrap_or(true),
+        weighted_vertices: prepared
+            .gltf
+            .as_ref()
+            .map(|g| g.weighted_vertices)
+            .unwrap_or(0),
+        model_dimensions: prepared.model_dims,
+        model_unit_guess: prepared
+            .gltf
+            .as_ref()
+            .map(|g| g.unit_guess.clone())
+            .unwrap_or_default(),
         animations: prepared.animations.clone(),
         morph_targets: prepared.morph_targets,
         thumbnail,

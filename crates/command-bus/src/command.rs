@@ -1,5 +1,6 @@
 use ir::ai::{AiDifficulty, EnemyAgent, NavMeshConfig};
 use ir::anim::AnimConfig;
+use ir::characters::{CharacterConfig, CharacterDef};
 use ir::combat::CombatConfig;
 use ir::state_ui::{HudConfig, MenusConfig, SaveConfig, VariableDef};
 use ir::terrain::*;
@@ -220,6 +221,22 @@ pub enum Command {
     // ---- Stage 20 animation graphs, clips, retargeting ----
     SetAnimConfig {
         anim: AnimConfig,
+    },
+    // ---- Stage 21 characters, rigs and creator-lite outfits ----
+    SetCharacterConfig {
+        characters: CharacterConfig,
+    },
+    CreateCharacter {
+        #[serde(default)]
+        scene_id: Option<String>,
+        character: CharacterDef,
+        position: [f64; 3],
+    },
+    UpdateCharacter {
+        character: CharacterDef,
+    },
+    DeleteCharacter {
+        character_id: String,
     },
     InstallAsset {
         asset: AssetRef,
@@ -653,6 +670,10 @@ impl Command {
             Command::SetAiDifficulty { .. } => "setAiDifficulty",
             Command::SetCombatConfig { .. } => "setCombatConfig",
             Command::SetAnimConfig { .. } => "setAnimConfig",
+            Command::SetCharacterConfig { .. } => "setCharacterConfig",
+            Command::CreateCharacter { .. } => "createCharacter",
+            Command::UpdateCharacter { .. } => "updateCharacter",
+            Command::DeleteCharacter { .. } => "deleteCharacter",
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",
@@ -790,6 +811,7 @@ impl Command {
             Command::RemoveCard { .. } | Command::RemoveCardFromStack { .. } => true,
             Command::RemoveVariable { .. } => true,
             Command::RemoveEnemyAgent { .. } => true,
+            Command::DeleteCharacter { .. } => true,
             Command::RemoveBehaviorCard { behavior_id } => project
                 .behaviors
                 .iter()
@@ -1024,6 +1046,22 @@ impl Command {
             Command::SetAnimConfig { .. } => Some((
                 "قراره گراف‌های انیمیشن، کلیپ‌ها و پروفایل‌های ری‌تارگت عوض بشن. مطمئنی؟".into(),
                 "This changes animation graphs, clips and retarget profiles. Are you sure?".into(),
+            )),
+            Command::SetCharacterConfig { .. } => Some((
+                "قراره تنظیمات شخصیت‌ها، پروفایل‌های اسکلت و لباس‌ها عوض بشه. مطمئنی؟".into(),
+                "This changes character definitions, rig profiles and outfits. Are you sure?".into(),
+            )),
+            Command::CreateCharacter { character, .. } => Some((
+                format!("قراره شخصیت «{}» به صحنه اضافه بشه. مطمئنی؟", character.name_fa),
+                format!("This adds character \"{}\" to the scene. Are you sure?", character.name_en),
+            )),
+            Command::UpdateCharacter { character } => Some((
+                format!("قراره شخصیت «{}» (تناسب، رنگ، لباس یا چهره) عوض بشه. مطمئنی؟", character.name_fa),
+                format!("This changes character \"{}\" (proportions, colours, outfit or expression). Are you sure?", character.name_en),
+            )),
+            Command::DeleteCharacter { character_id } => Some((
+                format!("قراره شخصیت «{character_id}» و لباس‌های صحنه‌اش حذف بشن. مطمئنی؟"),
+                format!("This deletes character \"{character_id}\" and its scene outfit. Are you sure?"),
             )),
 _ => None,
         }

@@ -251,6 +251,11 @@ fn handle(mut request: Request, state: &AppState) {
         return;
     }
 
+    if method == Method::Get && path == "/api/characters/library" {
+        respond_json(request, 200, &ir::characters::character_library());
+        return;
+    }
+
     if method == Method::Get && path == "/api/ai/library" {
         respond_json(request, 200, &ir::ai::ai_library());
         return;
@@ -776,6 +781,206 @@ fn handle(mut request: Request, state: &AppState) {
                             "issues": issues,
                             "presetFps": ir::anim::animation_fps_for_preset(project.settings.preset),
                             "budget": ir::anim::animated_character_budget(project.settings.preset),
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Get && action == "characters" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let issues: Vec<_> = ir::validate_project(&project)
+                        .into_iter()
+                        .filter(|i| i.code.starts_with("CHAR_"))
+                        .collect();
+                    let manifest = asset_pipeline::load_manifest(&state.store.project_dir(&id));
+                    let model_assets: Vec<Value> = project
+                        .assets
+                        .iter()
+                        .filter(|a| a.kind == ir::types::AssetKind::Model)
+                        .map(|a| {
+                            let rec = manifest.records.get(&a.id);
+                            json!({
+                                "asset": a,
+                                "record": rec,
+                            })
+                        })
+                        .collect();
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "config": project.characters,
+                            "library": ir::characters::character_library(),
+                            "issues": issues,
+                            "preset": ir::validate::preset_name_en(project.settings.preset),
+                            "budgetReport": ir::characters::budget_report(&project),
+                            "modelAssets": model_assets,
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "characters/rig-check" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(request, 400, &json!({"error": e}));
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let asset_id = body
+                        .get("assetId")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    let manifest = asset_pipeline::load_manifest(&state.store.project_dir(&id));
+                    let mut height = body
+                        .get("heightMeters")
+                        .and_then(|v| v.as_f64())
+                        .unwrap_or(0.0);
+                    let mut bones = 0u32;
+                    let mut triangles = 0u64;
+                    let mut weights_normalized = true;
+                    let mut animations: Vec<String> = Vec::new();
+                    let mut morph_targets = 0u32;
+                    let mut unit_guess = String::new();
+                    if !asset_id.is_empty() {
+                        let Some(asset) = project.assets.iter().find(|a| a.id == asset_id) else {
+                            respond_json(
+                                request,
+                                404,
+                                &json!({"error": {"code": "CHAR_ASSET_NOT_FOUND", "messageFa": "دارایی مدل انتخاب‌شده در پروژه نیست؛ اول فایل glTF/GLB رو وارد کن.", "messageEn": "The selected model asset is not in this project; import a glTF/GLB file first."}}),
+                            );
+                            return;
+                        };
+                        if asset.kind != ir::types::AssetKind::Model {
+                            respond_json(
+                                request,
+                                422,
+                                &json!({"error": {"code": "CHAR_ASSET_NOT_MODEL", "messageFa": "این دارایی مدل سه‌بعدی نیست.", "messageEn": "That asset is not a 3D model."}}),
+                            );
+                            return;
+                        }
+                        if let Some(rec) = manifest.records.get(&asset_id) {
+                            height = rec.model_dimensions[1];
+                            bones = rec.rig_bones;
+                            triangles = rec.triangles;
+                            weights_normalized = rec.weights_normalized;
+                            animations = rec.animations.iter().map(|a| a.name.clone()).collect();
+                            morph_targets = rec.morph_targets;
+                            unit_guess = rec.model_unit_guess.clone();
+                        }
+                    }
+                    if height <= 0.0 {
+                        height = 1.8;
+                    }
+                    let scale_factor = body
+                        .get("scaleFactor")
+                        .and_then(|v| v.as_f64())
+                        .unwrap_or(1.0);
+                    let facing_deg = body
+                        .get("facingDeg")
+                        .and_then(|v| v.as_f64())
+                        .unwrap_or(0.0);
+                    let profile_id = body.get("profileId").and_then(|v| v.as_str()).unwrap_or("");
+                    let mut mapped_bones = if profile_id.is_empty() {
+                        project
+                            .characters
+                            .rig_profiles
+                            .iter()
+                            .find(|p| {
+                                p.bone_count > 0
+                                    && (p.source_asset_id.as_deref() == Some(asset_id.as_str())
+                                        || p.source_asset_id.is_none())
+                            })
+                            .map(|p| p.bone_map.len())
+                            .or_else(|| {
+                                project
+                                    .anim
+                                    .retarget_profiles
+                                    .iter()
+                                    .find(|p| p.bone_map.len() as u32 == bones.max(1))
+                                    .map(|p| p.bone_map.len())
+                            })
+                            .unwrap_or(0)
+                    } else if let Some(p) = project.characters.rig_profile(profile_id) {
+                        p.bone_map.len()
+                    } else if let Some(p) = project.anim.profile(profile_id) {
+                        p.bone_map.len()
+                    } else {
+                        ir::anim::builtin_profiles()
+                            .into_iter()
+                            .find(|p| p.id == profile_id)
+                            .map(|p| p.bone_map.len())
+                            .unwrap_or(0)
+                    };
+                    if mapped_bones == 0 && !asset_id.is_empty() {
+                        // Try a built-in rig template with a matching or default 18-bone map.
+                        mapped_bones = ir::characters::builtin_rig_templates()
+                            .first()
+                            .map(|p| p.bone_map.len())
+                            .unwrap_or(0);
+                    }
+                    let input = ir::characters::RigCheckInput {
+                        asset_id: if asset_id.is_empty() {
+                            None
+                        } else {
+                            Some(asset_id)
+                        },
+                        height_m: height,
+                        bones,
+                        triangles,
+                        weights_normalized,
+                        animations,
+                        morph_targets,
+                        scale_factor,
+                        facing_deg,
+                        mapped_bones,
+                        unit_guess,
+                    };
+                    let report = ir::characters::rig_check(project.settings.preset, &input);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "input": input,
+                            "report": report,
+                            "preset": ir::validate::preset_name_en(project.settings.preset),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Get && action == "characters/budget-report" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project();
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "report": ir::characters::budget_report(project),
+                            "issues": ir::validate_project(project).into_iter().filter(|i| i.code.starts_with("CHAR_")).collect::<Vec<_>>(),
                             "hash": bus.project_hash(),
                         }),
                     );
@@ -2610,6 +2815,23 @@ fn handle(mut request: Request, state: &AppState) {
                 }
             };
             let project_dir = state.store.project_dir(&id);
+            let char_gate: Vec<_> = ir::validate_project(&project)
+                .into_iter()
+                .filter(|i| i.code.starts_with("CHAR_") && i.severity == ir::IssueSeverity::Error)
+                .collect();
+            if !char_gate.is_empty() {
+                respond_json(
+                    request,
+                    422,
+                    &json!({"error": {
+                        "code": "CHARACTER_GATE",
+                        "messageFa": "قبل از Play خطاهای شخصیت (اسکلت، کپسول، لباس یا رنگ) رو درست کن.",
+                        "messageEn": "Fix the character errors (rig, capsule, outfit or colours) before Play.",
+                        "details": { "issues": char_gate }
+                    }}),
+                );
+                return;
+            }
             if let Err(err) = codegen::generate_for_project_dir(&project, &project_dir) {
                 respond_json(request, 422, &json!({"error": err}));
                 return;

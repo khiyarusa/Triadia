@@ -867,3 +867,22 @@ with tool + token cost, and undo/cancel restores the exact prior hash.
   `ai_configure_nav`, `ai_validate_reachability`, plus `ai_set_global_difficulty`.
 - Stage 19 tools: `combat_build_starter`, `combat_equip_weapon`,
   `combat_tune_balance`, `combat_balance_sheet`, `combat_test_pipeline`.
+
+## Stage 21 amendment — character import, rigs and creator-lite
+
+| Tool id | fa / en name | Inputs | Outputs | Cost | Confirmation | Commands |
+|---|---|---|---|---|---|---|
+| `character_search_cc0` | جست‌وجوی شخصیت CC0 / Search CC0 characters | query, source?, maxResults? | items, sources | 6 | None | — (read-only registry search) |
+| `character_install_cc0` | نصب شخصیت CC0 / Install CC0 character | assetId, maxTextureSize? | asset, record, warnings, undo | 12 | Download | installAsset |
+| `character_rig_check` | بررسی اسکلت و بودجهٔ شخصیت / Check character rig | assetId?, scaleFactor?, facingDeg?, profileId? | ok, checks, fixesFa/En, capsule, budget | 4 | None | — (read-only) |
+| `character_create_procedural` | ساختن شخصیت ساده / Create procedural character | preset, nameFa, nameEn, position?, outfitStyle?, colors?, expression? | character, nodeId, diff, undo | 12 | Broad | createCharacter |
+| `character_assemble_outfit` | عوض‌کردن لباس شخصیت / Assemble character outfit | characterId, outfitStyle, colors? | character, outfitPrefabId, diff, undo | 10 | Broad | updateCharacter |
+| `character_set_colourway` | رنگ‌آمیزی شخصیت / Set character colourway | characterId, colors?, expression? | character, colors, expression, diff, undo | 8 | Broad | updateCharacter |
+
+Caps: per-character bone/triangle budgets weak 32/6000, balanced 64/12000,
+ultra 128/25000; imported models must have a valid project model asset and
+normalized skin weights (`CHAR_WEIGHTS_UNNORMALIZED` blocks). Unknown licences
+are blocked by the existing asset pipeline; every download/install records
+source, licence and SHA-256. Every mutating tool previews Diff, needs
+confirmation for agent actors, writes audit with tool + token cost, and Undo
+restores the exact prior hash.

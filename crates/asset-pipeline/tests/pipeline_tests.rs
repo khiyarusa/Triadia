@@ -69,6 +69,8 @@ fn gltf_inspects_meshes_materials_rig_animation_and_morphs() {
     assert_eq!(info.morph_targets, 1);
     assert_eq!(info.skin_count, 1);
     assert_eq!(info.bones, 2);
+    assert!(info.weights_normalized);
+    assert_eq!(info.weighted_vertices, 3);
     assert_eq!(info.animations.len(), 1);
     assert_eq!(info.animations[0].name, "Walk");
     assert!((info.animations[0].duration_secs - 1.0).abs() < 1e-6);

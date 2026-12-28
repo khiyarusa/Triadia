@@ -7,6 +7,7 @@ import type {
   Project,
   ProjectLoad,
   ProjectSummary,
+  RigCheckReport,
   ValidationIssue
 } from './types';
 
@@ -461,5 +462,13 @@ export const api = {
       history: HistorySummary;
       hash: string;
       audit: AuditEntry[];
-    }>(`/api/projects/${id}/redo`)
+    }>(`/api/projects/${id}/redo`),
+  charactersLibrary: () => request<Record<string, unknown>>('/api/characters/library'),
+  characters: (id: string) => request<Record<string, unknown>>(`/api/projects/${id}/characters`),
+  characterRigCheck: (
+    id: string,
+    payload: { assetId?: string; scaleFactor?: number; facingDeg?: number; profileId?: string; heightMeters?: number }
+  ) => post<{ input: unknown; report: RigCheckReport; preset: string }>(`/api/projects/${id}/characters/rig-check`, payload),
+  charactersBudgetReport: (id: string) =>
+    request<{ report: Record<string, unknown>; issues: ValidationIssue[]; hash: string }>(`/api/projects/${id}/characters/budget-report`)
 };

@@ -1,0 +1,68 @@
+{
+  "hash": "312db98716adf6ee5757961bbff5012125c23463dee3f75a96f257dd1f258f8a",
+  "issues": [
+    {
+      "code": "CHAR_CLIPS_MISSING",
+      "messageEn": "Character \"char-c974c7b4\" has no animation graph/clips yet; add a state graph before Play.",
+      "messageFa": "شخصیت «char-c974c7b4» هنوز گراف انیمیشن/کلیپ نداره؛ قبل از Play یک گراف حالت اضافه کن.",
+      "nodeId": null,
+      "path": "characters.characters[0].nodeId",
+      "severity": "warning"
+    },
+    {
+      "code": "CHAR_CLIPS_MISSING",
+      "messageEn": "Character \"char-0559950d\" has no animation graph/clips yet; add a state graph before Play.",
+      "messageFa": "شخصیت «char-0559950d» هنوز گراف انیمیشن/کلیپ نداره؛ قبل از Play یک گراف حالت اضافه کن.",
+      "nodeId": null,
+      "path": "characters.characters[1].nodeId",
+      "severity": "warning"
+    }
+  ],
+  "report": {
+    "characters": [
+      {
+        "boneOver": false,
+        "bones": 0,
+        "id": "char-c974c7b4",
+        "kind": "procedural",
+        "maxBones": 32,
+        "maxTriangles": 6000,
+        "nameEn": "Hero 1",
+        "nameFa": "قهرمان ۱",
+        "nodeId": "char-node-4cbd1204",
+        "overBudget": false,
+        "preset": "hero",
+        "triangleOver": false,
+        "triangles": 4268,
+        "weightsNormalized": true
+      },
+      {
+        "boneOver": false,
+        "bones": 2,
+        "id": "char-0559950d",
+        "kind": "imported",
+        "maxBones": 32,
+        "maxTriangles": 6000,
+        "nameEn": "Imported character 2",
+        "nameFa": "شخصیت واردشده ۲",
+        "nodeId": "char-node-8429ff4a",
+        "overBudget": false,
+        "preset": "hero",
+        "triangleOver": false,
+        "triangles": 12,
+        "weightsNormalized": true
+      }
+    ],
+    "maxAnimatedCharacters": 6,
+    "maxBonesPerCharacter": 32,
+    "maxTrianglesPerCharacter": 6000,
+    "overBudgetCount": 0,
+    "preset": "weak",
+    "presetFa": "سبک",
+    "totals": {
+      "bones": 2,
+      "characters": 2,
+      "triangles": 4280
+    }
+  }
+}

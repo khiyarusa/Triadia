@@ -1,0 +1,91 @@
+{
+  "input": {
+    "animations": [
+      "Idle"
+    ],
+    "assetId": "asset-5606acf10ccf",
+    "bones": 2,
+    "facingDeg": 0,
+    "heightM": 1.8,
+    "mappedBones": 18,
+    "morphTargets": 0,
+    "scaleFactor": 1,
+    "triangles": 12,
+    "unitGuess": "metres",
+    "weightsNormalized": true
+  },
+  "preset": "weak",
+  "report": {
+    "capsule": {
+      "cameraHeight": 1.476,
+      "footOffset": 0.02,
+      "height": 1.8,
+      "radius": 0.252
+    },
+    "checks": [
+      {
+        "id": "scale",
+        "messageEn": "Scale 1.000 fits metres (height 1.80 m).",
+        "messageFa": "مقیاس 1.000 به متر می‌خوره (قد 1.80 متر).",
+        "ok": true,
+        "severity": "ok"
+      },
+      {
+        "id": "facing",
+        "messageEn": "Model facing 0° recorded.",
+        "messageFa": "جهت مدل 0 درجه ثبت شد.",
+        "ok": true,
+        "severity": "ok"
+      },
+      {
+        "id": "skeleton",
+        "messageEn": "Skeleton found: 2 bones.",
+        "messageFa": "اسکلت پیدا شد: 2 استخوان.",
+        "ok": true,
+        "severity": "error"
+      },
+      {
+        "id": "weights",
+        "messageEn": "Skinning weights are normalized (each vertex sums to 1).",
+        "messageFa": "وزن‌های اسکینینگ نرمال‌اند (جمع هر رأس ۱).",
+        "ok": true,
+        "severity": "error"
+      },
+      {
+        "id": "boneBudget",
+        "messageEn": "2 bones within the weak budget (32).",
+        "messageFa": "2 استخوان در سقف حالت سبک (32 تاست).",
+        "ok": true,
+        "severity": "warning"
+      },
+      {
+        "id": "triangleBudget",
+        "messageEn": "12 triangles within the weak character budget (6000).",
+        "messageFa": "12 مثلث در سقف شخصیت حالت سبک (6000 تاست).",
+        "ok": true,
+        "severity": "warning"
+      },
+      {
+        "id": "clips",
+        "messageEn": "1 animations inside the file: Idle.",
+        "messageFa": "1 انیمیشن داخل فایل هست: Idle.",
+        "ok": true,
+        "severity": "warning"
+      },
+      {
+        "id": "boneMap",
+        "messageEn": "18 bones are mapped in the retarget/rig profile.",
+        "messageFa": "18 استخوان در پروفایل نقشهٔ استخوان نقشه شده.",
+        "ok": true,
+        "severity": "warning"
+      }
+    ],
+    "fixesEn": [],
+    "fixesFa": [],
+    "maxBones": 32,
+    "maxTriangles": 6000,
+    "ok": true,
+    "suggestedFacingDeg": 0,
+    "suggestedScale": 1
+  }
+}

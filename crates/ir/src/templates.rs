@@ -550,6 +550,7 @@ pub fn slice_project(id: &str, name_fa: &str, name_en: &str) -> Project {
         ai: Default::default(),
         anim: Default::default(),
         combat: Default::default(),
+        characters: Default::default(),
     }
 }
 
@@ -584,6 +585,7 @@ pub fn blank_project(id: &str, name_fa: &str, name_en: &str) -> Project {
         ai: Default::default(),
         anim: Default::default(),
         combat: Default::default(),
+        characters: Default::default(),
     }
 }
 

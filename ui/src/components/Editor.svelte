@@ -38,6 +38,7 @@
   import StatePanel from './StatePanel.svelte';
   import AiPanel from './AiPanel.svelte';
   import AnimationPanel from './AnimationPanel.svelte';
+  import CharactersPanel from './CharactersPanel.svelte';
   import CombatPanel from './CombatPanel.svelte';
   import { togglePlay } from '../lib/play.svelte';
   import { viewportBridge } from '../lib/viewport-bridge';
@@ -225,7 +226,8 @@
     state: 'state.panel',
     ai: 'ai.panel',
     combat: 'combat.panel',
-    anim: 'anim.panel'
+    anim: 'anim.panel',
+    characters: 'characters.panel'
   };
   const railTabs = [
     { id: 'inspector', glyph: '◈', label: 'editor.inspector' },
@@ -242,7 +244,8 @@
     { id: 'state', glyph: '▣', label: 'state.panel' },
     { id: 'ai', glyph: '⚑', label: 'ai.panel' },
     { id: 'combat', glyph: '⚔', label: 'combat.panel' },
-    { id: 'anim', glyph: '⏯', label: 'anim.panel' }
+    { id: 'anim', glyph: '⏯', label: 'anim.panel' },
+    { id: 'characters', glyph: '☺', label: 'characters.panel' }
   ] as const;
 </script>
 
@@ -361,6 +364,8 @@
             <AiPanel />
           {:else if editor.layout.rightTab === 'anim'}
             <AnimationPanel />
+          {:else if editor.layout.rightTab === 'characters'}
+            <CharactersPanel />
           {:else if editor.layout.rightTab === 'combat'}
             <CombatPanel />
           {:else}

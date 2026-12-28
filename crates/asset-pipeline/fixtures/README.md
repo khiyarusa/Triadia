@@ -6,6 +6,7 @@ project (source: "user-supplied, rights asserted by user" / test fixture).
 
 - `rigged_anim.gltf` — minimal glTF 2.0 triangle with a 2-joint skin, one
   `Walk` animation clip, a morph target and a PBR material (embedded buffer).
+- `rigged_box.gltf` — visible 1.8 m box character with a 2-joint skin, normalized weights and an `Idle` animation (embedded buffer), used by stage 21 import wizard evidence and codegen tests.
 - `missing_texture.gltf` — same mesh referencing an external texture that is
   not bundled (must produce a missing-texture warning).
 - `broken_accessor.gltf` — primitive references a missing POSITION accessor

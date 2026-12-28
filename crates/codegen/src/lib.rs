@@ -9,6 +9,7 @@
 
 pub mod ai_script;
 pub mod anim_script;
+pub mod character_script;
 pub mod combat_script;
 pub mod gdscript;
 pub mod godot;
@@ -181,6 +182,9 @@ fn build_project_godot(
     }
     if project.anim.is_active() {
         out.push_str("AnimRuntime=\"*res://scripts/anim_runtime.gd\"\n");
+    }
+    if project.characters.is_active() {
+        out.push_str("CharacterRuntime=\"*res://scripts/character_runtime.gd\"\n");
     }
     if ir::cards::has_card_stacks(project) {
         out.push_str("CardStacks=\"*res://scripts/card_stacks.gd\"\n");
@@ -442,9 +446,9 @@ fn assets_signature(project: &Project) -> String {
     s
 }
 
-fn scene_cache_hash(scene: &Scene, assets_sig: &str) -> String {
+fn scene_cache_hash(scene: &Scene, assets_sig: &str, characters_sig: &str) -> String {
     let scene_hash = ir::scene_hash(scene).unwrap_or_default();
-    let mixed = format!("v{CODEGEN_VERSION}:{scene_hash}:{assets_sig}");
+    let mixed = format!("v{CODEGEN_VERSION}:{scene_hash}:{assets_sig}:{characters_sig}");
     ir::hash_bytes(mixed.as_bytes())
 }
 
@@ -537,6 +541,7 @@ pub fn generate_project(
     let mut files: BTreeMap<String, Vec<u8>> = script_files(project);
     let assets = collect_assets(project, project_dir, &mut files);
     let assets_sig = assets_signature(project);
+    let characters_sig = serde_json::to_string(&project.characters).unwrap_or_default();
 
     let main_scene_id = project.scenes[0].id.clone();
     let mut scenes: Vec<&Scene> = project.scenes.iter().collect();
@@ -565,7 +570,7 @@ pub fn generate_project(
         let file = sanitize_scene_filename(&scene.id);
         let rel = format!("scenes/{file}");
         expected_scene_files.insert(file.clone());
-        let hash = scene_cache_hash(scene, &assets_sig);
+        let hash = scene_cache_hash(scene, &assets_sig, &characters_sig);
         let cached = old_cache.scenes.get(&scene.id);
         let scene_path = out_dir.join(&rel);
         if let Some(c) = cached {
@@ -660,6 +665,12 @@ pub fn generate_project(
         files.insert(
             "scripts/anim_runtime.gd".into(),
             crate::anim_script::anim_runtime_script(project, &entity_paths).into_bytes(),
+        );
+    }
+    if project.characters.is_active() {
+        files.insert(
+            "scripts/character_runtime.gd".into(),
+            crate::character_script::character_runtime_script(project, &entity_paths).into_bytes(),
         );
     }
 
@@ -854,6 +865,34 @@ pub fn generate_project(
             })).collect::<Vec<_>>(),
             "retargetProfiles": project.anim.retarget_profiles.iter().map(|p| serde_json::json!({
                 "id": p.id, "sourceRig": p.source_rig, "boneCount": p.bone_map.len(),
+            })).collect::<Vec<_>>(),
+        });
+    }
+    if project.characters.is_active() {
+        mapping_json["characters"] = serde_json::json!({
+            "file": "res://scripts/character_runtime.gd",
+            "preset": ir::validate::preset_name_en(project.settings.preset),
+            "maxBones": ir::characters::character_bone_budget(project.settings.preset),
+            "maxTriangles": ir::characters::character_triangle_budget(project.settings.preset),
+            "characters": project.characters.characters.iter().map(|c| serde_json::json!({
+                "id": c.id,
+                "nodeId": c.node_id,
+                "nodePath": entity_paths.get(&c.node_id),
+                "kind": c.kind,
+                "preset": c.preset,
+                "outfitStyle": c.outfit_style,
+                "outfitPrefabId": c.outfit_prefab_id,
+                "expression": c.expression,
+                "sourceAssetId": c.source_asset_id,
+                "rigProfileId": c.rig_profile_id,
+                "capsule": c.capsule,
+                "measurements": c.measurements,
+            })).collect::<Vec<_>>(),
+            "rigProfiles": project.characters.rig_profiles.iter().map(|p| serde_json::json!({
+                "id": p.id,
+                "boneCount": p.bone_map.len(),
+                "sourceAssetId": p.source_asset_id,
+                "weightsNormalized": p.weights_normalized,
             })).collect::<Vec<_>>(),
         });
     }

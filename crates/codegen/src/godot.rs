@@ -290,9 +290,31 @@ struct NodePlan<'a> {
     layer: u32,
     mask: u32,
     behaviors: Vec<String>,
+    skip_mesh: bool,
+    model_asset_id: Option<String>,
+    model_scale: f64,
+    model_facing_deg: f64,
 }
 
 fn plan_node<'a>(node: &'a Node, project: &'a Project) -> NodePlan<'a> {
+    let imported_char = project
+        .characters
+        .by_node(&node.id)
+        .filter(|c| c.kind == "imported");
+    let model_asset_id = imported_char.and_then(|c| c.source_asset_id.clone());
+    let skip_mesh = model_asset_id.is_some();
+    let model_scale = imported_char
+        .map(|c| {
+            if c.measurements.scale_factor.is_finite() && c.measurements.scale_factor > 0.0 {
+                c.measurements.scale_factor
+            } else {
+                1.0
+            }
+        })
+        .unwrap_or(1.0);
+    let model_facing_deg = imported_char
+        .map(|c| c.measurements.facing_deg)
+        .unwrap_or(0.0);
     let mesh = node.components.iter().find_map(|c| match c {
         Component::Mesh { shape } => Some(shape),
         _ => None,
@@ -624,6 +646,10 @@ fn plan_node<'a>(node: &'a Node, project: &'a Project) -> NodePlan<'a> {
         layer,
         mask,
         behaviors: behavior_kinds,
+        skip_mesh,
+        model_asset_id,
+        model_scale,
+        model_facing_deg,
     }
 }
 
@@ -1351,6 +1377,11 @@ pub fn build_scene(
 
     // Asset ext_resources referenced by materials/audio in this scene.
     let mut referenced_assets: BTreeSet<String> = BTreeSet::new();
+    for plan in plans.values() {
+        if let Some(asset_id) = &plan.model_asset_id {
+            referenced_assets.insert(asset_id.clone());
+        }
+    }
     if let Some(terrain) = &scene.terrain {
         for layer in &terrain.layers {
             if let Some(id) = &layer.texture_asset_id {
@@ -1708,7 +1739,7 @@ pub fn build_scene(
 
             // Built-in child nodes.
             if plan.godot_type != "MeshInstance3D" {
-                if let Some(shape) = mesh_comp {
+                if let Some(shape) = mesh_comp.filter(|_| !plan.skip_mesh) {
                     let mesh_id = make_mesh_resource(t, shape);
                     let child_name = "MeshShape";
                     let mut child_props =
@@ -1737,6 +1768,35 @@ pub fn build_scene(
                         ),
                         &child_props,
                     );
+                }
+            }
+            if let Some(asset_id) = &plan.model_asset_id {
+                if let Some(ext_id) = ext_asset_ids.get(asset_id) {
+                    let mut mprops: Vec<(String, String)> = Vec::new();
+                    let scale = plan.model_scale.clamp(0.0001, 100000.0);
+                    if (scale - 1.0).abs() > 1e-9 || plan.model_facing_deg.abs() > 1e-9 {
+                        let t = Transform {
+                            position: [0.0, 0.0, 0.0],
+                            rotation_euler_deg: [0.0, plan.model_facing_deg, 0.0],
+                            scale: [scale, scale, scale],
+                        };
+                        mprops.push(("transform".into(), transform_expr(&t)));
+                    }
+                    t.add_node(
+                        &format!(
+                            "name=\"Model\" parent=\"{}\" instance=ExtResource(\"{}\")",
+                            escape_gd(&path),
+                            ext_id
+                        ),
+                        &mprops,
+                    );
+                } else {
+                    warnings.push(CodegenWarning::new(
+                        "CHARACTER_MODEL_MISSING",
+                        format!("فایل مدل شخصیت «{asset_id}» در دسترس نیست؛ فقط کپسول برخورد کشیده شد."),
+                        format!("The character model file \"{asset_id}\" is unavailable; only the collision capsule was emitted."),
+                        Some(id.clone()),
+                    ));
                 }
             }
             if let Some((shape, size, radius, height, _trigger, _layer)) = collider_comp {

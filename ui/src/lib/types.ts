@@ -263,6 +263,7 @@ export interface Project {
   ai?: AiConfig;
   combat?: CombatConfig;
   anim?: AnimConfig;
+  characters?: CharacterConfig;
 }
 
 
@@ -508,6 +509,93 @@ export interface AnimConfig {
   retargetProfiles: RetargetProfile[];
   graphs: AnimGraph[];
   defaultRetargetProfile: string;
+}
+
+export interface CharacterColors {
+  skin: string;
+  primary: string;
+  secondary: string;
+  accent: string;
+  hair: string;
+  eye: string;
+}
+export interface CharacterProportions {
+  heightM: number;
+  shoulderWidthM: number;
+  torsoScale: number;
+  headScale: number;
+  armLength: number;
+  legLength: number;
+  belly: number;
+}
+export interface CharacterCapsule {
+  radius: number;
+  height: number;
+  cameraHeight: number;
+  footOffset: number;
+}
+export interface CharacterMeasurements {
+  heightM: number;
+  triangles: number;
+  bones: number;
+  weightsNormalized: boolean;
+  facingDeg: number;
+  scaleFactor: number;
+  testAnimation: boolean;
+  weightedVertices: number;
+}
+export interface CharacterDef {
+  id: string;
+  nameFa: string;
+  nameEn: string;
+  nodeId: string;
+  kind: 'procedural' | 'imported' | string;
+  preset: string;
+  colorway: string;
+  outfitStyle: string;
+  outfitPrefabId: string;
+  sourceAssetId?: string | null;
+  rigProfileId: string;
+  proportions: CharacterProportions;
+  colors: CharacterColors;
+  capsule: CharacterCapsule;
+  expression: string;
+  measurements: CharacterMeasurements;
+}
+export interface CharacterRigProfile {
+  id: string;
+  nameFa: string;
+  nameEn: string;
+  sourceAssetId?: string | null;
+  boneMap: Record<string, string>;
+  heightM: number;
+  boneCount: number;
+  triangles: number;
+  weightsNormalized: boolean;
+  facingDeg: number;
+  scaleFactor: number;
+}
+export interface CharacterConfig {
+  characters: CharacterDef[];
+  rigProfiles: CharacterRigProfile[];
+}
+export interface RigCheckItem {
+  id: string;
+  ok: boolean;
+  severity: string;
+  messageFa: string;
+  messageEn: string;
+}
+export interface RigCheckReport {
+  ok: boolean;
+  checks: RigCheckItem[];
+  fixesFa: string[];
+  fixesEn: string[];
+  capsule: CharacterCapsule;
+  suggestedScale: number;
+  suggestedFacingDeg: number;
+  maxBones: number;
+  maxTriangles: number;
 }
 
 export interface ValidationIssue {

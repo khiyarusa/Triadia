@@ -3,6 +3,7 @@ use crate::command::{component_type_name, Command, TerrainGridTile};
 use crate::diff::{compute_diff, Diff};
 use crate::error::{BusError, BusResult};
 use base64::Engine;
+use ir::characters::{self, CharacterDef};
 use ir::level;
 use ir::lighting;
 use ir::materials;
@@ -211,6 +212,10 @@ impl Transaction {
                         | Command::SetAiDifficulty { .. }
                         | Command::SetCombatConfig { .. }
                         | Command::SetAnimConfig { .. }
+                        | Command::SetCharacterConfig { .. }
+                        | Command::CreateCharacter { .. }
+                        | Command::UpdateCharacter { .. }
+                        | Command::DeleteCharacter { .. }
                 ) || matches!(
                     c,
                     Command::AddBehaviorCard { behavior } | Command::SetBehaviorCard { behavior }
@@ -780,6 +785,112 @@ fn find_node(project: &Project, node_id: &str) -> BusResult<(usize, usize)> {
 
 /// Apply a command to a project and return the inverse command(s) computed
 /// from the pre-state.
+fn character_cmd_error(code: &str, fa: &str, en: &str) -> BusError {
+    BusError::new(
+        code,
+        fa,
+        en,
+        "شناسه و تنظیمات شخصیت رو بررسی کن و دوباره تلاش کن.",
+        "Check the character id and settings, then try again.",
+    )
+}
+
+fn character_descendants(scene: &Scene, root_id: &str) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    out.insert(root_id.to_string());
+    loop {
+        let mut added = false;
+        for n in &scene.nodes {
+            if let Some(pid) = &n.parent_id {
+                if out.contains(pid) && !out.contains(&n.id) {
+                    out.insert(n.id.clone());
+                    added = true;
+                }
+            }
+        }
+        if !added {
+            break;
+        }
+    }
+    out
+}
+
+fn sync_character_scene(project: &mut Project, def: &CharacterDef) -> BusResult<()> {
+    let Some(si) = project
+        .scenes
+        .iter()
+        .position(|s| s.nodes.iter().any(|n| n.id == def.node_id))
+    else {
+        return Err(character_cmd_error(
+            "CHAR_NODE_MISSING",
+            "جسم شخصیت در صحنه پیدا نشد.",
+            "The character entity was not found in the scene.",
+        ));
+    };
+    let scene = &mut project.scenes[si];
+    let Some(ni) = scene.nodes.iter().position(|n| n.id == def.node_id) else {
+        return Err(character_cmd_error(
+            "CHAR_NODE_MISSING",
+            "جسم شخصیت در صحنه پیدا نشد.",
+            "The character entity was not found in the scene.",
+        ));
+    };
+    {
+        let node = &mut scene.nodes[ni];
+        node.tags.retain(|t| {
+            t != "hero" && t != "enemy" && t != "npc" && t != "procedural" && t != "imported"
+        });
+        node.tags.push(def.preset.clone());
+        node.tags.push(def.kind.clone());
+        for comp in &mut node.components {
+            match comp {
+                Component::Mesh {
+                    shape: MeshShape::Capsule { radius, height },
+                } => {
+                    *radius = (def.capsule.radius * 0.78).max(0.12);
+                    *height = def.capsule.height.max(0.4);
+                }
+                Component::Mesh { .. } => {}
+                Component::Material {
+                    color, roughness, ..
+                } => {
+                    *color = def.colors.skin.clone();
+                    *roughness = 0.68;
+                }
+                Component::Collider {
+                    shape,
+                    size,
+                    radius,
+                    height,
+                    ..
+                } => {
+                    *shape = "capsule".into();
+                    *radius = def.capsule.radius;
+                    *height = def.capsule.height;
+                    *size = [
+                        def.capsule.radius * 2.0,
+                        def.capsule.height,
+                        def.capsule.radius * 2.0,
+                    ];
+                }
+                _ => {}
+            }
+        }
+    }
+    if def.kind == "procedural" && !def.outfit_prefab_id.is_empty() {
+        let outfit = characters::outfit_instance_node(def);
+        if let Some(oi) = scene.nodes.iter().position(|n| n.id == outfit.id) {
+            scene.nodes[oi] = outfit;
+        } else {
+            scene.nodes.push(outfit);
+        }
+    } else if def.kind == "imported" {
+        let outfit_id = format!("{}-outfit", def.node_id);
+        scene.nodes.retain(|n| n.id != outfit_id);
+    }
+    Ok(())
+}
+
 pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Command>> {
     match cmd {
         Command::CreateNode { scene_id, node } => {
@@ -1919,6 +2030,223 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
         Command::SetAnimConfig { anim } => {
             let old = std::mem::replace(&mut project.anim, anim.clone());
             Ok(vec![Command::SetAnimConfig { anim: old }])
+        }
+        Command::SetCharacterConfig { characters: next } => {
+            let old = std::mem::replace(&mut project.characters, next.clone());
+            Ok(vec![Command::SetCharacterConfig { characters: old }])
+        }
+        Command::CreateCharacter {
+            scene_id,
+            character,
+            position,
+        } => {
+            let si = scene_index(project, scene_id.as_deref())?;
+            let mut def = character.clone();
+            if !characters::CHARACTER_KINDS.contains(&def.kind.as_str()) {
+                let fa = format!("نوع شخصیت «{}» شناخته نشد.", def.kind);
+                let en = format!("Character kind \"{}\" is not recognised.", def.kind);
+                return Err(character_cmd_error("CHAR_KIND", &fa, &en));
+            }
+            if def.id.trim().is_empty()
+                || project.characters.characters.iter().any(|c| c.id == def.id)
+            {
+                return Err(character_cmd_error(
+                    "CHAR_ID",
+                    "شناسهٔ شخصیت خالی یا تکراریه.",
+                    "The character id is empty or duplicated.",
+                ));
+            }
+            if def.node_id.trim().is_empty()
+                || project.scenes[si].nodes.iter().any(|n| n.id == def.node_id)
+            {
+                return Err(character_cmd_error(
+                    "CHAR_NODE",
+                    "جسم صحنه برای شخصیت خالیه یا شناسه‌اش تکراریه.",
+                    "The character's scene entity id is empty or already exists.",
+                ));
+            }
+            if !position.iter().all(|v| v.is_finite()) {
+                return Err(character_cmd_error(
+                    "CHAR_POSITION",
+                    "جای شخصیت معتبر نیست.",
+                    "The character position is invalid.",
+                ));
+            }
+            let old_config = project.characters.clone();
+            let mut added_prefabs = Vec::new();
+            if def.kind == "procedural" {
+                if !characters::OUTFIT_STYLES.contains(&def.outfit_style.as_str()) {
+                    let fa = format!("سبک لباس «{}» شناخته نشد.", def.outfit_style);
+                    let en = format!("Outfit style \"{}\" is not recognised.", def.outfit_style);
+                    return Err(character_cmd_error("CHAR_OUTFIT", &fa, &en));
+                }
+                def.outfit_prefab_id = format!("outfit-{}", def.outfit_style);
+                characters::refit_procedural(&mut def);
+                for prefab in characters::builtin_outfit_prefabs() {
+                    if !project.prefabs.iter().any(|p| p.id == prefab.id) {
+                        added_prefabs.push(prefab.id.clone());
+                        project.prefabs.push(prefab);
+                    }
+                }
+            }
+            let node = characters::character_scene_node(&def, *position);
+            project.scenes[si].nodes.push(node);
+            project.scenes[si].root_node_ids.push(def.node_id.clone());
+            if def.kind == "procedural" {
+                project.scenes[si]
+                    .nodes
+                    .push(characters::outfit_instance_node(&def));
+            }
+            project.characters.characters.push(def.clone());
+            let mut inv = vec![Command::SetCharacterConfig {
+                characters: old_config,
+            }];
+            inv.push(Command::DeleteNodes {
+                scene_id: Some(project.scenes[si].id.clone()),
+                node_ids: vec![def.node_id.clone()],
+            });
+            for prefab_id in added_prefabs {
+                inv.push(Command::RemovePrefabDef { prefab_id });
+            }
+            Ok(inv)
+        }
+        Command::UpdateCharacter { character } => {
+            let old = project
+                .characters
+                .character(&character.id)
+                .cloned()
+                .ok_or_else(|| {
+                    character_cmd_error(
+                        "CHAR_NOT_FOUND",
+                        "این شخصیت پیدا نشد.",
+                        "That character was not found.",
+                    )
+                })?;
+            if old.node_id != character.node_id {
+                return Err(character_cmd_error(
+                    "CHAR_NODE_IMMUTABLE",
+                    "جسم صحنهٔ شخصیت رو نمی‌شه عوض کرد؛ شخصیت تازه بساز.",
+                    "A character's scene entity cannot be changed; create a new character instead.",
+                ));
+            }
+            if old.kind != character.kind {
+                return Err(character_cmd_error(
+                    "CHAR_KIND_IMMUTABLE",
+                    "نوع شخصیت (ساخته‌شده یا واردشده) رو نمی‌شه عوض کرد.",
+                    "A character's kind (procedural or imported) cannot be changed.",
+                ));
+            }
+            let mut def = character.clone();
+            let mut added_prefabs = Vec::new();
+            if def.kind == "procedural" {
+                if !characters::OUTFIT_STYLES.contains(&def.outfit_style.as_str()) {
+                    let fa = format!("سبک لباس «{}» شناخته نشد.", def.outfit_style);
+                    let en = format!("Outfit style \"{}\" is not recognised.", def.outfit_style);
+                    return Err(character_cmd_error("CHAR_OUTFIT", &fa, &en));
+                }
+                def.outfit_prefab_id = format!("outfit-{}", def.outfit_style);
+                characters::refit_procedural(&mut def);
+                if !project.prefabs.iter().any(|p| p.id == def.outfit_prefab_id) {
+                    if let Some(prefab) = characters::outfit_prefab(&def.outfit_style) {
+                        added_prefabs.push(prefab.id.clone());
+                        project.prefabs.push(prefab);
+                    }
+                }
+            }
+            let idx = project
+                .characters
+                .characters
+                .iter()
+                .position(|c| c.id == def.id)
+                .unwrap();
+            project.characters.characters[idx] = def.clone();
+            sync_character_scene(project, &def)?;
+            let mut inv = Vec::new();
+            for prefab_id in added_prefabs {
+                inv.push(Command::RemovePrefabDef { prefab_id });
+            }
+            inv.push(Command::UpdateCharacter { character: old });
+            Ok(inv)
+        }
+        Command::DeleteCharacter { character_id } => {
+            let def = project
+                .characters
+                .character(character_id)
+                .cloned()
+                .ok_or_else(|| {
+                    character_cmd_error(
+                        "CHAR_NOT_FOUND",
+                        "این شخصیت پیدا نشد.",
+                        "That character was not found.",
+                    )
+                })?;
+            let old_config = project.characters.clone();
+            let mut removed_nodes = Vec::new();
+            let mut removed_scene_id: Option<String> = None;
+            if let Some(si) = project
+                .scenes
+                .iter()
+                .position(|s| s.nodes.iter().any(|n| n.id == def.node_id))
+            {
+                let scene = &mut project.scenes[si];
+                let subtree = character_descendants(scene, &def.node_id);
+                removed_nodes = scene
+                    .nodes
+                    .iter()
+                    .filter(|n| subtree.contains(&n.id))
+                    .cloned()
+                    .collect();
+                scene.nodes.retain(|n| !subtree.contains(&n.id));
+                scene.root_node_ids.retain(|id| !subtree.contains(id));
+                removed_scene_id = Some(scene.id.clone());
+            }
+            project
+                .characters
+                .characters
+                .retain(|c| c.id != *character_id);
+            let mut removed_prefabs = Vec::new();
+            if project.characters.characters.is_empty() {
+                let mut kept = Vec::new();
+                for prefab in project.prefabs.drain(..) {
+                    if prefab.id.starts_with("outfit-") {
+                        removed_prefabs.push(prefab);
+                    } else {
+                        kept.push(prefab);
+                    }
+                }
+                project.prefabs = kept;
+            } else if !def.outfit_prefab_id.is_empty()
+                && !project
+                    .characters
+                    .characters
+                    .iter()
+                    .any(|c| c.outfit_prefab_id == def.outfit_prefab_id)
+            {
+                if let Some(pos) = project
+                    .prefabs
+                    .iter()
+                    .position(|p| p.id == def.outfit_prefab_id && p.id.starts_with("outfit-"))
+                {
+                    removed_prefabs.push(project.prefabs.remove(pos));
+                }
+            }
+            let mut inv = Vec::new();
+            for prefab in removed_prefabs.into_iter().rev() {
+                inv.push(Command::RestorePrefabDef { prefab });
+            }
+            if !removed_nodes.is_empty() {
+                inv.push(Command::RestoreNodes {
+                    scene_id: removed_scene_id,
+                    nodes: removed_nodes,
+                    behaviors: Vec::new(),
+                    spawn_points: Vec::new(),
+                    restore_components: Vec::new(),
+                });
+            }
+            inv.push(Command::SetCharacterConfig {
+                characters: old_config,
+            });
+            Ok(inv)
         }
         Command::InstallAsset { asset } => {
             if project.assets.iter().any(|a| a.id == asset.id) {

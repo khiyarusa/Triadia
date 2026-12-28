@@ -1,0 +1,313 @@
+{
+  "budgets": [
+    {
+      "maxAnimatedCharacters": 6,
+      "maxBones": 32,
+      "maxTriangles": 6000,
+      "preset": "weak"
+    },
+    {
+      "maxAnimatedCharacters": 16,
+      "maxBones": 64,
+      "maxTriangles": 12000,
+      "preset": "balanced"
+    },
+    {
+      "maxAnimatedCharacters": 32,
+      "maxBones": 128,
+      "maxTriangles": 25000,
+      "preset": "ultra"
+    }
+  ],
+  "expressions": [
+    {
+      "id": "neutral",
+      "nameEn": "Neutral",
+      "nameFa": "معمولی"
+    },
+    {
+      "id": "happy",
+      "nameEn": "Happy",
+      "nameFa": "شاد"
+    },
+    {
+      "id": "sad",
+      "nameEn": "Sad",
+      "nameFa": "غمگین"
+    },
+    {
+      "id": "angry",
+      "nameEn": "Angry",
+      "nameFa": "عصبانی"
+    },
+    {
+      "id": "surprised",
+      "nameEn": "Surprised",
+      "nameFa": "شگفت‌زده"
+    },
+    {
+      "id": "scared",
+      "nameEn": "Scared",
+      "nameFa": "ترسیده"
+    }
+  ],
+  "faceStub": {
+    "expressions": [
+      "neutral",
+      "happy",
+      "sad",
+      "angry",
+      "surprised",
+      "scared"
+    ],
+    "method": "expression state + generated set_expression marker (blendshape/texture swap lands in stage 24/35)"
+  },
+  "kinds": [
+    "procedural",
+    "imported"
+  ],
+  "outfitStyles": [
+    "adventurer",
+    "guard",
+    "casual"
+  ],
+  "outfits": [
+    {
+      "nameEn": "Adventurer",
+      "nameFa": "ماجراجو",
+      "parts": 13,
+      "prefabId": "outfit-adventurer",
+      "style": "adventurer"
+    },
+    {
+      "nameEn": "Guard",
+      "nameFa": "نگهبان",
+      "parts": 13,
+      "prefabId": "outfit-guard",
+      "style": "guard"
+    },
+    {
+      "nameEn": "Casual",
+      "nameFa": "روزمره",
+      "parts": 13,
+      "prefabId": "outfit-casual",
+      "style": "casual"
+    }
+  ],
+  "presets": [
+    {
+      "def": {
+        "capsule": {
+          "cameraHeight": 1.476,
+          "footOffset": 0.02,
+          "height": 1.8,
+          "radius": 0.252
+        },
+        "colors": {
+          "accent": "#f2b134",
+          "eye": "#1c1c1c",
+          "hair": "#3b2a20",
+          "primary": "#2f6f8f",
+          "secondary": "#37474f",
+          "skin": "#e0ac69"
+        },
+        "colorway": "classic",
+        "expression": "neutral",
+        "id": "template",
+        "kind": "procedural",
+        "measurements": {
+          "bones": 0,
+          "facingDeg": 0,
+          "heightM": 1.8,
+          "scaleFactor": 1,
+          "testAnimation": true,
+          "triangles": 4268,
+          "weightedVertices": 0,
+          "weightsNormalized": true
+        },
+        "nameEn": "",
+        "nameFa": "",
+        "nodeId": "node",
+        "outfitPrefabId": "outfit-adventurer",
+        "outfitStyle": "adventurer",
+        "preset": "hero",
+        "proportions": {
+          "armLength": 1,
+          "belly": 0,
+          "headScale": 1,
+          "heightM": 1.8,
+          "legLength": 1,
+          "shoulderWidthM": 0.42,
+          "torsoScale": 1
+        }
+      },
+      "id": "hero",
+      "nameEn": "Hero",
+      "nameFa": "قهرمان"
+    },
+    {
+      "def": {
+        "capsule": {
+          "cameraHeight": 1.599,
+          "footOffset": 0.02,
+          "height": 1.95,
+          "radius": 0.336
+        },
+        "colors": {
+          "accent": "#d84315",
+          "eye": "#ffcc00",
+          "hair": "#1b1b1b",
+          "primary": "#7b1f2b",
+          "secondary": "#2b2b2f",
+          "skin": "#b98b6b"
+        },
+        "colorway": "classic",
+        "expression": "neutral",
+        "id": "template",
+        "kind": "procedural",
+        "measurements": {
+          "bones": 0,
+          "facingDeg": 0,
+          "heightM": 1.95,
+          "scaleFactor": 1,
+          "testAnimation": true,
+          "triangles": 4268,
+          "weightedVertices": 0,
+          "weightsNormalized": true
+        },
+        "nameEn": "",
+        "nameFa": "",
+        "nodeId": "node",
+        "outfitPrefabId": "outfit-guard",
+        "outfitStyle": "guard",
+        "preset": "enemy",
+        "proportions": {
+          "armLength": 1.08,
+          "belly": 0.05,
+          "headScale": 0.92,
+          "heightM": 1.95,
+          "legLength": 1.02,
+          "shoulderWidthM": 0.56,
+          "torsoScale": 1.12
+        }
+      },
+      "id": "enemy",
+      "nameEn": "Enemy",
+      "nameFa": "دشمن"
+    },
+    {
+      "def": {
+        "capsule": {
+          "cameraHeight": 1.3776,
+          "footOffset": 0.02,
+          "height": 1.68,
+          "radius": 0.22799999999999998
+        },
+        "colors": {
+          "accent": "#ffe082",
+          "eye": "#283593",
+          "hair": "#5d4037",
+          "primary": "#6a8f5f",
+          "secondary": "#5d4037",
+          "skin": "#d9a37a"
+        },
+        "colorway": "classic",
+        "expression": "neutral",
+        "id": "template",
+        "kind": "procedural",
+        "measurements": {
+          "bones": 0,
+          "facingDeg": 0,
+          "heightM": 1.68,
+          "scaleFactor": 1,
+          "testAnimation": true,
+          "triangles": 4268,
+          "weightedVertices": 0,
+          "weightsNormalized": true
+        },
+        "nameEn": "",
+        "nameFa": "",
+        "nodeId": "node",
+        "outfitPrefabId": "outfit-casual",
+        "outfitStyle": "casual",
+        "preset": "npc",
+        "proportions": {
+          "armLength": 0.95,
+          "belly": 0,
+          "headScale": 1.04,
+          "heightM": 1.68,
+          "legLength": 0.98,
+          "shoulderWidthM": 0.38,
+          "torsoScale": 0.96
+        }
+      },
+      "id": "npc",
+      "nameEn": "NPC",
+      "nameFa": "شخصیت غیربازیکن"
+    }
+  ],
+  "rigTemplates": [
+    {
+      "boneCount": 18,
+      "boneMap": {
+        "mixamorig:Head": "Head",
+        "mixamorig:Hips": "Hips",
+        "mixamorig:LeftArm": "LeftUpperArm",
+        "mixamorig:LeftFoot": "LeftFoot",
+        "mixamorig:LeftForeArm": "LeftLowerArm",
+        "mixamorig:LeftHand": "LeftHand",
+        "mixamorig:LeftLeg": "LeftLowerLeg",
+        "mixamorig:LeftUpLeg": "LeftUpperLeg",
+        "mixamorig:Neck": "Neck",
+        "mixamorig:RightArm": "RightUpperArm",
+        "mixamorig:RightFoot": "RightFoot",
+        "mixamorig:RightForeArm": "RightLowerArm",
+        "mixamorig:RightHand": "RightHand",
+        "mixamorig:RightLeg": "RightLowerLeg",
+        "mixamorig:RightUpLeg": "RightUpperLeg",
+        "mixamorig:Spine": "Spine",
+        "mixamorig:Spine1": "Chest",
+        "mixamorig:Spine2": "UpperChest"
+      },
+      "facingDeg": 0,
+      "heightM": 1.8,
+      "id": "mixamo_to_godot",
+      "nameEn": "Mixamo to Godot",
+      "nameFa": "میکسامو به گودو",
+      "scaleFactor": 1,
+      "triangles": 0,
+      "weightsNormalized": true
+    },
+    {
+      "boneCount": 18,
+      "boneMap": {
+        "Chest": "Chest",
+        "Head": "Head",
+        "Hips": "Hips",
+        "LeftFoot": "LeftFoot",
+        "LeftHand": "LeftHand",
+        "LeftLowerArm": "LeftLowerArm",
+        "LeftLowerLeg": "LeftLowerLeg",
+        "LeftUpperArm": "LeftUpperArm",
+        "LeftUpperLeg": "LeftUpperLeg",
+        "Neck": "Neck",
+        "RightFoot": "RightFoot",
+        "RightHand": "RightHand",
+        "RightLowerArm": "RightLowerArm",
+        "RightLowerLeg": "RightLowerLeg",
+        "RightUpperArm": "RightUpperArm",
+        "RightUpperLeg": "RightUpperLeg",
+        "Spine": "Spine",
+        "UpperChest": "UpperChest"
+      },
+      "facingDeg": 0,
+      "heightM": 1.8,
+      "id": "godot_humanoid",
+      "nameEn": "Godot humanoid skeleton",
+      "nameFa": "اسکلت انسان‌نمای گودو",
+      "scaleFactor": 1,
+      "triangles": 0,
+      "weightsNormalized": true
+    }
+  ]
+}

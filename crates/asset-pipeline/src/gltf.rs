@@ -42,6 +42,10 @@ pub struct MaterialInfo {
     pub texture_indices: Vec<usize>,
 }
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct GltfInspection {
@@ -65,6 +69,10 @@ pub struct GltfInspection {
     pub dimensions: [f64; 3],
     pub unit_guess: String,
     pub warnings: Vec<AssetWarning>,
+    #[serde(default = "default_true")]
+    pub weights_normalized: bool,
+    #[serde(default)]
+    pub weighted_vertices: u64,
 }
 
 impl GltfInspection {
@@ -590,6 +598,9 @@ pub fn inspect_gltf(bytes: &[u8], filename: &str) -> Result<GltfInspection, Asse
     let mut vertices = 0u64;
     let mut triangles = 0u64;
     let mut morph_targets = 0u32;
+    let mut weighted_vertices = 0u64;
+    let mut any_weights = false;
+    let mut weights_ok = true;
     let mut global_min: Option<[f64; 3]> = None;
     let mut global_max: Option<[f64; 3]> = None;
     if let Some(meshes) = json.get("meshes").and_then(|v| v.as_array()) {
@@ -741,6 +752,56 @@ pub fn inspect_gltf(bytes: &[u8], filename: &str) -> Result<GltfInspection, Asse
                         "Some meshes have no NORMAL attribute; lighting may look flat.",
                     ));
                 }
+                if let Some(weights_idx) = attrs
+                    .and_then(|a| a.get("WEIGHTS_0"))
+                    .and_then(|v| v.as_u64())
+                {
+                    any_weights = true;
+                    if attrs
+                        .and_then(|a| a.get("JOINTS_0"))
+                        .and_then(|v| v.as_u64())
+                        .is_none()
+                    {
+                        weights_ok = false;
+                    }
+                    let w_acc = accessor_info(&json, weights_idx as usize);
+                    let normalized = w_acc
+                        .and_then(|a| a.get("normalized"))
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false);
+                    let comp_type = w_acc
+                        .and_then(|a| a.get("componentType"))
+                        .and_then(|v| v.as_u64())
+                        .unwrap_or(0);
+                    let w_count = accessor_count(&json, weights_idx as usize).unwrap_or(0);
+                    weighted_vertices += w_count;
+                    if let Some((vals, _)) =
+                        read_accessor_values(&json, &embedded_bin, weights_idx as usize)
+                    {
+                        let denom = if normalized {
+                            match comp_type {
+                                5121 => 255.0,
+                                5123 => 65535.0,
+                                _ => 1.0,
+                            }
+                        } else {
+                            1.0
+                        };
+                        if vals.len() < w_count as usize * 4 {
+                            weights_ok = false;
+                        } else {
+                            for chunk in vals.chunks_exact(4) {
+                                let sum: f64 = chunk.iter().map(|v| *v / denom).sum();
+                                if !sum.is_finite() || (sum - 1.0).abs() > 0.05 {
+                                    weights_ok = false;
+                                    break;
+                                }
+                            }
+                        }
+                    } else {
+                        weights_ok = false;
+                    }
+                }
             }
         }
     }
@@ -825,6 +886,21 @@ pub fn inspect_gltf(bytes: &[u8], filename: &str) -> Result<GltfInspection, Asse
         }
     }
 
+    if skin_count > 0 && !any_weights {
+        weights_ok = false;
+        warnings.push(AssetWarning::new(
+            "WEIGHTS_MISSING",
+            "اسکلت (skin) داره ولی هیچ وزن اسکینینگی (WEIGHTS_0) روی مش‌ها نیست؛ ممکنه مدل با اسکلت حرکت نکنه.",
+            "The file has a skin but no skinning weights (WEIGHTS_0) on its meshes; it may not deform with the rig.",
+        ));
+    } else if !weights_ok {
+        warnings.push(AssetWarning::new(
+            "WEIGHTS_NOT_NORMALIZED",
+            "وزن‌های اسکینینگ هر رأس به ۱ جمع نمی‌شن؛ قبل از انیمیشن وزن‌ها رو نرمال کن.",
+            "Skinning weights do not sum to 1 on every vertex; normalize weights before animating.",
+        ));
+    }
+
     let dimensions = match (global_min, global_max) {
         (Some(lo), Some(hi)) => [
             (hi[0] - lo[0]).abs(),
@@ -877,5 +953,7 @@ pub fn inspect_gltf(bytes: &[u8], filename: &str) -> Result<GltfInspection, Asse
         ],
         unit_guess,
         warnings,
+        weights_normalized: weights_ok,
+        weighted_vertices,
     })
 }

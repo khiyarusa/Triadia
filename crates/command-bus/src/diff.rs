@@ -1036,6 +1036,27 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
             new.anim.retarget_profiles.len()
         ));
     }
+    if old.characters != new.characters {
+        changed_fields.push(FieldChange {
+            target_id: "characters".into(),
+            target_name: "characters".into(),
+            field: "characters".into(),
+            old: json_val(&old.characters),
+            new: json_val(&new.characters),
+            label_fa: "شخصیت‌ها".into(),
+            label_en: "Characters".into(),
+        });
+        human_fa.push(format!(
+            "تنظیمات شخصیت‌ها عوض می‌شن ({} شخصیت، {} پروفایل اسکلت)",
+            fa_number(new.characters.characters.len()),
+            fa_number(new.characters.rig_profiles.len())
+        ));
+        human_en.push(format!(
+            "Character settings change ({} character(s), {} rig profile(s))",
+            new.characters.characters.len(),
+            new.characters.rig_profiles.len()
+        ));
+    }
     if old.name_fa != new.name_fa || old.name_en != new.name_en {
         changed_fields.push(FieldChange {
             target_id: "project".into(),
