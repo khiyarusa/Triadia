@@ -98,17 +98,17 @@ Three.js preview captures.
   and player names, zero errors, exit 0.
 - `coop-perf-{shared-weak,shared-balanced,split-weak,split-balanced}.log` +
   `performance.log` — real-time software llvmpipe 1280×720 45 frames with
-  `--perf-overlay=1`: shared weak fps 12 / 83.3 ms / 25 draw calls; shared
-  balanced fps 3 / 333.3 ms / 65 draw calls; split weak fps 6 / 166.7 ms /
+  `--perf-overlay=1`: shared weak fps 9 / 111.1 ms / 25 draw calls; shared
+  balanced fps 4 / 250.0 ms / 65 draw calls; split weak fps 5 / 200.0 ms /
   32 draw calls; split balanced fps 4 / 250.0 ms / 120 draw calls (moz1
   software floor, not a GPU claim; split costs more draw calls as warned).
 - `export-smoke.log` — real Godot 4.8 Linux export 76,032,648 bytes exit 0 +
   exported binary headless `--coop-test=1`: READY + gamepads ok + dropout ok
   + save ok + TEST_DONE, exit 0 zero errors.
-- Other perf: UI template apply 3,767 ms software browser; codegen 83 ms
-  (shared) / 183 ms (split) 18 files; headless shared self-test 1,150 ms;
-  weak Xvfb write-movie 72 frames shared 16.9/14.5 s fa/en, split 18.2/19.7 s
-  fa/en; Linux export 23,389 ms / 76.03 MB.
+- Other perf: UI template apply 5,150 ms software browser; codegen 77 ms
+  (shared) / 94 ms (split) 18 files; headless shared self-test 1,247 ms;
+  weak Xvfb write-movie 72 frames shared 15.4/14.2 s fa/en, split 20.6/18.1 s
+  fa/en; Linux export 8,991 ms / 76.03 MB.
 - UI screenshots fa/en: `coop-panel-empty`, `coop-template`,
   `coop-split-warning`, `coop-slots`, `coop-camera`, `coop-rules`,
   `coop-convert`, `coop-validate`, `coop-agent-audit` and Play

@@ -857,18 +857,18 @@ func save_coop_state() -> String:
 func load_coop_state(text: String) -> bool:
 	var parser: JSON = JSON.new()
 	if parser.parse(text) != OK:
-		print("TRIADIA_COOP_SAVE_ERROR:corrupt:%s" % _tr("فایل ذخیرهٔ دونفره خوانده نشد.", "The co-op save file could not be read."))
+		print("TRIADIA_COOP_SAVE_REJECTED:corrupt:%s" % _tr("فایل ذخیرهٔ دونفره خوانده نشد.", "The co-op save file could not be read."))
 		return false
 	var raw: Variant = parser.data
 	if typeof(raw) != TYPE_DICTIONARY:
-		print("TRIADIA_COOP_SAVE_ERROR:corrupt:%s" % _tr("فایل ذخیرهٔ دونفره خوانده نشد.", "The co-op save file could not be read."))
+		print("TRIADIA_COOP_SAVE_REJECTED:corrupt:%s" % _tr("فایل ذخیرهٔ دونفره خوانده نشد.", "The co-op save file could not be read."))
 		return false
 	var d: Dictionary = raw
 	if str(d.get("format", "")) != "triadia-coop-save-v1" or int(d.get("version", 0)) != 1:
-		print("TRIADIA_COOP_SAVE_ERROR:format_version:%s" % _tr("فرمت یا نسخهٔ ذخیرهٔ دونفره معتبر نیست.", "Co-op save format or version is invalid."))
+		print("TRIADIA_COOP_SAVE_REJECTED:format_version:%s" % _tr("فرمت یا نسخهٔ ذخیرهٔ دونفره معتبر نیست.", "Co-op save format or version is invalid."))
 		return false
 	if typeof(d.get("players", null)) != TYPE_ARRAY:
-		print("TRIADIA_COOP_SAVE_ERROR:players:%s" % _tr("بازیکن‌های ذخیرهٔ دونفره ناقص‌اند.", "Co-op save players are missing."))
+		print("TRIADIA_COOP_SAVE_REJECTED:players:%s" % _tr("بازیکن‌های ذخیرهٔ دونفره ناقص‌اند.", "Co-op save players are missing."))
 		return false
 	var new_players: Dictionary = {}
 	for item in (d["players"] as Array):
