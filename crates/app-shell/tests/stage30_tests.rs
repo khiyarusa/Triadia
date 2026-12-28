@@ -342,10 +342,13 @@ fn agent_chat_plan_approve_run_pause_cancel_undo_chat_and_restart_persistence() 
         chg["project"]["agent"]["plans"].as_array().unwrap().len(),
         2
     );
-    assert_eq!(
-        chg["project"]["agent"]["plans"][0]["steps"][0]["status"],
-        "done"
-    );
+    let saved_plan = chg["project"]["agent"]["plans"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == plan_id.as_str())
+        .expect("first plan persisted");
+    assert_eq!(saved_plan["steps"][0]["status"], "done");
     let (_, chat_after) = request(
         port,
         "GET",
