@@ -47,11 +47,12 @@
   let job = $state<ExportSnapshot | null>(null);
   let lastWindows = $state<Record<string, unknown> | null>(null);
   let lastAndroid = $state<Record<string, unknown> | null>(null);
-  let pending = $state<{ target: 'windows' | 'android'; format: 'apk' | 'aab'; messageFa: string; messageEn: string } | null>(null);
+  let pending = $state<{ target: 'windows' | 'android' | 'linux'; format: 'apk' | 'aab'; messageFa: string; messageEn: string } | null>(null);
   let wizard = $state<any>(null);
   let wizardError = $state('');
   let wizardLoading = $state(false);
   let showCatalogue = $state(false);
+  let pcPackage = $state<'folder' | 'zip'>('zip');
   let busyStart = $state(false);
   let timer: ReturnType<typeof setInterval> | null = null;
 
@@ -137,11 +138,12 @@
     timer = setInterval(() => void pollOnce(), 700);
   }
 
-  async function startExport(target: 'windows' | 'android', confirmed = false, format: 'apk' | 'aab' = 'apk') {
+  async function startExport(target: 'windows' | 'android' | 'linux', confirmed = false, format: 'apk' | 'aab' = 'apk') {
     if (!editor.projectId || busyStart) return;
     busyStart = true;
     try {
-      const res = await api.exportStart(editor.projectId, target, { kind: 'user' }, confirmed, target === 'android' ? format : undefined);
+      const sendFormat = target === 'android' ? format : pcPackage;
+      const res = await api.exportStart(editor.projectId, target as 'windows' | 'android', { kind: 'user' }, confirmed, sendFormat as 'apk' | 'aab');
       job = res.job;
       pending = null;
       startPoll();
@@ -378,6 +380,17 @@
         ⬇ {t('export.aab')}
       </button>
       <p class="muted tiny">{t('export.aabHint')}</p>
+      <button class="primary mini" data-export-linux disabled={busyStart || job?.status === 'running'} onclick={() => startExport('linux')}>
+        ⬇ {t('export.linux')}
+      </button>
+      <p class="muted tiny">{t('export.linuxHint')}</p>
+      <label class="field-row">
+        <span>{t('export.pcPackage')}</span>
+        <select bind:value={pcPackage} data-export-package-format>
+          <option value="zip">{t('export.pkgZip')}</option>
+          <option value="folder">{t('export.pkgFolder')}</option>
+        </select>
+      </label>
     </div>
     <p class="muted tiny">{t('export.templatesNote')}</p>
     {#if pending}
@@ -451,6 +464,13 @@
         <p class="muted tiny">SHA-256: <span class="num" dir="ltr">{r.artifactSha256}</span></p>
       {/if}
       <p class="small" data-export-verification>{i18n.locale === 'fa' ? r.verificationFa : r.verificationEn}</p>
+      {#if r.shareEn || r.shareFa}
+        <div class="note-box" data-export-share>
+          <strong>{t('export.shareTitle')}</strong>
+          <p class="muted tiny">{t('export.shareHint')}</p>
+          <pre class="share-text" dir={i18n.locale === 'fa' ? 'rtl' : 'ltr'}>{i18n.locale === 'fa' ? r.shareFa : r.shareEn}</pre>
+        </div>
+      {/if}
       {#if r.unsignedNoteEn}
         <div class="note-box">
           <strong>{t('export.unsigned')}</strong>
@@ -664,4 +684,5 @@
   .wiz-steps { margin: 4px 0 0; padding-inline-start: 16px; font-size: 10.5px; line-height: 1.5; }
   .wiz-catalogue { margin: 5px 0 0; padding-inline-start: 16px; font-size: 10.5px; line-height: 1.5; }
   .bad { color: #ff9c9c; }
+  .share-text { white-space: pre-wrap; font-size: 10px; max-height: 190px; overflow: auto; background: rgba(0,0,0,0.25); padding: 6px; border-radius: 6px; }
 </style>

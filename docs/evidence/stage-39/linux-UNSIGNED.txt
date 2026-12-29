@@ -1,0 +1,3 @@
+UNSIGNED LINUX BUILD — این نسخهٔ لینوکس امضای دیجیتال ندارد؛ فایل اجرایی ELF64 است و باید مجوز اجرا (chmod +x) داشته باشد. اجرای مستقل بدون نصب گودو/ویرایشگر است.
+
+UNSIGNED LINUX BUILD — This Linux build has no digital signature; it is an ELF64 executable that needs the executable bit (chmod +x). It runs standalone without Godot/the editor installed.

@@ -25,6 +25,7 @@ pub mod lighting;
 pub mod localisation;
 pub mod materials;
 pub mod migrate;
+pub mod pc;
 pub mod platformer;
 pub mod procedural;
 pub mod profiler;
@@ -64,6 +65,7 @@ pub use migrate::{
     migrate_and_parse_value, migrate_value, parse_and_validate, parse_project_bytes,
     save_canonical, IrError, Migration,
 };
+pub use pc::*;
 pub use platformer::*;
 pub use procedural::*;
 pub use profiler::*;

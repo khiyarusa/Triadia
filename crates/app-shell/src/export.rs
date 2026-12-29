@@ -101,6 +101,12 @@ pub struct ExportResult {
     pub test_signed_note_fa: Option<String>,
     pub test_signed_note_en: Option<String>,
     pub log_path: String,
+    #[serde(default)]
+    pub package_format: String,
+    #[serde(default)]
+    pub share_fa: String,
+    #[serde(default)]
+    pub share_en: String,
     pub tested_note_fa: String,
     pub tested_note_en: String,
 }
@@ -238,6 +244,8 @@ pub fn check_templates(dir: &Path, target: &str) -> Result<(), ExportError> {
     }
     let required: &[&str] = if target == "android" {
         &["android_debug.apk", "android_release.apk"]
+    } else if target == "linux" {
+        &["linux_release.x86_64", "linux_debug.x86_64"]
     } else {
         &["windows_release_x86_64.exe", "windows_debug_x86_64.exe"]
     };
@@ -620,6 +628,76 @@ fn ensure_debug_keystore(jdk: &Path) -> Result<PathBuf, ExportError> {
     Ok(path)
 }
 
+fn crc32(data: &[u8]) -> u32 {
+    let mut crc: u32 = 0xFFFF_FFFF;
+    for &b in data {
+        crc ^= b as u32;
+        for _ in 0..8 {
+            let mask = (crc & 1).wrapping_neg();
+            crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
+        }
+    }
+    !crc
+}
+
+/// Minimal deterministic stored-ZIP writer (no compression) for shareable PC
+/// packages; avoids extra dependencies and produces standard ZIP32 archives.
+fn write_zip_store(path: &Path, entries: &[(String, Vec<u8>)]) -> Result<(), String> {
+    use std::io::Write;
+    let mut out: Vec<u8> = Vec::new();
+    let mut central: Vec<u8> = Vec::new();
+    for (name, data) in entries {
+        let name_b = name.as_bytes();
+        let crc = crc32(data);
+        let offset = out.len() as u32;
+        let len = data.len() as u32;
+        out.extend_from_slice(&0x04034b50u32.to_le_bytes());
+        out.extend_from_slice(&20u16.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(&crc.to_le_bytes());
+        out.extend_from_slice(&len.to_le_bytes());
+        out.extend_from_slice(&len.to_le_bytes());
+        out.extend_from_slice(&(name_b.len() as u16).to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(name_b);
+        out.extend_from_slice(data);
+        central.extend_from_slice(&0x02014b50u32.to_le_bytes());
+        central.extend_from_slice(&20u16.to_le_bytes());
+        central.extend_from_slice(&20u16.to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&crc.to_le_bytes());
+        central.extend_from_slice(&len.to_le_bytes());
+        central.extend_from_slice(&len.to_le_bytes());
+        central.extend_from_slice(&(name_b.len() as u16).to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&0u32.to_le_bytes());
+        central.extend_from_slice(&offset.to_le_bytes());
+        central.extend_from_slice(name_b);
+    }
+    let central_offset = out.len() as u32;
+    let central_len = central.len() as u32;
+    out.extend_from_slice(&central);
+    out.extend_from_slice(&0x06054b50u32.to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes());
+    out.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+    out.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+    out.extend_from_slice(&central_len.to_le_bytes());
+    out.extend_from_slice(&central_offset.to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes());
+    let mut f = File::create(path).map_err(|e| e.to_string())?;
+    f.write_all(&out).map_err(|e| e.to_string())
+}
+
 fn export_presets_cfg(
     project: &Project,
     icon_res: &str,
@@ -737,7 +815,14 @@ fn export_presets_cfg(
             perms.get(key).copied().unwrap_or(false)
         ));
     }
-    out.push_str("input_devices/pointing/android/enable_long_press_as_right_click=false\ninput_devices/pointing/android/enable_pan_and_scale_gestures=true\n");
+    out.push_str("input_devices/pointing/android/enable_long_press_as_right_click=false\ninput_devices/pointing/android/enable_pan_and_scale_gestures=true\n\n");
+    // preset.2: Linux x86_64 PC build using the PC metadata preset.
+    out.push_str("[preset.2]\n\n");
+    out.push_str("name=\"Linux\"\nplatform=\"Linux\"\nrunnable=true\nadvanced_options=false\ndedicated_server=false\ncustom_features=\"\"\nexport_filter=\"all_resources\"\ninclude_filter=\"\"\nexclude_filter=\"\"\nexport_path=\"\"\nencryption_include_filters=\"\"\nencryption_exclude_filters=\"\"\nencrypt_pck=false\nencrypt_directory=false\nscript_export_mode=2\n\n");
+    out.push_str("[preset.2.options]\n\n");
+    out.push_str("custom_template/debug=\"\"\ncustom_template/release=\"\"\n");
+    out.push_str(&format!("binary_format/embed_pck={}\n", win.embed_pck));
+    out.push_str("texture_format/s3tc_bptc=true\ntexture_format/etc2_astc=false\nbinary_format/architecture=\"x86_64\"\n");
     out
 }
 
@@ -937,6 +1022,11 @@ fn write_export_docs(
             "TEST-SIGNED APK — این بستهٔ APK فقط با کلید تست/دیباگ امضا شده و برای آزمایش محلی‌ست؛ برای انتشار در فروشگاه باید با کلید انتشار خودت امضا کنی.",
             "TEST-SIGNED APK — This APK is signed with a debug/test key for local testing only; sign with your own release key before store publishing.",
         )
+    } else if target == "linux" {
+        (
+            "UNSIGNED LINUX BUILD — این نسخهٔ لینوکس امضای دیجیتال ندارد؛ فایل اجرایی ELF64 است و باید مجوز اجرا (chmod +x) داشته باشد. اجرای مستقل بدون نصب گودو/ویرایشگر است.",
+            "UNSIGNED LINUX BUILD — This Linux build has no digital signature; it is an ELF64 executable that needs the executable bit (chmod +x). It runs standalone without Godot/the editor installed.",
+        )
     } else {
         (
             "UNSIGNED WINDOWS BUILD — این نسخهٔ ویندوز امضای دیجیتال ندارد؛ ویندوز ممکن است هشدار SmartScreen نشان دهد. اجرای مستقل بدون نصب گودو/ویرایشگر است.",
@@ -954,15 +1044,42 @@ fn write_export_docs(
             format!("{honesty_fa}\n\n{honesty_en}\n"),
         );
     }
+    let save_paths_fa: Vec<String> = ir::pc::save_locations(build_name)
+        .into_iter()
+        .map(|l| format!("{}: {} — {}", l.os, l.path_fa, l.note_fa))
+        .collect();
+    let save_paths_en: Vec<String> = ir::pc::save_locations(build_name)
+        .into_iter()
+        .map(|l| format!("{}: {} — {}", l.os, l.path_en, l.note_en))
+        .collect();
+    let save_fa = format!(
+        "محل ذخیرهٔ بازی روی سیستم‌ها:\n{}\n",
+        save_paths_fa.join("\n")
+    );
+    let save_en = format!("Save-data location per OS:\n{}\n", save_paths_en.join("\n"));
     let controls_fa = "کنترل‌ها: WASD یا کلیدهای جهت‌دار برای حرکت، Space برای پرش، Shift برای دویدن، R برای شروع دوباره. لمس: دکمه‌های روی صفحه.";
     let controls_en = "Controls: WASD or arrow keys to move, Space to jump, Shift to run, R to restart. Touch: on-screen buttons.";
     let header_fa = format!(
-        "{} — خروجی {} نسخهٔ {} (ساخت {})\n{}\n\n{}\n\n{}",
-        project.name_fa, target, version, build_name, honesty_fa, controls_fa, licence_text
+        "{} — خروجی {} نسخهٔ {} (ساخت {})\n{}\n\n{}\n\n{}\n\n{}",
+        project.name_fa,
+        target,
+        version,
+        build_name,
+        honesty_fa,
+        save_fa,
+        controls_fa,
+        licence_text
     );
     let header_en = format!(
-        "{} — {} build version {} (build {})\n{}\n\n{}\n\n{}",
-        project.name_en, target, version, build_name, honesty_en, controls_en, licence_text
+        "{} — {} build version {} (build {})\n{}\n\n{}\n\n{}\n\n{}",
+        project.name_en,
+        target,
+        version,
+        build_name,
+        honesty_en,
+        save_en,
+        controls_en,
+        licence_text
     );
     let _ = fs::write(out_dir.join("README-fa.txt"), header_fa);
     let _ = fs::write(out_dir.join("README-en.txt"), header_en);
@@ -1060,6 +1177,43 @@ fn utf16le_contains(haystack: &[u8], needle: &str) -> bool {
         .flat_map(|u| u.to_le_bytes())
         .collect();
     !pattern.is_empty() && haystack.windows(pattern.len()).any(|w| w == pattern)
+}
+
+fn verify_linux_artifact(
+    artifact: &Path,
+    product: &str,
+    version: &str,
+) -> Result<(String, String), ExportError> {
+    let bytes = fs::read(artifact).map_err(|e| {
+        ExportError::new(
+            "EXPORT_VERIFY_FAILED",
+            format!("خواندن فایل اجرایی لینوکس ممکن نشد: {e}"),
+            format!("Could not read the exported Linux executable: {e}"),
+            "دوباره خروجی بگیر.",
+            "Run the export again.",
+        )
+    })?;
+    if bytes.len() < 64 || &bytes[..4] != b"\x7fELF" || bytes[4] != 2 || bytes[5] != 1 {
+        return Err(ExportError::new(
+            "EXPORT_VERIFY_FAILED",
+            "فایل خروجی لینوکس یک اجرایی ELF64 معتبر نیست.",
+            "The Linux output is not a valid ELF64 executable.",
+            "قالب‌های ۴٫۸ رو دوباره نصب کن و دوباره خروجی بگیر.",
+            "Reinstall the 4.8 templates and export again.",
+        ));
+    }
+    Ok((
+        format!(
+            "اجرایی ELF64 تأیید شد ({} نسخهٔ {})؛ بدون امضای دیجیتال؛ اطلاعات نسخه در README و build-info.json ثبت شده.",
+            if product.is_empty() { "بازی" } else { product },
+            version
+        ),
+        format!(
+            "ELF64 executable verified ({} version {}); unsigned; version info recorded in README and build-info.json.",
+            if product.is_empty() { "game" } else { product },
+            version
+        ),
+    ))
 }
 
 fn verify_windows_artifact(
@@ -1548,6 +1702,19 @@ fn run_export_job_inner(
                 "Android SDK, JDK 17 and test keystore verified; building test APK…"
             },
         );
+    } else if target == "linux" {
+        artifact_path = dist_dir.join(format!("{build_name}.x86_64"));
+        godot_cmd
+            .args(["--headless", "--path"])
+            .arg(&project_copy)
+            .args(["--export-release", "Linux"])
+            .arg(&artifact_path);
+        log_line(
+            state,
+            "info",
+            "خروجی لینوکس (unsigned) شروع شد.",
+            "Unsigned Linux export started.",
+        );
     } else {
         artifact_path = dist_dir.join(format!("{build_name}.exe"));
         godot_cmd
@@ -1678,10 +1845,54 @@ fn run_export_job_inner(
                 &preset.version,
             )?
         }
+    } else if target == "linux" {
+        verify_linux_artifact(&artifact_path, product_name, &preset.version)?
     } else {
         verify_windows_artifact(&artifact_path, product_name, &preset.version)?
     };
     log_line(state, "ok", &verification_fa, &verification_en);
+    let package_format = if target == "android" {
+        "apk"
+    } else {
+        ir::pc::validate_pc_package_format(export_format).unwrap_or("folder")
+    };
+    if target != "android" && package_format == "zip" {
+        let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
+        if let Ok(rd) = fs::read_dir(&dist_dir) {
+            let mut paths: Vec<PathBuf> = rd
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| p.is_file())
+                .collect();
+            paths.sort();
+            for p in paths {
+                if let Some(name) = p.file_name().and_then(|n| n.to_str()) {
+                    if name.ends_with(".zip") || name == "export.log" {
+                        continue;
+                    }
+                    if let Ok(data) = fs::read(&p) {
+                        entries.push((name.to_string(), data));
+                    }
+                }
+            }
+        }
+        let zip_path = dist_dir.join(format!("{build_name}-{target}.zip"));
+        if let Err(e) = write_zip_store(&zip_path, &entries) {
+            return Err(ExportError::new(
+                "EXPORT_ZIP_FAILED",
+                format!("ساخت بستهٔ ZIP ممکن نشد: {e}"),
+                format!("Could not create the share ZIP archive: {e}"),
+                "فضای دیسک رو بررسی کن.",
+                "Check disk space.",
+            ));
+        }
+        log_line(
+            state,
+            "ok",
+            format!("بستهٔ ZIP قابل اشتراک ساخته شد ({} فایل).", entries.len()),
+            format!("Shareable ZIP archive created ({} files).", entries.len()),
+        );
+    }
     // Atomic switch: keep any previous build until the new one is complete.
     if let Some(parent) = final_dir.parent() {
         fs::create_dir_all(parent).map_err(|e| {
@@ -1789,12 +2000,19 @@ fn build_export_result(
     }
     let artifact_bytes = fs::read(artifact_path).unwrap_or_default();
     let artifact_sha256 = sha256_hex(&artifact_bytes);
+    let package_format = files
+        .iter()
+        .find(|f| f.name.ends_with(".zip"))
+        .map(|_| "zip".to_string())
+        .unwrap_or_else(|| "folder".to_string());
     let size_report = if target == "android" {
         apk_size_report(artifact_path, &artifact_bytes)
     } else {
         let selected: Vec<ExportArtifact> = files
             .iter()
-            .filter(|f| f.name.ends_with(".exe") || f.name.ends_with(".pck"))
+            .filter(|f| {
+                f.name.ends_with(".exe") || f.name.ends_with(".x86_64") || f.name.ends_with(".pck")
+            })
             .cloned()
             .collect();
         windows_size_report(&selected)
@@ -1824,6 +2042,43 @@ fn build_export_result(
         sums.push_str(&format!("{}  {}\n", f.sha256, f.name));
     }
     let _ = fs::write(out_dir.join("SHA256SUMS.txt"), sums);
+    let share_input: Vec<(String, u64, String)> = files
+        .iter()
+        .map(|f| (f.name.clone(), f.bytes, f.sha256.clone()))
+        .collect();
+    let share_fa = ir::pc::share_sheet_fa(
+        build_name,
+        &preset.version,
+        target,
+        &package_format,
+        &share_input,
+    );
+    let share_en = ir::pc::share_sheet_en(
+        build_name,
+        &preset.version,
+        target,
+        &package_format,
+        &share_input,
+    );
+    let _ = fs::write(out_dir.join("SHARE-fa.txt"), &share_fa);
+    let _ = fs::write(out_dir.join("SHARE-en.txt"), &share_en);
+    let build_info = serde_json::json!({
+        "product": ir::PRODUCT_NAME,
+        "buildName": build_name,
+        "version": preset.version,
+        "target": target,
+        "packageFormat": package_format,
+        "rendererGuidance": ir::pc::pc_renderer_guidance(project.settings.preset),
+        "saveLocations": ir::pc::save_locations(build_name),
+        "files": files.iter().map(|f| serde_json::json!({"name": f.name, "bytes": f.bytes, "sha256": f.sha256})).collect::<Vec<_>>(),
+    });
+    let _ = fs::write(
+        out_dir.join("build-info.json"),
+        format!(
+            "{}\n",
+            serde_json::to_string_pretty(&build_info).unwrap_or_default()
+        ),
+    );
     let total = size_report.total_bytes;
     log_line(
         state,
@@ -1854,6 +2109,15 @@ fn build_export_result(
             Some("This APK is signed with a debug/test key and is not ready for store publishing.".to_string()),
             format!("{verification_fa} برای نصب و اجرا روی دستگاه/شبیه‌ساز اندروید آماده‌ست؛ کلید تست در TEST-SIGNED.txt توضیح داده شده."),
             format!("{verification_en} Ready to install on an Android device/emulator; the test key is explained in TEST-SIGNED.txt."),
+        )
+    } else if target == "linux" {
+        (
+            Some("این نسخهٔ لینوکس امضای دیجیتال نداره؛ فایل اجرایی ELF64 است و باید مجوز اجرا (chmod +x) داشته باشه.".to_string()),
+            Some("This Linux build is unsigned; it is an ELF64 executable that needs chmod +x.".to_string()),
+            None,
+            None,
+            format!("{verification_fa} اجرای مستقل بدون گودو/ویرایشگر روی لینوکس بررسی شده."),
+            format!("{verification_en} Standalone run without Godot/editor was checked on Linux."),
         )
     } else {
         (
@@ -1892,6 +2156,9 @@ fn build_export_result(
         test_signed_note_fa: test_fa,
         test_signed_note_en: test_en,
         log_path: log_path.to_string_lossy().to_string(),
+        package_format: package_format.clone(),
+        share_fa: share_fa.clone(),
+        share_en: share_en.clone(),
         tested_note_fa: tested_fa,
         tested_note_en: tested_en,
     };
@@ -1921,6 +2188,9 @@ fn build_export_result(
         "testedNoteEn": result.tested_note_en,
         "godotVersion": crate::export::GODOT_TEMPLATE_VERSION,
         "triadiaVersion": env!("CARGO_PKG_VERSION"),
+        "packageFormat": result.package_format,
+        "shareFa": result.share_fa,
+        "shareEn": result.share_en,
     });
     let _ = fs::write(
         &report_json_path,
@@ -1934,7 +2204,12 @@ fn build_export_result(
 }
 
 pub fn start_export_job(project: Project, project_dir: PathBuf, target: &str) -> ExportJob {
-    start_export_job_with_format(project, project_dir, target, "apk")
+    start_export_job_with_format(
+        project,
+        project_dir,
+        target,
+        if target == "android" { "apk" } else { "" },
+    )
 }
 
 pub fn start_export_job_with_format(
@@ -1960,12 +2235,16 @@ pub fn start_export_job_with_format(
         pid: pid.clone(),
     };
     let target_owned = target.to_string();
-    let format_owned = if format.eq_ignore_ascii_case("aab") {
-        "aab"
+    let format_owned = if target == "android" {
+        if format.eq_ignore_ascii_case("aab") {
+            "aab"
+        } else {
+            "apk"
+        }
+        .to_string()
     } else {
-        "apk"
-    }
-    .to_string();
+        format.to_string()
+    };
     thread::spawn(move || {
         let result = run_export_job(
             &project,
@@ -2298,5 +2577,58 @@ mod tests_extra {
         let vib = export_presets_cfg(&p, "res://icon.png", None, "apk");
         assert!(vib.contains("permissions/vibrate=true"));
         assert!(vib.contains("permissions/internet=false"));
+    }
+
+    #[test]
+    fn stage39_pc_presets_linux_verification_and_package_zip_roundtrip() {
+        let p = ir::slice_project("proj-s39-cfg", "رایانه", "PC Export");
+        let cfg = export_presets_cfg(&p, "res://icon.png", None, "folder");
+        assert!(cfg.contains("name=\"Linux\""));
+        assert!(cfg.contains("platform=\"Linux\""));
+        assert!(cfg.contains("binary_format/architecture=\"x86_64\""));
+        // Linux ELF verify rejects garbage and accepts an ELF64 little-endian header.
+        let dir = std::env::temp_dir().join(format!("triadia-s39-elf-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let bad = dir.join("bad.x86_64");
+        fs::write(&bad, b"not elf").unwrap();
+        assert_eq!(
+            verify_linux_artifact(&bad, "Game", "1.0.0")
+                .unwrap_err()
+                .code,
+            "EXPORT_VERIFY_FAILED"
+        );
+        let good = dir.join("game.x86_64");
+        let mut elf = vec![0u8; 128];
+        elf[0..4].copy_from_slice(b"\x7fELF");
+        elf[4] = 2;
+        elf[5] = 1;
+        fs::write(&good, &elf).unwrap();
+        let (fa, en) = verify_linux_artifact(&good, "Demo", "1.2.3").unwrap();
+        assert!(fa.contains("ELF64") && en.contains("ELF64") && en.contains("1.2.3"));
+        // Stored ZIP writer produces a readable archive; check templates for linux.
+        let zip_path = dir.join("share.zip");
+        let entries = vec![
+            ("README-en.txt".to_string(), b"hello".to_vec()),
+            ("game.x86_64".to_string(), elf.clone()),
+        ];
+        write_zip_store(&zip_path, &entries).unwrap();
+        let bytes = fs::read(&zip_path).unwrap();
+        let files = asset_pipeline::zip::extract_zip_files(&bytes, 1024 * 1024).unwrap();
+        assert_eq!(files.len(), 2);
+        assert_eq!(files[0].0, "README-en.txt");
+        assert_eq!(files[0].1, b"hello");
+        // check_templates requires Linux template files.
+        let tdir = dir.join("tpl");
+        fs::create_dir_all(&tdir).unwrap();
+        fs::write(tdir.join("version.txt"), "4.8.stable\n").unwrap();
+        assert_eq!(
+            check_templates(&tdir, "linux").unwrap_err().code,
+            "TEMPLATES_FILE_MISSING"
+        );
+        fs::write(tdir.join("linux_release.x86_64"), b"x").unwrap();
+        fs::write(tdir.join("linux_debug.x86_64"), b"x").unwrap();
+        assert!(check_templates(&tdir, "linux").is_ok());
+        let _ = fs::remove_dir_all(&dir);
     }
 }

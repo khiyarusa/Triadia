@@ -1,0 +1,15 @@
+— برگهٔ اشتراک بازی «pc-demo» نسخهٔ 1.2.3 (windows) —
+
+چه چیزی برای دوستت بفرستی: کل پوشهٔ خروجی رو ZIP کن و بفرست؛ تک‌تک فایل‌های اجرایی و داده لازم‌ان.
+
+فایل‌ها، حجم و SHA-256:
+- CREDITS.txt — 384 بایت — sha256 5d053cc7dd181d4a4ed0fb092141bc02c5e7e6d03b8677507229ae1b976c3164
+- LICENCE-REPORT.txt — 503 بایت — sha256 78045f66f1e33b1f86d3954fbe8077c13837229f6c2d1d4ca5b8825155772b8c
+- README-en.txt — 1294 بایت — sha256 a48166b212a09bcca3eafe9010763cbeea2f28eb73dd407ef8402e492903e1fb
+- README-fa.txt — 1726 بایت — sha256 46e95b034e8be26abab8117b207626df61ec4b39becd3c10e74489f2bd63b79f
+- UNSIGNED.txt — 396 بایت — sha256 eecbaced06e3c0d96c287780b313ac996a5f83f3b0b445129a3f691e2466e745
+- export.log — 6050 بایت — sha256 a69bf5ceb9092172b43daabada58b2e88f2da1b767ef7344a00caf0585eb31d7
+- licence-report.json — 336 بایت — sha256 8c215605b2e811de5705171e72f21e806a6ffd1fb364ff2a29885c85315a9e4e
+- pc-demo.exe — 104599872 بایت — sha256 3e36ad7f595896e04f0779b8af19b94129467455b1f12e04be3d29d39fa18409
+
+این نسخهٔ رایانه امضای دیجیتال نداره؛ ویندوز ممکنه هشدار SmartScreen بده و لینوکس باید مجوز اجرا (chmod +x) داشته باشه. فایل‌های ذخیرهٔ بازی در پوشهٔ user://saves هر سیستم (راهنما در README-fa.txt) نگه داشته می‌شن.

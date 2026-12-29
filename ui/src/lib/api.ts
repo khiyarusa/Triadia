@@ -305,6 +305,9 @@ export interface ExportResult {
   testSignedNoteFa: string | null;
   testSignedNoteEn: string | null;
   logPath: string;
+  packageFormat?: string;
+  shareFa?: string;
+  shareEn?: string;
   testedNoteFa: string;
   testedNoteEn: string;
 }

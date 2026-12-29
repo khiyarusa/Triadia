@@ -1,0 +1,84 @@
+{
+  "buildName": "pc-demo",
+  "files": [
+    {
+      "bytes": 384,
+      "name": "CREDITS.txt",
+      "sha256": "5d053cc7dd181d4a4ed0fb092141bc02c5e7e6d03b8677507229ae1b976c3164"
+    },
+    {
+      "bytes": 501,
+      "name": "LICENCE-REPORT.txt",
+      "sha256": "f3aeea32cd6f0002934cb66571f17f6a4a1ae53cf968a132b6a26f65b7c4c1e2"
+    },
+    {
+      "bytes": 1324,
+      "name": "README-en.txt",
+      "sha256": "a55052467bfddc242304e0bb3b8e82b419446f497486c6a8ed6508f2baf5ec3b"
+    },
+    {
+      "bytes": 1748,
+      "name": "README-fa.txt",
+      "sha256": "f06a12349d2d57939a4edd1d83e942f1d74a59a0cea5d5ed2049d72aeab51a08"
+    },
+    {
+      "bytes": 456,
+      "name": "UNSIGNED.txt",
+      "sha256": "2acaccf4a0b43683b3072f3d8911a75456f8fdc9007dee82f5a7512809f5ba39"
+    },
+    {
+      "bytes": 6050,
+      "name": "export.log",
+      "sha256": "a69bf5ceb9092172b43daabada58b2e88f2da1b767ef7344a00caf0585eb31d7"
+    },
+    {
+      "bytes": 336,
+      "name": "licence-report.json",
+      "sha256": "8c215605b2e811de5705171e72f21e806a6ffd1fb364ff2a29885c85315a9e4e"
+    },
+    {
+      "bytes": 76016575,
+      "name": "pc-demo-linux.zip",
+      "sha256": "c0e0307b36cf7258ce2a2e038cfb9a4d748dea5e56baad3594b2ce89a79842ea"
+    },
+    {
+      "bytes": 76011072,
+      "name": "pc-demo.x86_64",
+      "sha256": "3a3f9067243c934cfbc9301bb7e0f1f0479be674416fd85cc357a0c0bbdf40a5"
+    }
+  ],
+  "packageFormat": "zip",
+  "product": "Triadia",
+  "rendererGuidance": {
+    "fallbackRenderer": "mobile",
+    "preset": "balanced",
+    "reasonEn": "Forward+ is good for normal PCs; pick Compatibility or Mobile on a weak GPU.",
+    "reasonFa": "Forward+ برای کامپیوتر معمولی خوبه؛ اگه کارت گرافیک ضعیف بود Compatibility یا Mobile انتخاب کن.",
+    "recommendedRenderer": "forward_plus"
+  },
+  "saveLocations": [
+    {
+      "noteEn": "JSON files carry a save format version; game upgrades keep the same folder and filenames.",
+      "noteFa": "فایل‌ها به‌صورت JSON با نسخهٔ ذخیره‌سازی‌ان؛ ارتقای بازی مسیر و نام فایل‌ها رو عوض نمی‌کنه.",
+      "os": "windows",
+      "pathEn": "%APPDATA%\\Godot\\app_userdata\\pc-demo\\saves",
+      "pathFa": "%APPDATA%\\Godot\\app_userdata\\pc-demo\\saves"
+    },
+    {
+      "noteEn": "Same path on Linux desktops/laptops; back up the saves folder before upgrades.",
+      "noteFa": "همین مسیر برای دسکتاپ/لپ‌تاپ لینوکسه؛ قبل از ارتقا از پوشهٔ saves نسخهٔ پشتیبان بگیر.",
+      "os": "linux",
+      "pathEn": "~/.local/share/godot/app_userdata/pc-demo/saves",
+      "pathFa": "~/.local/share/godot/app_userdata/pc-demo/saves"
+    },
+    {
+      "noteEn": "Standard macOS path; macOS builds require a macOS host with signing/notarization.",
+      "noteFa": "مسیر استاندارد مک؛ خروجی مک فقط روی میزبان مک با امضا/notarization ساخته می‌شه.",
+      "os": "macos",
+      "pathEn": "~/Library/Application Support/Godot/app_userdata/pc-demo/saves",
+      "pathFa": "~/Library/Application Support/Godot/app_userdata/pc-demo/saves"
+    }
+  ],
+  "target": "linux",
+  "version": "1.2.3"
+}

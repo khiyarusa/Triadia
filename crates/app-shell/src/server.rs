@@ -6566,11 +6566,11 @@ fn handle(mut request: Request, state: &AppState) {
                 .and_then(|v| v.as_str())
                 .unwrap_or("")
                 .to_string();
-            if target != "windows" && target != "android" {
+            if target != "windows" && target != "android" && target != "linux" {
                 respond_json(
                     request,
                     400,
-                    &json!({"error": {"code": "EXPORT_BAD_TARGET", "messageFa": "هدف خروجی باید windows یا android باشه.", "messageEn": "Export target must be windows or android."}}),
+                    &json!({"error": {"code": "EXPORT_BAD_TARGET", "messageFa": "هدف خروجی باید windows، linux یا android باشه.", "messageEn": "Export target must be windows, linux or android."}}),
                 );
                 return;
             }
@@ -6584,6 +6584,17 @@ fn handle(mut request: Request, state: &AppState) {
                     request,
                     400,
                     &json!({"error": {"code": "EXPORT_BAD_FORMAT", "messageFa": "فرمت خروجی اندروید باید apk یا aab باشه.", "messageEn": "Android export format must be apk or aab."}}),
+                );
+                return;
+            }
+            if target != "android"
+                && !export_format.is_empty()
+                && ir::pc::validate_pc_package_format(&export_format).is_none()
+            {
+                respond_json(
+                    request,
+                    400,
+                    &json!({"error": {"code": "EXPORT_BAD_FORMAT", "messageFa": "بستهٔ خروجی رایانه باید folder یا zip باشه.", "messageEn": "PC package format must be folder or zip."}}),
                 );
                 return;
             }
@@ -6675,6 +6686,7 @@ fn handle(mut request: Request, state: &AppState) {
                         serde_json::json!({
                             "windows": crate::export::latest_result_json(p, &state.store.project_dir(&id), "windows"),
                             "android": crate::export::latest_result_json(p, &state.store.project_dir(&id), "android"),
+                            "linux": crate::export::latest_result_json(p, &state.store.project_dir(&id), "linux"),
                         })
                     }
                     Err(_) => Value::Null,
