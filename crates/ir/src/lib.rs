@@ -31,6 +31,7 @@ pub mod sentences;
 pub mod state_ui;
 pub mod templates;
 pub mod terrain;
+pub mod touch;
 pub mod types;
 pub mod validate;
 pub mod vfx;
@@ -69,6 +70,7 @@ pub use templates::{
     blank_project, default_game_strings, graphics_menu_strings, slice_project, stable_id,
 };
 pub use terrain::*;
+pub use touch::*;
 pub use types::budget_for;
 pub use types::*;
 pub use validate::{

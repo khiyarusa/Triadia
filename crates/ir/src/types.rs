@@ -10,6 +10,7 @@ use crate::procedural::ProcGenConfig;
 use crate::racing::RacingConfig;
 use crate::state_ui::StateUiConfig;
 use crate::terrain::Terrain;
+use crate::touch::TouchConfig;
 use crate::vfx::VfxConfig;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -95,6 +96,9 @@ pub struct Project {
     /// Stage 34 seeded procedural generation batches (city/forest/room).
     #[serde(default, skip_serializing_if = "ProcGenConfig::is_default")]
     pub procedural: ProcGenConfig,
+    /// Stage 36 mobile touch controls preset, layout, safe area and haptics.
+    #[serde(default, skip_serializing_if = "TouchConfig::is_default")]
+    pub touch: TouchConfig,
 }
 
 fn default_created_with() -> String {
@@ -133,6 +137,7 @@ impl Default for Project {
             coop: crate::coop::CoopConfig::default(),
             agent: crate::agent::AgentConfig::default(),
             procedural: ProcGenConfig::default(),
+            touch: TouchConfig::default(),
         }
     }
 }

@@ -161,6 +161,7 @@ fn migrate_v0_to_v1(value: Value) -> Result<Value, String> {
         coop: Default::default(),
         agent: Default::default(),
         procedural: Default::default(),
+        touch: Default::default(),
     };
     serde_json::to_value(&project).map_err(|e| e.to_string())
 }

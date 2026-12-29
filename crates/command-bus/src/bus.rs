@@ -3280,6 +3280,10 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
             project.adventure = adventure.clone();
             Ok(Vec::new())
         }
+        Command::SetTouchConfig { touch } => {
+            let old = std::mem::replace(&mut project.touch, touch.clone());
+            Ok(vec![Command::SetTouchConfig { touch: old }])
+        }
         Command::SetCutsceneConfig { cutscene } => {
             let old = std::mem::replace(&mut project.cutscene, cutscene.clone());
             Ok(vec![Command::SetCutsceneConfig { cutscene: old }])

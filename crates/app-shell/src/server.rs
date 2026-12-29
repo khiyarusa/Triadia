@@ -3041,6 +3041,165 @@ fn handle(mut request: Request, state: &AppState) {
             return;
         }
 
+        if method == Method::Get && action == "touch" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let cfg = project.touch.clone();
+                    let issues: Vec<_> = ir::touch::validate_touch(&project);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "config": cfg,
+                            "active": cfg.is_active(),
+                            "presets": ir::touch::touch_presets(),
+                            "requiredActions": ir::touch::gameplay_actions(&project),
+                            "coveredActions": ir::touch::covered_actions(&cfg),
+                            "uncovered": ir::touch::uncovered_actions(&project, &cfg),
+                            "guidance": ir::touch::touch_guidance(&project),
+                            "matrix": ir::touch::touch_matrix(&cfg),
+                            "matrixSizes": ir::touch::TOUCH_MATRIX.iter().map(|(id, o, w, h)| json!({"id": id, "orientation": o, "width": w, "height": h})).collect::<Vec<_>>(),
+                            "orientations": ir::touch::TOUCH_ORIENTATIONS,
+                            "kinds": ir::touch::TOUCH_CONTROL_KINDS,
+                            "issues": issues,
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "touch/preview" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                    );
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let mut project = bus.project().clone();
+                    let preset = body
+                        .get("preset")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("joystick_buttons");
+                    let orientation = body
+                        .get("orientation")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("auto");
+                    let left_handed = body
+                        .get("leftHanded")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false);
+                    let reset_layout = body
+                        .get("resetLayout")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false);
+                    let incoming_controls: Option<Vec<ir::touch::TouchControl>> = body
+                        .get("controls")
+                        .cloned()
+                        .and_then(|v| serde_json::from_value(v).ok());
+                    let mut cfg = if reset_layout
+                        || incoming_controls
+                            .as_ref()
+                            .map(|c| c.is_empty())
+                            .unwrap_or(true)
+                    {
+                        ir::touch::build_touch_preset(&project, preset, orientation, left_handed)
+                    } else {
+                        let mut base = ir::touch::build_touch_preset(
+                            &project,
+                            preset,
+                            orientation,
+                            left_handed,
+                        );
+                        base.controls = incoming_controls.unwrap();
+                        base
+                    };
+                    if let Some(v) = body.get("orientation").and_then(|v| v.as_str()) {
+                        if ir::touch::TOUCH_ORIENTATIONS.contains(&v) {
+                            cfg.orientation = v.into();
+                        }
+                    }
+                    if let Some(v) = body.get("safeMarginPx").and_then(|v| v.as_u64()) {
+                        cfg.safe_margin_px =
+                            v.min(ir::touch::TOUCH_MAX_SAFE_MARGIN_PX as u64) as u32;
+                    }
+                    if let Some(v) = body.get("controlScale").and_then(|v| v.as_f64()) {
+                        if v.is_finite() {
+                            cfg.control_scale = v.clamp(0.7, 1.6);
+                        }
+                    }
+                    if let Some(v) = body.get("opacity").and_then(|v| v.as_f64()) {
+                        if v.is_finite() {
+                            cfg.opacity = v.clamp(0.2, 1.0);
+                            for c in &mut cfg.controls {
+                                c.opacity = cfg.opacity;
+                            }
+                        }
+                    }
+                    if let Some(v) = body.get("haptics").and_then(|v| v.as_bool()) {
+                        cfg.haptics = v;
+                    }
+                    if let Some(v) = body.get("swipeCamera").and_then(|v| v.as_bool()) {
+                        cfg.swipe_camera = v;
+                    }
+                    if let Some(v) = body.get("tapToMove").and_then(|v| v.as_bool()) {
+                        cfg.tap_to_move = v;
+                    }
+                    if let Some(v) = body.get("pauseOnInterruption").and_then(|v| v.as_bool()) {
+                        cfg.pause_on_interruption = v;
+                    }
+                    if let Some(v) = body.get("cameraSensitivity").and_then(|v| v.as_f64()) {
+                        if v.is_finite() {
+                            cfg.camera_sensitivity = v.clamp(0.3, 3.0);
+                        }
+                    }
+                    if let Some(v) = body.get("deadzone").and_then(|v| v.as_f64()) {
+                        if v.is_finite() {
+                            cfg.deadzone = v.clamp(0.0, 0.6);
+                        }
+                    }
+                    if let Some(cfg_value) = body.get("config").cloned() {
+                        if let Ok(full) =
+                            serde_json::from_value::<ir::touch::TouchConfig>(cfg_value)
+                        {
+                            cfg = full;
+                        }
+                    }
+                    project.touch = cfg.clone();
+                    let issues = ir::touch::validate_touch(&project);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "config": cfg,
+                            "requiredActions": ir::touch::gameplay_actions(&project),
+                            "coveredActions": ir::touch::covered_actions(&cfg),
+                            "uncovered": ir::touch::uncovered_actions(&project, &cfg),
+                            "guidance": ir::touch::touch_guidance(&project),
+                            "matrix": ir::touch::touch_matrix(&cfg),
+                            "issues": issues,
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
         if method == Method::Get && action == "localisation" {
             let mut buses = state.buses.lock().unwrap();
             match ensure_bus(state, &mut buses, &id) {

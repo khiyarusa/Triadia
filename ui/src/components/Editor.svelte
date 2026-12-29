@@ -50,6 +50,7 @@
   import CoopPanel from './CoopPanel.svelte';
   import ProcgenPanel from './ProcgenPanel.svelte';
   import LocalisationPanel from './LocalisationPanel.svelte';
+  import TouchPanel from './TouchPanel.svelte';
   import AgentPanel from './AgentPanel.svelte';
   import { togglePlay } from '../lib/play.svelte';
   import { viewportBridge } from '../lib/viewport-bridge';
@@ -249,6 +250,7 @@
     coop: 'coop.panel',
     procgen: 'procedural.panel',
     localisation: 'loc.panel',
+    touch: 'touch.panel',
     agent: 'agent.panel'
   };
   const railTabs = [
@@ -278,6 +280,7 @@
     { id: 'coop', glyph: '👥', label: 'coop.panel' },
     { id: 'procgen', glyph: '🏙', label: 'procedural.panel' },
     { id: 'localisation', glyph: '🌐', label: 'loc.panel' },
+    { id: 'touch', glyph: '🕹', label: 'touch.panel' },
     { id: 'agent', glyph: '✦', label: 'agent.panel' }
   ] as const;
 </script>
@@ -419,6 +422,8 @@
             <ProcgenPanel />
           {:else if editor.layout.rightTab === 'localisation'}
             <LocalisationPanel />
+          {:else if editor.layout.rightTab === 'touch'}
+            <TouchPanel />
           {:else if editor.layout.rightTab === 'agent'}
             <AgentPanel />
           {:else if editor.layout.rightTab === 'combat'}

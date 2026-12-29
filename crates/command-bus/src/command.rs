@@ -14,6 +14,7 @@ use ir::procedural::{ProcGenConfig, ProcParams};
 use ir::racing::RacingConfig;
 use ir::state_ui::{HudConfig, MenusConfig, SaveConfig, VariableDef};
 use ir::terrain::*;
+use ir::touch::TouchConfig;
 use ir::types::*;
 use ir::vfx::VfxConfig;
 use serde::{Deserialize, Serialize};
@@ -495,6 +496,10 @@ pub enum Command {
     RestoreTranslationsSnapshot {
         strings: BTreeMap<String, BTreeMap<String, String>>,
         adventure: ir::adventure::AdventureConfig,
+    },
+    // ---- Stage 36 mobile touch controls ----
+    SetTouchConfig {
+        touch: TouchConfig,
     },
     // ---- Stage 30 agent chat, plan and checklist ----
     SetAgentConfig {
@@ -1012,6 +1017,7 @@ impl Command {
             Command::RestoreProcGenSnapshot { .. } => "restoreProcGenSnapshot",
             Command::ImportTranslations { .. } => "importTranslations",
             Command::RestoreTranslationsSnapshot { .. } => "restoreTranslationsSnapshot",
+            Command::SetTouchConfig { .. } => "setTouchConfig",
             Command::SetAgentConfig { .. } => "setAgentConfig",
             Command::SaveAgentPlan { .. } => "saveAgentPlan",
             Command::UpdateAgentPlan { .. } => "updateAgentPlan",

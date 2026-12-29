@@ -470,6 +470,9 @@ export const api = {
     `/api/registry/audio-preview?id=${encodeURIComponent(id)}`,
   registrySources: () => request<{ sources: RegistrySource[] }>('/api/registry/sources'),
   registryThumbUrl: (id: string) => `/api/registry/thumb?id=${encodeURIComponent(id)}`,
+  touch: (id: string) => request<Record<string, any>>(`/api/projects/${id}/touch`),
+  touchPreview: (id: string, payload: Record<string, unknown>) =>
+    post<Record<string, any>>(`/api/projects/${id}/touch/preview`, payload),
   localisation: (id: string) => request<Record<string, any>>(`/api/projects/${id}/localisation`),
   localisationCheck: (
     id: string,

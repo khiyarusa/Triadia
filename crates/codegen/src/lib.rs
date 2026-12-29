@@ -22,6 +22,7 @@ pub mod godot;
 pub mod platformer_script;
 pub mod procgen_script;
 pub mod racing_script;
+pub mod touch_script;
 pub mod vfx_script;
 
 use gdscript::{
@@ -222,6 +223,9 @@ fn build_project_godot(
     }
     if project.procedural.is_active() {
         out.push_str("ProcGenRuntime=\"*res://scripts/procgen_runtime.gd\"\n");
+    }
+    if project.touch.is_active() {
+        out.push_str("TouchRuntime=\"*res://scripts/touch_runtime.gd\"\n");
     }
     if ir::cards::has_card_stacks(project) {
         out.push_str("CardStacks=\"*res://scripts/card_stacks.gd\"\n");
@@ -773,6 +777,12 @@ pub fn generate_project(
             crate::procgen_script::procgen_runtime_script().into_bytes(),
         );
     }
+    if project.touch.is_active() {
+        files.insert(
+            "scripts/touch_runtime.gd".into(),
+            crate::touch_script::touch_runtime_script().into_bytes(),
+        );
+    }
     if !project.adventure.dialogues.is_empty() {
         files.insert(
             "scripts/dialogue_graph.gd".into(),
@@ -1232,6 +1242,28 @@ pub fn generate_project(
             "onlineMultiplayer": project.coop.online_multiplayer,
             "stats": coop_stats,
             "dropoutPreservesRemaining": coop_drop_before == coop_drop_after,
+        });
+    }
+    if project.touch.is_active() {
+        mapping_json["touch"] = serde_json::json!({
+            "runtimeFile": "res://scripts/touch_runtime.gd",
+            "preset": project.touch.preset,
+            "orientation": project.touch.orientation,
+            "leftHanded": project.touch.left_handed,
+            "safeMarginPx": project.touch.safe_margin_px,
+            "controlScale": project.touch.control_scale,
+            "opacity": project.touch.opacity,
+            "haptics": project.touch.haptics,
+            "swipeCamera": project.touch.swipe_camera,
+            "cameraSensitivity": project.touch.camera_sensitivity,
+            "deadzone": project.touch.deadzone,
+            "tapToMove": project.touch.tap_to_move,
+            "pauseOnInterruption": project.touch.pause_on_interruption,
+            "controls": project.touch.controls,
+            "requiredActions": ir::touch::gameplay_actions(project),
+            "coveredActions": ir::touch::covered_actions(&project.touch),
+            "uncovered": ir::touch::uncovered_actions(project, &project.touch),
+            "matrix": ir::touch::touch_matrix(&project.touch),
         });
     }
     if !project.adventure.dialogues.is_empty() {
