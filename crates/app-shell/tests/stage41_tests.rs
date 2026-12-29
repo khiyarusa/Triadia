@@ -105,7 +105,12 @@ fn stage41_http_plugin_sandbox_install_prompt_run_undo_revoke_and_agent_gate() {
         assert_eq!(s, 200, "{r}");
         j(&r)
     };
-    let nodes = || get_proj()["project"]["scenes"][0]["nodes"].as_array().unwrap().len();
+    let nodes = || {
+        get_proj()["project"]["scenes"][0]["nodes"]
+            .as_array()
+            .unwrap()
+            .len()
+    };
     let hash = || get_proj()["hash"].as_str().unwrap().to_string();
     let initial_hash = hash();
     let nodes0 = nodes();
@@ -145,11 +150,26 @@ fn stage41_http_plugin_sandbox_install_prompt_run_undo_revoke_and_agent_gate() {
     let pv = j(&raw);
     assert_eq!(pv["prompt"]["signature"], "unsigned");
     assert_eq!(pv["prompt"]["licence"], "MIT");
-    assert_eq!(pv["prompt"]["requestedPermissions"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        pv["prompt"]["requestedPermissions"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
     assert_eq!(pv["prompt"]["requestedPermissions"][0]["id"], "edit_scene");
-    assert!(pv["prompt"]["bilingualPromptFa"].as_str().unwrap().contains("افزونه"));
-    assert!(pv["prompt"]["bilingualPromptEn"].as_str().unwrap().contains("Plugin"));
-    assert!(pv["preview"]["diff"]["summaryEn"].as_str().unwrap().contains("plugin"));
+    assert!(pv["prompt"]["bilingualPromptFa"]
+        .as_str()
+        .unwrap()
+        .contains("افزونه"));
+    assert!(pv["prompt"]["bilingualPromptEn"]
+        .as_str()
+        .unwrap()
+        .contains("Plugin"));
+    assert!(pv["preview"]["diff"]["summaryEn"]
+        .as_str()
+        .unwrap()
+        .contains("plugin"));
     assert_eq!(hash(), initial_hash);
 
     // Unknown permission is rejected before any change.
@@ -157,7 +177,9 @@ fn stage41_http_plugin_sandbox_install_prompt_run_undo_revoke_and_agent_gate() {
         port,
         "POST",
         &format!("/api/projects/{pid}/plugins/apply"),
-        Some(r#"{"action":"install","pluginId":"starlight-generator","grantedPermissions":["network"],"confirmed":true}"#),
+        Some(
+            r#"{"action":"install","pluginId":"starlight-generator","grantedPermissions":["network"],"confirmed":true}"#,
+        ),
     );
     assert_eq!(status, 422, "{raw}");
     assert_eq!(j(&raw)["error"]["code"], "PLUGIN_PERMISSION_UNDECLARED");
@@ -224,7 +246,10 @@ fn stage41_http_plugin_sandbox_install_prompt_run_undo_revoke_and_agent_gate() {
     assert_eq!(rr["sceneChanged"], true);
     assert_eq!(rr["commands"], 4);
     assert_eq!(rr["outcome"]["audit"]["actorKind"], "plugin");
-    assert_eq!(rr["outcome"]["audit"]["tool"], "starlight-generator:lanterns");
+    assert_eq!(
+        rr["outcome"]["audit"]["tool"],
+        "starlight-generator:lanterns"
+    );
     assert_eq!(nodes(), nodes0 + 4);
     let scene_hash = hash();
     assert_ne!(scene_hash, after_install_hash);
@@ -258,7 +283,9 @@ fn stage41_http_plugin_sandbox_install_prompt_run_undo_revoke_and_agent_gate() {
             port,
             "POST",
             &format!("/api/projects/{pid}/plugins/apply"),
-            Some(&serde_json::json!({"action":"install","pluginId":id,"confirmed":true}).to_string()),
+            Some(
+                &serde_json::json!({"action":"install","pluginId":id,"confirmed":true}).to_string(),
+            ),
         );
         assert_eq!(status, 200, "{raw}");
     }
@@ -281,7 +308,10 @@ fn stage41_http_plugin_sandbox_install_prompt_run_undo_revoke_and_agent_gate() {
         .iter()
         .find(|r| r["key"] == "entities")
         .unwrap();
-    assert!(count_row["valueEn"].as_str().unwrap().contains(&nodes0.to_string()));
+    assert!(count_row["valueEn"]
+        .as_str()
+        .unwrap()
+        .contains(&nodes0.to_string()));
     assert!(count_row["valueFa"].as_str().unwrap().contains("تعداد"));
     let (status, raw) = request(
         port,
@@ -293,7 +323,10 @@ fn stage41_http_plugin_sandbox_install_prompt_run_undo_revoke_and_agent_gate() {
     let tw = j(&raw);
     assert_eq!(tw["status"], "ok");
     assert_eq!(tw["exportTweaks"].as_object().unwrap().len(), 3);
-    assert!(tw["exportTweaks"]["shareNoteFa"].as_str().unwrap().contains("افزونه"));
+    assert!(tw["exportTweaks"]["shareNoteFa"]
+        .as_str()
+        .unwrap()
+        .contains("افزونه"));
 
     // Revoke permissions: preview, apply, then run is denied cleanly; missing-plugin notice appears.
     let (status, raw) = request(
@@ -339,7 +372,9 @@ fn stage41_http_plugin_sandbox_install_prompt_run_undo_revoke_and_agent_gate() {
     assert_eq!(status, 200, "{raw}");
     let pj = j(&raw);
     let missing = pj["missing"].as_array().unwrap();
-    assert!(missing.iter().any(|m| m["pluginId"] == "starlight-generator"));
+    assert!(missing
+        .iter()
+        .any(|m| m["pluginId"] == "starlight-generator"));
     assert!(missing[0]["messageFa"].as_str().unwrap().contains("افزونه"));
     // Project still opens and integrity is healthy even with plugin removed.
     let (status, raw) = request(

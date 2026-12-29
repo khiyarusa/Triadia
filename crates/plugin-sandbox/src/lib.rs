@@ -198,7 +198,13 @@ pub fn builtin_definitions() -> Vec<(PluginManifest, Vec<PluginProgram>)> {
             description_en: "Adds four decorative lanterns around the scene centre.".into(),
         },
     );
-    out.push((m, vec![PluginProgram { entry_id: "lanterns".into(), ops }]));
+    out.push((
+        m,
+        vec![PluginProgram {
+            entry_id: "lanterns".into(),
+            ops,
+        }],
+    ));
     // 2. Exporter tweak example: adds a credit line to export build-info.
     let (m, _) = base(
         "export-credit-note",
@@ -352,14 +358,16 @@ impl<'a> ExecState<'a> {
             return Err(Abort {
                 status: "killed",
                 fa: "افزونه با کلید توقف متوقف شد؛ هیچ تغییری روی صحنه اعمال نشد.".into(),
-                en: "The plugin was stopped by the kill switch; no scene change was applied.".into(),
+                en: "The plugin was stopped by the kill switch; no scene change was applied."
+                    .into(),
             });
         }
         if self.started.elapsed() > Duration::from_millis(self.limits.max_wall_ms) {
             return Err(Abort {
                 status: "limit_exceeded",
                 fa: "زمان اجرای افزونه از سقف مجاز گذشت و متوقف شد؛ صحنه دست‌نخورده موند.".into(),
-                en: "The plugin exceeded its time limit and was stopped; the scene is unchanged.".into(),
+                en: "The plugin exceeded its time limit and was stopped; the scene is unchanged."
+                    .into(),
             });
         }
         self.steps += 1;
@@ -367,14 +375,16 @@ impl<'a> ExecState<'a> {
             return Err(Abort {
                 status: "limit_exceeded",
                 fa: "تعداد گام‌های افزونه از سقف مجاز گذشت و متوقف شد؛ صحنه دست‌نخورده موند.".into(),
-                en: "The plugin exceeded its step limit and was stopped; the scene is unchanged.".into(),
+                en: "The plugin exceeded its step limit and was stopped; the scene is unchanged."
+                    .into(),
             });
         }
         if self.memory_bytes > self.limits.max_memory_bytes {
             return Err(Abort {
                 status: "limit_exceeded",
                 fa: "مصرف حافظهٔ افزونه از سقف مجاز گذشت و متوقف شد؛ صحنه دست‌نخورده موند.".into(),
-                en: "The plugin exceeded its memory limit and was stopped; the scene is unchanged.".into(),
+                en: "The plugin exceeded its memory limit and was stopped; the scene is unchanged."
+                    .into(),
             });
         }
         Ok(())
@@ -454,25 +464,22 @@ impl<'a> ExecState<'a> {
                             en: format!("Tool \"{tool}\" is not allowed for plugins."),
                         });
                     }
-                    let raw_cmds = ir::agent_tools::build_scene_tool_commands(
-                        &self.working,
-                        tool,
-                        args,
-                    )
-                    .map_err(|e| Abort {
-                        status: "error",
-                        fa: e.message_fa,
-                        en: e.message_en,
-                    })?;
-                    for raw in raw_cmds {
-                        let mut cmd: Command =
-                            serde_json::from_value(raw).map_err(|e| Abort {
+                    let raw_cmds =
+                        ir::agent_tools::build_scene_tool_commands(&self.working, tool, args)
+                            .map_err(|e| Abort {
                                 status: "error",
-                                fa: format!("ساخت فرمان افزونه ممکن نشد: {e}"),
-                                en: format!("Could not build plugin command: {e}"),
+                                fa: e.message_fa,
+                                en: e.message_en,
                             })?;
+                    for raw in raw_cmds {
+                        let mut cmd: Command = serde_json::from_value(raw).map_err(|e| Abort {
+                            status: "error",
+                            fa: format!("ساخت فرمان افزونه ممکن نشد: {e}"),
+                            en: format!("Could not build plugin command: {e}"),
+                        })?;
                         if let Command::CreateNode { node, .. } = &mut cmd {
-                            let tag = format!("plugin:{}:{}", self.record.manifest.id, self.entry_id);
+                            let tag =
+                                format!("plugin:{}:{}", self.record.manifest.id, self.entry_id);
                             if !node.tags.contains(&tag) {
                                 node.tags.push(tag);
                             }

@@ -471,10 +471,7 @@ impl Transaction {
                         .map(|p| {
                             format!(
                                 "{} · {} · {} · {}",
-                                p.manifest.id,
-                                p.manifest.source_url,
-                                p.manifest.licence,
-                                p.sha256
+                                p.manifest.id, p.manifest.source_url, p.manifest.licence, p.sha256
                             )
                         })
                         .collect(),
@@ -2936,7 +2933,11 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
         }
         Command::SetPlugins { plugins } => {
             if let Some(err) = plugins.validate().into_iter().next() {
-                return Err(character_cmd_error(&err.code, &err.message_fa, &err.message_en));
+                return Err(character_cmd_error(
+                    &err.code,
+                    &err.message_fa,
+                    &err.message_en,
+                ));
             }
             let old = std::mem::replace(&mut project.plugins, plugins.clone());
             Ok(vec![Command::SetPlugins { plugins: old }])

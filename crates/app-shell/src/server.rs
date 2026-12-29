@@ -3533,10 +3533,7 @@ fn handle(mut request: Request, state: &AppState) {
                 .get("action")
                 .and_then(|v| v.as_str())
                 .unwrap_or("install");
-            let plugin_id = body
-                .get("pluginId")
-                .and_then(|v| v.as_str())
-                .unwrap_or("");
+            let plugin_id = body.get("pluginId").and_then(|v| v.as_str()).unwrap_or("");
             let mut buses = state.buses.lock().unwrap();
             match ensure_bus(state, &mut buses, &id) {
                 Ok(bus) => {
@@ -3564,7 +3561,16 @@ fn handle(mut request: Request, state: &AppState) {
                                 &manifest,
                                 &programs,
                                 granted,
-                                if body.get("actor").and_then(|a| a.get("kind")).and_then(|v| v.as_str()) == Some("agent") { "agent" } else { "user" },
+                                if body
+                                    .get("actor")
+                                    .and_then(|a| a.get("kind"))
+                                    .and_then(|v| v.as_str())
+                                    == Some("agent")
+                                {
+                                    "agent"
+                                } else {
+                                    "user"
+                                },
                             ) {
                                 Ok(r) => r,
                                 Err(err) => {
@@ -3595,9 +3601,7 @@ fn handle(mut request: Request, state: &AppState) {
                                 "bilingualPromptFa": format!("افزونهٔ «{}» اجازه‌های زیر رو می‌خواد؛ فقط از راه Command Bus با Diff و Undo به صحنه دست می‌زنه.", record.manifest.name_fa),
                                 "bilingualPromptEn": format!("Plugin \"{}\" asks for the permissions below; it reaches the scene only through the Command Bus with Diff and Undo.", record.manifest.name_en),
                             });
-                            next
-                                .installed
-                                .retain(|r| r.manifest.id != manifest.id);
+                            next.installed.retain(|r| r.manifest.id != manifest.id);
                             next.installed.push(record);
                             Ok(())
                         }
@@ -3614,7 +3618,10 @@ fn handle(mut request: Request, state: &AppState) {
                                 .get("grantedPermissions")
                                 .and_then(|v| serde_json::from_value::<Vec<String>>(v.clone()).ok())
                                 .unwrap_or_else(|| rec.granted_permissions.clone());
-                            if let Some(bad) = granted.iter().find(|p| !rec.manifest.permissions.contains(p)) {
+                            if let Some(bad) = granted
+                                .iter()
+                                .find(|p| !rec.manifest.permissions.contains(p))
+                            {
                                 respond_json(
                                     request,
                                     422,
@@ -3687,7 +3694,9 @@ fn handle(mut request: Request, state: &AppState) {
                         respond_json(request, status, &err);
                         return;
                     }
-                    let cmd = Command::SetPlugins { plugins: next.clone() };
+                    let cmd = Command::SetPlugins {
+                        plugins: next.clone(),
+                    };
                     if action == "plugins/preview" {
                         match bus.preview_transaction(&[cmd]) {
                             Ok(preview) => respond_json(
@@ -3699,7 +3708,10 @@ fn handle(mut request: Request, state: &AppState) {
                         }
                         return;
                     }
-                    let confirmed = body.get("confirmed").and_then(|v| v.as_bool()).unwrap_or(false);
+                    let confirmed = body
+                        .get("confirmed")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false);
                     let actor: Actor = body
                         .get("actor")
                         .cloned()
@@ -3707,12 +3719,18 @@ fn handle(mut request: Request, state: &AppState) {
                         .unwrap_or_else(Actor::user);
                     if actor.kind == "agent" {
                         let dir = state.store.project_dir(&id);
-                        if let Err((code, err)) = agent_gate(&dir, bus.project(), "download_install", 24) {
+                        if let Err((code, err)) =
+                            agent_gate(&dir, bus.project(), "download_install", 24)
+                        {
                             respond_json(request, code, &err);
                             return;
                         }
                         if !confirmed {
-                            log_event("warn", "plugin.agent.confirm", &[("id", &id), ("plugin", plugin_id)]);
+                            log_event(
+                                "warn",
+                                "plugin.agent.confirm",
+                                &[("id", &id), ("plugin", plugin_id)],
+                            );
                             respond_json(
                                 request,
                                 409,
@@ -3737,7 +3755,16 @@ fn handle(mut request: Request, state: &AppState) {
                                 respond_json(request, 500, &json!({"error": e}));
                                 return;
                             }
-                            log_event("info", "plugin.apply", &[("id", &id), ("op", op), ("plugin", plugin_id), ("hash", &outcome.hash)]);
+                            log_event(
+                                "info",
+                                "plugin.apply",
+                                &[
+                                    ("id", &id),
+                                    ("op", op),
+                                    ("plugin", plugin_id),
+                                    ("hash", &outcome.hash),
+                                ],
+                            );
                             respond_json(
                                 request,
                                 200,
@@ -3773,7 +3800,10 @@ fn handle(mut request: Request, state: &AppState) {
             let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
             let plugin_id = body.get("pluginId").and_then(|v| v.as_str()).unwrap_or("");
             let entry_id = body.get("entryId").and_then(|v| v.as_str()).unwrap_or("");
-            let preview_only = body.get("preview").and_then(|v| v.as_bool()).unwrap_or(false);
+            let preview_only = body
+                .get("preview")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
             let mut buses = state.buses.lock().unwrap();
             match ensure_bus(state, &mut buses, &id) {
                 Ok(bus) => {
@@ -3795,9 +3825,14 @@ fn handle(mut request: Request, state: &AppState) {
                     }
                     let limits = plugin_sandbox::SandboxLimits::default();
                     let control = plugin_sandbox::SandboxControl::new();
-                    let res = plugin_sandbox::run_plugin(&record, entry_id, &project, limits, &control);
+                    let res =
+                        plugin_sandbox::run_plugin(&record, entry_id, &project, limits, &control);
                     if res.status != "ok" {
-                        log_event("warn", "plugin.run.failed", &[("id", &id), ("plugin", plugin_id), ("status", &res.status)]);
+                        log_event(
+                            "warn",
+                            "plugin.run.failed",
+                            &[("id", &id), ("plugin", plugin_id), ("status", &res.status)],
+                        );
                         respond_json(
                             request,
                             200,
@@ -3867,7 +3902,16 @@ fn handle(mut request: Request, state: &AppState) {
                                 respond_json(request, 500, &json!({"error": e}));
                                 return;
                             }
-                            log_event("info", "plugin.run", &[("id", &id), ("plugin", plugin_id), ("entry", entry_id), ("hash", &outcome.hash)]);
+                            log_event(
+                                "info",
+                                "plugin.run",
+                                &[
+                                    ("id", &id),
+                                    ("plugin", plugin_id),
+                                    ("entry", entry_id),
+                                    ("hash", &outcome.hash),
+                                ],
+                            );
                             respond_json(
                                 request,
                                 200,

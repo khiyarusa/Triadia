@@ -96,7 +96,10 @@ fn stage41_generator_through_bus_is_diff_audit_undo_and_disable_keeps_project() 
     assert_ne!(outcome.hash, initial);
     assert!(outcome.diff.summary_en.contains("added"));
     assert_eq!(outcome.audit.actor_kind, "plugin");
-    assert_eq!(outcome.audit.tool.as_deref(), Some("starlight-generator:lanterns"));
+    assert_eq!(
+        outcome.audit.tool.as_deref(),
+        Some("starlight-generator:lanterns")
+    );
     assert!(!bus.undo().unwrap().scenes.is_empty());
     assert_eq!(content_hash(bus.project()).unwrap(), initial);
     // Install registry through the Command Bus with undo.
@@ -120,7 +123,10 @@ fn stage41_generator_through_bus_is_diff_audit_undo_and_disable_keeps_project() 
     with_plugins.plugins = registry.clone();
     let canonical = save_canonical(&with_plugins).unwrap();
     let parsed = parse_project_bytes(canonical.as_bytes()).unwrap();
-    assert_eq!(content_hash(&parsed).unwrap(), content_hash(&with_plugins).unwrap());
+    assert_eq!(
+        content_hash(&parsed).unwrap(),
+        content_hash(&with_plugins).unwrap()
+    );
     // Running generator then revoking leaves project openable with notices.
     let mut generated = bus.project().clone();
     for c in &res.commands {
@@ -138,8 +144,14 @@ fn stage41_generator_through_bus_is_diff_audit_undo_and_disable_keeps_project() 
     r.granted_permissions.clear();
     let notes = revoked.missing_notices(&generated);
     assert_eq!(notes.len(), 1);
-    assert!(notes[0]["messageFa"].as_str().unwrap().contains("starlight-generator"));
-    assert!(notes[0]["messageEn"].as_str().unwrap().contains("not installed or enabled"));
+    assert!(notes[0]["messageFa"]
+        .as_str()
+        .unwrap()
+        .contains("starlight-generator"));
+    assert!(notes[0]["messageEn"]
+        .as_str()
+        .unwrap()
+        .contains("not installed or enabled"));
     let mut opened = generated.clone();
     opened.plugins = revoked.clone();
     let parsed = parse_project_bytes(save_canonical(&opened).unwrap().as_bytes()).unwrap();
@@ -149,7 +161,9 @@ fn stage41_generator_through_bus_is_diff_audit_undo_and_disable_keeps_project() 
     assert_eq!(revoked.missing_notices(&parsed).len(), 1);
     // Project without plugin (unknown tag) also opens with notice.
     let mut ghost = slice_project("proj-ghost", "روح", "Ghost");
-    ghost.scenes[0].nodes[0].tags.push("plugin:ghost-plugin:entry".into());
+    ghost.scenes[0].nodes[0]
+        .tags
+        .push("plugin:ghost-plugin:entry".into());
     let notes = PluginRegistry::default().missing_notices(&ghost);
     assert_eq!(notes.len(), 1);
     assert_eq!(notes[0]["pluginId"], "ghost-plugin");
@@ -212,12 +226,10 @@ fn stage41_permissions_deny_and_export_tweak_and_panel() {
     );
     assert_eq!(res.status, "ok", "{}", res.message_en);
     assert_eq!(res.panel_rows.len(), 3);
-    let count_row = res
-        .panel_rows
-        .iter()
-        .find(|r| r.key == "entities")
-        .unwrap();
-    assert!(count_row.value_en.contains(&project.scenes[0].nodes.len().to_string()));
+    let count_row = res.panel_rows.iter().find(|r| r.key == "entities").unwrap();
+    assert!(count_row
+        .value_en
+        .contains(&project.scenes[0].nodes.len().to_string()));
     assert!(count_row.value_fa.contains("تعداد جسم‌های صحنه"));
     // Removing panel_ui causes clean denial.
     let mut no_panel = panel.clone();
@@ -469,17 +481,33 @@ fn stage41_fa_en_parity_for_parallel_outcomes() {
     let entities = res.panel_rows.iter().find(|r| r.key == "entities").unwrap();
     let n = project.scenes[0].nodes.len();
     assert!(entities.value_en.contains(&n.to_string()));
-    assert!(entities.value_fa.contains(&fa_digits(n)), "{}", entities.value_fa);
+    assert!(
+        entities.value_fa.contains(&fa_digits(n)),
+        "{}",
+        entities.value_fa
+    );
     let denied = {
         let mut r = panel.clone();
         r.granted_permissions.clear();
-        run_plugin(&r, "summary", &project, SandboxLimits::default(), &SandboxControl::new())
+        run_plugin(
+            &r,
+            "summary",
+            &project,
+            SandboxLimits::default(),
+            &SandboxControl::new(),
+        )
     };
     assert_eq!(denied.status, "denied");
     assert!(denied.message_fa.contains("اجازه"));
     assert!(denied.message_en.contains("permission"));
     let tw = builtin_record("export-credit-note").unwrap();
-    let tw_res = run_plugin(&tw, "credit_note", &project, SandboxLimits::default(), &SandboxControl::new());
+    let tw_res = run_plugin(
+        &tw,
+        "credit_note",
+        &project,
+        SandboxLimits::default(),
+        &SandboxControl::new(),
+    );
     assert_eq!(tw_res.status, "ok");
     assert!(tw_res.export_tweaks.contains_key("shareNoteFa"));
     assert!(tw_res.export_tweaks.contains_key("shareNoteEn"));

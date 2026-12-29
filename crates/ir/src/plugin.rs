@@ -156,7 +156,10 @@ pub struct PluginManifest {
 #[serde(tag = "op", rename_all = "camelCase")]
 pub enum PluginOp {
     /// Invoke one of the allowlisted scene tools with typed arguments.
-    CallTool { tool: String, args: serde_json::Value },
+    CallTool {
+        tool: String,
+        args: serde_json::Value,
+    },
     /// Emit one localised row for a plugin panel entry point.
     PanelRow {
         key: String,
@@ -204,10 +207,7 @@ pub struct PluginRecord {
 
 impl PluginRecord {
     pub fn entry(&self, entry_id: &str) -> Option<&PluginEntryPoint> {
-        self.manifest
-            .entry_points
-            .iter()
-            .find(|e| e.id == entry_id)
+        self.manifest.entry_points.iter().find(|e| e.id == entry_id)
     }
     pub fn program(&self, entry_id: &str) -> Option<&PluginProgram> {
         self.programs.iter().find(|p| p.entry_id == entry_id)
@@ -322,12 +322,7 @@ impl PluginRegistry {
     }
 }
 
-fn validate_ops(
-    ops: &[PluginOp],
-    depth: usize,
-    count: &mut usize,
-    errors: &mut Vec<PluginError>,
-) {
+fn validate_ops(ops: &[PluginOp], depth: usize, count: &mut usize, errors: &mut Vec<PluginError>) {
     if depth > PLUGIN_MAX_NESTING {
         errors.push(PluginError::new(
             "PLUGIN_NESTING",
@@ -361,10 +356,7 @@ fn validate_ops(
                 value_fa,
                 value_en,
             } => {
-                if key.is_empty()
-                    || key.len() > 64
-                    || value_fa.len() > 240
-                    || value_en.len() > 240
+                if key.is_empty() || key.len() > 64 || value_fa.len() > 240 || value_en.len() > 240
                 {
                     errors.push(PluginError::new(
                         "PLUGIN_OP_INVALID",
@@ -378,7 +370,8 @@ fn validate_ops(
                 label_fa,
                 label_en,
             } => {
-                if key.is_empty() || key.len() > 64 || label_fa.len() > 120 || label_en.len() > 120 {
+                if key.is_empty() || key.len() > 64 || label_fa.len() > 120 || label_en.len() > 120
+                {
                     errors.push(PluginError::new(
                         "PLUGIN_OP_INVALID",
                         "ردیف شمارش پنل در برنامهٔ افزونه معتبر نیست.",
