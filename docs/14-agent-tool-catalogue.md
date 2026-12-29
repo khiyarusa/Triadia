@@ -1197,3 +1197,16 @@ rules, defaults and honest gaps.
   expected SHA-256 and companion file count; resumable download with
   checksum verification and cleanup; unknown licences blocked;
   `installAsset` Command Bus transaction only.
+
+## Stage 34 amendment — procedural generation tools
+
+Scene tools and catalogue tools `generate_city`, `generate_forest`,
+`generate_rooms` (Broad confirmation, destructive tier, 12 tokens,
+`generateProc` command) accept `seed` (required integer 0..999999999),
+`size` (12..200 m, city/forest), `density` (0.1..1.0), `floors` (1..8, city),
+`width`/`depth` (4..40 m, rooms), `height` (2.2..6.0 m, rooms) and
+`replaceUnlocked` (default true). Outputs: batchId, Diff, Undo, budget.
+Locked batches are preserved on regeneration; active preset caps
+(weak 70/45/60k, balanced 180/120/180k, ultra 450/320/500k nodes/instances/
+triangles) are enforced with bilingual warnings; invalid args are rejected
+with `AGENT_TOOL_ARGS` / `AGENT_TOOL_RANGE`, never clamped.

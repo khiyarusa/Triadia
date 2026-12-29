@@ -253,6 +253,81 @@ pub fn scene_tool_registry() -> Vec<SceneToolDef> {
             cost_tokens: 8,
         },
         SceneToolDef {
+            id: "generate_city".into(),
+            name_fa: "ساختن شهر رویه‌ای".into(),
+            name_en: "Generate procedural city".into(),
+            description_fa: "یک محلهٔ شهر با جاده، ساختمان، چراغ و برخورد از روی دانه و پارامترها می‌سازد؛ همهٔ اجزا قابل ویرایشن و دسته‌های قفل‌شده حفظ می‌شن.".into(),
+            description_en: "Builds a city block layout with roads, buildings, lamps and colliders from a seed and parameters; every item stays editable and locked batches are kept.".into(),
+            input_schema: json!({
+                "type": "object", "additionalProperties": false,
+                "required": ["seed"],
+                "properties": {
+                    "seed": {"type": "integer", "minimum": 0, "maximum": 999999999},
+                    "size": {"type": "number", "minimum": 12.0, "maximum": 200.0, "default": 60.0, "unit": "m"},
+                    "density": {"type": "number", "minimum": 0.1, "maximum": 1.0, "default": 0.6, "unit": "ratio"},
+                    "floors": {"type": "integer", "minimum": 1, "maximum": 8, "default": 2},
+                    "replaceUnlocked": {"type": "boolean", "default": true}
+                }
+            }),
+            outputs: vec!["batchId".into(), "diff".into(), "undo".into(), "budget".into()],
+            error_codes: vec!["AGENT_TOOL_ARGS".into(), "AGENT_TOOL_RANGE".into(), "PROCGEN_BUDGET".into()],
+            examples_fa: vec!["یه شهر با دانهٔ ۱۲ و اندازهٔ ۶۰ متر بساز".into()],
+            examples_en: vec!["Generate a city seed 12 size 60 m".into()],
+            confirmation: "broad".into(),
+            command_kinds: vec!["generateProc".into()],
+            cost_tokens: 12,
+        },
+        SceneToolDef {
+            id: "generate_forest".into(),
+            name_fa: "ساختن جنگل رویه‌ای".into(),
+            name_en: "Generate procedural forest".into(),
+            description_fa: "جنگل با درخت‌ها، سنگ‌ها، مسیر و برخورد از روی دانه می‌سازد؛ تکرارشونده‌ها برای Multimesh علامت‌گذاری می‌شن و همه قابل ویرایشن.".into(),
+            description_en: "Builds a forest with trees, rocks, a path and colliders from a seed; repeated props are tagged for multimesh instancing and every item stays editable.".into(),
+            input_schema: json!({
+                "type": "object", "additionalProperties": false,
+                "required": ["seed"],
+                "properties": {
+                    "seed": {"type": "integer", "minimum": 0, "maximum": 999999999},
+                    "size": {"type": "number", "minimum": 12.0, "maximum": 200.0, "default": 60.0, "unit": "m"},
+                    "density": {"type": "number", "minimum": 0.1, "maximum": 1.0, "default": 0.6, "unit": "ratio"},
+                    "replaceUnlocked": {"type": "boolean", "default": true}
+                }
+            }),
+            outputs: vec!["batchId".into(), "diff".into(), "undo".into(), "budget".into()],
+            error_codes: vec!["AGENT_TOOL_ARGS".into(), "AGENT_TOOL_RANGE".into(), "PROCGEN_BUDGET".into()],
+            examples_fa: vec!["یه جنگل با دانهٔ ۷ و چگالی ۰٫۵ بساز".into()],
+            examples_en: vec!["Generate a forest seed 7 density 0.5".into()],
+            confirmation: "broad".into(),
+            command_kinds: vec!["generateProc".into()],
+            cost_tokens: 12,
+        },
+        SceneToolDef {
+            id: "generate_rooms".into(),
+            name_fa: "ساختن اتاق رویه‌ای".into(),
+            name_en: "Generate procedural room".into(),
+            description_fa: "یک اتاق داخلی با دیوار، در، سقف، نور و مبلمان از روی دانه و ابعاد می‌سازد؛ همهٔ اجزا قابل ویرایشن.".into(),
+            description_en: "Builds an interior room with walls, a doorway, ceiling, lights and furniture from a seed and dimensions; every item stays editable.".into(),
+            input_schema: json!({
+                "type": "object", "additionalProperties": false,
+                "required": ["seed"],
+                "properties": {
+                    "seed": {"type": "integer", "minimum": 0, "maximum": 999999999},
+                    "width": {"type": "number", "minimum": 4.0, "maximum": 40.0, "default": 10.0, "unit": "m"},
+                    "depth": {"type": "number", "minimum": 4.0, "maximum": 40.0, "default": 8.0, "unit": "m"},
+                    "height": {"type": "number", "minimum": 2.2, "maximum": 6.0, "default": 3.0, "unit": "m"},
+                    "density": {"type": "number", "minimum": 0.1, "maximum": 1.0, "default": 0.6, "unit": "ratio"},
+                    "replaceUnlocked": {"type": "boolean", "default": true}
+                }
+            }),
+            outputs: vec!["batchId".into(), "diff".into(), "undo".into(), "budget".into()],
+            error_codes: vec!["AGENT_TOOL_ARGS".into(), "AGENT_TOOL_RANGE".into(), "PROCGEN_BUDGET".into()],
+            examples_fa: vec!["یه اتاق ۱۰ در ۸ متر با دانهٔ ۳ بساز".into()],
+            examples_en: vec!["Generate a 10 by 8 m room seed 3".into()],
+            confirmation: "broad".into(),
+            command_kinds: vec!["generateProc".into()],
+            cost_tokens: 12,
+        },
+        SceneToolDef {
             id: "place_spawn".into(),
             name_fa: "قرار دادن نقطهٔ شروع".into(),
             name_en: "Place spawn point".into(),
@@ -692,6 +767,81 @@ pub fn build_scene_tool_commands(
                 "amplitude": 0.5, "erosionPasses": erosion
             }));
             Ok(cmds)
+        }
+        "generate_city" | "generate_forest" | "generate_rooms" => {
+            keys_check(
+                args,
+                &[
+                    "seed",
+                    "size",
+                    "density",
+                    "floors",
+                    "width",
+                    "depth",
+                    "height",
+                    "replaceUnlocked",
+                ],
+                &["seed"],
+            )?;
+            let seed_f = num_range(args, "seed", 0.0, 999_999_999.0)?;
+            if seed_f.fract() != 0.0 {
+                return Err(SceneToolError::new(
+                    "AGENT_TOOL_ARGS",
+                    "دانهٔ ساخت باید عدد صحیح باشه.",
+                    "Generation seed must be an integer.",
+                ));
+            }
+            let gen = match tool {
+                "generate_city" => "city",
+                "generate_forest" => "forest",
+                _ => "room",
+            };
+            let d = crate::procedural::ProcParams::default();
+            let params = crate::procedural::ProcParams {
+                size: if args.get("size").is_some() {
+                    num_range(args, "size", 12.0, 200.0)?
+                } else {
+                    d.size
+                },
+                density: if args.get("density").is_some() {
+                    num_range(args, "density", 0.1, 1.0)?
+                } else {
+                    d.density
+                },
+                floors: if args.get("floors").is_some() {
+                    num_range(args, "floors", 1.0, 8.0)? as u32
+                } else {
+                    d.floors
+                },
+                width: if args.get("width").is_some() {
+                    num_range(args, "width", 4.0, 40.0)?
+                } else {
+                    d.width
+                },
+                depth: if args.get("depth").is_some() {
+                    num_range(args, "depth", 4.0, 40.0)?
+                } else {
+                    d.depth
+                },
+                height: if args.get("height").is_some() {
+                    num_range(args, "height", 2.2, 6.0)?
+                } else {
+                    d.height
+                },
+            };
+            crate::procedural::validate_proc_params(&params)
+                .map_err(|e| SceneToolError::new(&e.code, &e.message_fa, &e.message_en))?;
+            let replace = args
+                .get("replaceUnlocked")
+                .and_then(Value::as_bool)
+                .unwrap_or(true);
+            Ok(vec![json!({
+                "type": "generateProc",
+                "generator": gen,
+                "seed": seed_f as u64,
+                "params": params,
+                "replaceUnlocked": replace
+            })])
         }
         "place_spawn" => {
             keys_check(args, &["name", "position"], &["name", "position"])?;
@@ -1175,6 +1325,9 @@ pub fn tool_tier(tool_id: &str) -> &'static str {
         || tool_id.contains("_remove")
         || tool_id.contains("_clear")
         || tool_id == "generate_terrain"
+        || tool_id == "generate_city"
+        || tool_id == "generate_forest"
+        || tool_id == "generate_rooms"
     {
         return "destructive";
     }

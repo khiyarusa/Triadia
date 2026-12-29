@@ -54,6 +54,10 @@ pub fn canonicalize_project(project: &Project) -> Project {
     out.agent.plans.sort_by(|a, b| a.id.cmp(&b.id));
     out.agent.vision_runs.sort_by(|a, b| a.id.cmp(&b.id));
     out.cutscene.cutscenes.sort_by(|a, b| a.id.cmp(&b.id));
+    out.procedural.batches.sort_by(|a, b| a.id.cmp(&b.id));
+    for b in &mut out.procedural.batches {
+        b.instance_groups.sort_by(|a, b| a.id.cmp(&b.id));
+    }
     for c in &mut out.cutscene.cutscenes {
         c.shots.sort_by(|a, b| a.id.cmp(&b.id));
         c.tracks.sort_by(|a, b| a.id.cmp(&b.id));

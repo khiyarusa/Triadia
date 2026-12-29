@@ -267,6 +267,7 @@ pub fn project_strategy() -> impl Strategy<Value = Project> {
                 cutscene: Default::default(),
                 coop: Default::default(),
                 agent: Default::default(),
+                procedural: Default::default(),
             }
         })
 }

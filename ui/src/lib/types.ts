@@ -365,6 +365,7 @@ export interface Project {
   cutscene?: CutsceneConfig;
   coop?: CoopConfig;
   agent?: AgentConfig;
+  procedural?: ProcGenConfig;
 }
 
 
@@ -1006,4 +1007,39 @@ export interface ProjectSummary {
   updatedAt: number;
   nodeCount: number;
   preset: string;
+}
+
+export interface ProcParams {
+  size: number;
+  density: number;
+  floors: number;
+  width: number;
+  depth: number;
+  height: number;
+}
+export interface ProcStats {
+  nodes: number;
+  instanced: number;
+  buildings: number;
+  trees: number;
+  rocks: number;
+  furniture: number;
+  estimatedTriangles: number;
+}
+export interface ProcBatch {
+  id: string;
+  generator: string;
+  seed: number;
+  params: ProcParams;
+  preset: string;
+  rootNodeId: string;
+  nodeIds: string[];
+  locked: boolean;
+  warningsFa: string[];
+  warningsEn: string[];
+  stats: ProcStats;
+  instanceGroups: { id: string; shape: string; size: number[]; color: string; transforms: unknown[] }[];
+}
+export interface ProcGenConfig {
+  batches: ProcBatch[];
 }

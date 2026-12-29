@@ -24,6 +24,7 @@ pub mod lighting;
 pub mod materials;
 pub mod migrate;
 pub mod platformer;
+pub mod procedural;
 pub mod racing;
 pub mod sentences;
 pub mod state_ui;
@@ -58,6 +59,7 @@ pub use migrate::{
     save_canonical, IrError, Migration,
 };
 pub use platformer::*;
+pub use procedural::*;
 pub use racing::*;
 pub use sentences::*;
 pub use state_ui::*;

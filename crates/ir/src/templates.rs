@@ -560,6 +560,7 @@ pub fn slice_project(id: &str, name_fa: &str, name_en: &str) -> Project {
         cutscene: Default::default(),
         coop: Default::default(),
         agent: Default::default(),
+        procedural: Default::default(),
     }
 }
 
@@ -604,6 +605,7 @@ pub fn blank_project(id: &str, name_fa: &str, name_en: &str) -> Project {
         cutscene: Default::default(),
         coop: Default::default(),
         agent: Default::default(),
+        procedural: Default::default(),
     }
 }
 

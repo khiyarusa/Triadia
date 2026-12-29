@@ -9,6 +9,7 @@ use ir::coop::CoopConfig;
 use ir::cutscene::CutsceneConfig;
 use ir::fps::FpsConfig;
 use ir::platformer::PlatformerConfig;
+use ir::procedural::{ProcGenConfig, ProcParams};
 use ir::racing::RacingConfig;
 use ir::state_ui::{HudConfig, MenusConfig, SaveConfig, VariableDef};
 use ir::terrain::*;
@@ -20,6 +21,10 @@ use std::collections::BTreeMap;
 
 /// Closed command set. Every IR mutation goes through one of these commands
 /// on the Command Bus; no direct IR write API is exposed outside the bus.
+fn default_replace_unlocked() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[allow(clippy::large_enum_variant)]
 #[serde(
@@ -461,6 +466,26 @@ pub enum Command {
         scene_index: usize,
         scene: Scene,
         coop: CoopConfig,
+    },
+    // ---- Stage 34 seeded procedural generation (city, forest, rooms) ----
+    GenerateProc {
+        generator: String,
+        seed: u64,
+        params: ProcParams,
+        #[serde(default = "default_replace_unlocked")]
+        replace_unlocked: bool,
+    },
+    SetProcBatchLocked {
+        batch_id: String,
+        locked: bool,
+    },
+    DeleteProcBatch {
+        batch_id: String,
+    },
+    RestoreProcGenSnapshot {
+        scene_index: usize,
+        scene: Scene,
+        procedural: ProcGenConfig,
     },
     // ---- Stage 30 agent chat, plan and checklist ----
     SetAgentConfig {
@@ -972,6 +997,10 @@ impl Command {
             Command::UpdateCoopTemplate {} => "updateCoopTemplate",
             Command::RestoreCoopTemplateSnapshot { .. } => "restoreCoopTemplateSnapshot",
             Command::RestoreCoopConvertSnapshot { .. } => "restoreCoopConvertSnapshot",
+            Command::GenerateProc { .. } => "generateProc",
+            Command::SetProcBatchLocked { .. } => "setProcBatchLocked",
+            Command::DeleteProcBatch { .. } => "deleteProcBatch",
+            Command::RestoreProcGenSnapshot { .. } => "restoreProcGenSnapshot",
             Command::SetAgentConfig { .. } => "setAgentConfig",
             Command::SaveAgentPlan { .. } => "saveAgentPlan",
             Command::UpdateAgentPlan { .. } => "updateAgentPlan",
@@ -1073,6 +1102,7 @@ impl Command {
                 | Command::RestoreCutsceneTemplateSnapshot { .. }
                 | Command::RestoreCoopTemplateSnapshot { .. }
                 | Command::RestoreCoopConvertSnapshot { .. }
+                | Command::RestoreProcGenSnapshot { .. }
         )
     }
 
@@ -1105,6 +1135,7 @@ impl Command {
                 }
                 subtree >= 3
             }
+            Command::GenerateProc { .. } | Command::DeleteProcBatch { .. } => true,
             Command::ReplaceScene { .. }
             | Command::BulkRematerial { .. }
             | Command::DeleteTerrain { .. }
@@ -1465,6 +1496,14 @@ impl Command {
             Command::UpdateCutsceneTemplate {} => Some((
                 "قراره نسخهٔ قالب صحنهٔ سینمایی به‌روز بشه بدون اینکه ویرایش‌های تو عوض بشن. مطمئنی؟".into(),
                 "This updates the cutscene template version without overwriting your edits. Are you sure?".into(),
+            )),
+            Command::GenerateProc { generator, seed, params, .. } => Some((
+                format!("قراره یک دستهٔ «{generator}» با دانهٔ {seed} و اندازهٔ {:.0} متر ساخته بشه؛ ممکنه دسته‌های قفل‌نشدهٔ قبلی همین نوع جایگزین بشن. مطمئنی؟", params.size),
+                format!("This generates a \"{generator}\" batch with seed {seed} and size {:.0} m; earlier unlocked batches of this type may be replaced. Are you sure?", params.size),
+            )),
+            Command::DeleteProcBatch { batch_id } => Some((
+                format!("قراره دستهٔ ساخت «{batch_id}» و جسم‌هاش حذف بشن. مطمئنی؟"),
+                format!("This deletes procedural batch \"{batch_id}\" and its entities. Are you sure?"),
             )),
             Command::SetCoopConfig { .. } => Some((
                 "قراره جای بازیکن‌ها، دستگاه‌ها، دوربین دونفره، HUD یا قوانین بازی عوض بشن. مطمئنی؟".into(),

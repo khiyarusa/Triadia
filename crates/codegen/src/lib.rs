@@ -19,6 +19,7 @@ pub mod fps_script;
 pub mod gdscript;
 pub mod godot;
 pub mod platformer_script;
+pub mod procgen_script;
 pub mod racing_script;
 pub mod vfx_script;
 
@@ -217,6 +218,9 @@ fn build_project_godot(
     }
     if project.coop.is_active() {
         out.push_str("CoopRuntime=\"*res://scripts/coop_runtime.gd\"\n");
+    }
+    if project.procedural.is_active() {
+        out.push_str("ProcGenRuntime=\"*res://scripts/procgen_runtime.gd\"\n");
     }
     if ir::cards::has_card_stacks(project) {
         out.push_str("CardStacks=\"*res://scripts/card_stacks.gd\"\n");
@@ -762,6 +766,12 @@ pub fn generate_project(
             crate::coop_script::coop_runtime_script(project, &entity_paths).into_bytes(),
         );
     }
+    if project.procedural.is_active() {
+        files.insert(
+            "scripts/procgen_runtime.gd".into(),
+            crate::procgen_script::procgen_runtime_script().into_bytes(),
+        );
+    }
 
     // Clean stale scene/asset files so regenerating from scratch matches.
     let scenes_dir = out_dir.join("scenes");
@@ -1205,6 +1215,40 @@ pub fn generate_project(
             "onlineMultiplayer": project.coop.online_multiplayer,
             "stats": coop_stats,
             "dropoutPreservesRemaining": coop_drop_before == coop_drop_after,
+        });
+    }
+    if project.procedural.is_active() {
+        let groups: Vec<serde_json::Value> = project
+            .procedural
+            .batches
+            .iter()
+            .flat_map(|b| b.instance_groups.iter())
+            .map(|g| {
+                let transforms: Vec<[f64; 12]> = g
+                    .transforms
+                    .iter()
+                    .map(crate::godot::transform_array)
+                    .collect();
+                serde_json::json!({
+                    "id": g.id,
+                    "shape": g.shape,
+                    "size": g.size,
+                    "color": g.color,
+                    "transforms": transforms,
+                })
+            })
+            .collect();
+        let total_instances: usize = project
+            .procedural
+            .batches
+            .iter()
+            .map(|b| b.stats.instanced)
+            .sum();
+        mapping_json["procgen"] = serde_json::json!({
+            "runtimeFile": "res://scripts/procgen_runtime.gd",
+            "batchCount": project.procedural.batches.len(),
+            "instanceCount": total_instances,
+            "groups": groups,
         });
     }
     let mapping_text = format!(

@@ -6,6 +6,7 @@ use crate::characters::CharacterConfig;
 use crate::combat::CombatConfig;
 use crate::fps::FpsConfig;
 use crate::platformer::PlatformerConfig;
+use crate::procedural::ProcGenConfig;
 use crate::racing::RacingConfig;
 use crate::state_ui::StateUiConfig;
 use crate::terrain::Terrain;
@@ -91,6 +92,9 @@ pub struct Project {
     /// Stage 30 in-tool agent plans and checklist state machine.
     #[serde(default, skip_serializing_if = "crate::agent::AgentConfig::is_default")]
     pub agent: crate::agent::AgentConfig,
+    /// Stage 34 seeded procedural generation batches (city/forest/room).
+    #[serde(default, skip_serializing_if = "ProcGenConfig::is_default")]
+    pub procedural: ProcGenConfig,
 }
 
 fn default_created_with() -> String {
@@ -128,6 +132,7 @@ impl Default for Project {
             cutscene: crate::cutscene::CutsceneConfig::default(),
             coop: crate::coop::CoopConfig::default(),
             agent: crate::agent::AgentConfig::default(),
+            procedural: ProcGenConfig::default(),
         }
     }
 }

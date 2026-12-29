@@ -3067,6 +3067,197 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
             project.coop = coop.clone();
             Ok(Vec::new())
         }
+        Command::GenerateProc {
+            generator,
+            seed,
+            params,
+            replace_unlocked,
+        } => {
+            if project.scenes.is_empty() {
+                return Err(BusError::new(
+                    "NO_SCENE",
+                    "برای ساخت رویه‌ای اول یک صحنه لازمه.",
+                    "A scene is needed before procedural generation.",
+                    "یک پروژه یا صحنه بساز و دوباره تلاش کن.",
+                    "Create a project or scene and try again.",
+                ));
+            }
+            let Some(gen) = ir::procedural::normalize_generator(generator) else {
+                return Err(BusError::new(
+                    "PROCGEN_GENERATOR",
+                    "نوع ساخت باید city، forest یا rooms باشه.",
+                    "Generator must be city, forest or rooms.",
+                    "یکی از سه حالت شهر، جنگل یا اتاق را انتخاب کن.",
+                    "Pick city, forest or room.",
+                ));
+            };
+            ir::procedural::validate_proc_params(params).map_err(|e| {
+                BusError::new(
+                    &e.code,
+                    &e.message_fa,
+                    &e.message_en,
+                    &e.suggestion_fa,
+                    &e.suggestion_en,
+                )
+            })?;
+            if *seed > ir::procedural::PROC_MAX_SEED {
+                return Err(BusError::new(
+                    "PROCGEN_SEED",
+                    "دانه باید عدد صحیح بین ۰ تا ۹۹۹٬۹۹۹٬۹۹۹ باشه.",
+                    "Seed must be an integer between 0 and 999,999,999.",
+                    "یه دانهٔ معتبر وارد کن.",
+                    "Enter a valid seed.",
+                ));
+            }
+            let removed_ids: Vec<String> = if *replace_unlocked {
+                project
+                    .procedural
+                    .batches
+                    .iter()
+                    .filter(|b| b.generator == gen && !b.locked)
+                    .map(|b| b.id.clone())
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            let remaining_batch_ids: BTreeSet<String> = project
+                .procedural
+                .batches
+                .iter()
+                .filter(|b| !removed_ids.contains(&b.id))
+                .map(|b| b.id.clone())
+                .collect();
+            let mut generated = None;
+            for ordinal in 0..64 {
+                let out = ir::procedural::generate_proc(project, gen, *seed, params, ordinal)
+                    .map_err(|e| {
+                        BusError::new(
+                            &e.code,
+                            &e.message_fa,
+                            &e.message_en,
+                            &e.suggestion_fa,
+                            &e.suggestion_en,
+                        )
+                    })?;
+                if !remaining_batch_ids.contains(&out.batch.id) {
+                    generated = Some(out);
+                    break;
+                }
+            }
+            let Some(out) = generated else {
+                return Err(BusError::new(
+                    "PROCGEN_BATCH_FULL",
+                    "جای خالی برای دستهٔ ساخت تازه پیدا نشد.",
+                    "No free slot for a new procedural batch.",
+                    "دسته‌های قدیمی را حذف کن.",
+                    "Delete older batches first.",
+                ));
+            };
+            let old_scene = project.scenes[0].clone();
+            let old_proc = project.procedural.clone();
+            let removed_nodes: BTreeSet<String> = project
+                .procedural
+                .batches
+                .iter()
+                .filter(|b| removed_ids.contains(&b.id))
+                .flat_map(|b| b.node_ids.iter().cloned())
+                .collect();
+            let scene = &mut project.scenes[0];
+            scene.nodes.retain(|n| !removed_nodes.contains(&n.id));
+            scene.root_node_ids.retain(|id| !removed_nodes.contains(id));
+            project
+                .procedural
+                .batches
+                .retain(|b| !removed_ids.contains(&b.id));
+            scene.root_node_ids.push(out.batch.root_node_id.clone());
+            scene.nodes.extend(out.nodes);
+            project.procedural.batches.push(out.batch);
+            Ok(vec![Command::RestoreProcGenSnapshot {
+                scene_index: 0,
+                scene: old_scene,
+                procedural: old_proc,
+            }])
+        }
+        Command::SetProcBatchLocked { batch_id, locked } => {
+            let Some(batch) = project
+                .procedural
+                .batches
+                .iter_mut()
+                .find(|b| &b.id == batch_id)
+            else {
+                return Err(BusError::new(
+                    "PROCGEN_BATCH_NOT_FOUND",
+                    "دستهٔ ساخت پیدا نشد.",
+                    "Procedural batch was not found.",
+                    "فهرست دسته‌ها را تازه کن.",
+                    "Refresh the batch list.",
+                ));
+            };
+            let old = batch.locked;
+            batch.locked = *locked;
+            Ok(vec![Command::SetProcBatchLocked {
+                batch_id: batch_id.clone(),
+                locked: old,
+            }])
+        }
+        Command::DeleteProcBatch { batch_id } => {
+            if project.scenes.is_empty() {
+                return Err(BusError::new(
+                    "NO_SCENE",
+                    "صحنه‌ای برای حذف وجود نداره.",
+                    "There is no scene to delete from.",
+                    "اول یک صحنه بساز.",
+                    "Create a scene first.",
+                ));
+            }
+            let Some(batch) = project
+                .procedural
+                .batches
+                .iter()
+                .find(|b| &b.id == batch_id)
+                .cloned()
+            else {
+                return Err(BusError::new(
+                    "PROCGEN_BATCH_NOT_FOUND",
+                    "دستهٔ ساخت پیدا نشد.",
+                    "Procedural batch was not found.",
+                    "فهرست دسته‌ها را تازه کن.",
+                    "Refresh the batch list.",
+                ));
+            };
+            if batch.locked {
+                return Err(BusError::new(
+                    "PROCGEN_BATCH_LOCKED",
+                    "این دسته قفله؛ اول قفلش رو باز کن.",
+                    "This batch is locked; unlock it first.",
+                    "قفل دسته را بردار و دوباره تلاش کن.",
+                    "Unlock the batch and try again.",
+                ));
+            }
+            let old_scene = project.scenes[0].clone();
+            let old_proc = project.procedural.clone();
+            let ids: BTreeSet<String> = batch.node_ids.iter().cloned().collect();
+            let scene = &mut project.scenes[0];
+            scene.nodes.retain(|n| !ids.contains(&n.id));
+            scene.root_node_ids.retain(|id| !ids.contains(id));
+            project.procedural.batches.retain(|b| b.id != batch.id);
+            Ok(vec![Command::RestoreProcGenSnapshot {
+                scene_index: 0,
+                scene: old_scene,
+                procedural: old_proc,
+            }])
+        }
+        Command::RestoreProcGenSnapshot {
+            scene_index,
+            scene,
+            procedural,
+        } => {
+            if let Some(slot) = project.scenes.get_mut(*scene_index) {
+                *slot = scene.clone();
+            }
+            project.procedural = procedural.clone();
+            Ok(Vec::new())
+        }
         Command::SetCutsceneConfig { cutscene } => {
             let old = std::mem::replace(&mut project.cutscene, cutscene.clone());
             Ok(vec![Command::SetCutsceneConfig { cutscene: old }])

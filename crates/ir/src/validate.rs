@@ -824,6 +824,7 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
     issues.extend(crate::cutscene::validate_cutscene(project));
     issues.extend(crate::coop::validate_coop(project));
     issues.extend(crate::agent::validate_agent(project));
+    issues.extend(crate::procedural::validate_procgen(project));
 
     // Behaviors must target an existing node (or a prefab template node for
     // cards that propagate to prefab instances).

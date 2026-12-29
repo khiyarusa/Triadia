@@ -165,6 +165,25 @@ pub fn basis_yxz(rot: [f64; 3], scale: [f64; 3]) -> [[f64; 3]; 3] {
     ]
 }
 
+/// Flatten a transform to the 12 numbers used by Godot's Transform3D(...).
+pub fn transform_array(t: &Transform) -> [f64; 12] {
+    let b = basis_yxz(t.rotation_euler_deg, t.scale);
+    [
+        b[0][0],
+        b[0][1],
+        b[0][2],
+        b[1][0],
+        b[1][1],
+        b[1][2],
+        b[2][0],
+        b[2][1],
+        b[2][2],
+        t.position[0],
+        t.position[1],
+        t.position[2],
+    ]
+}
+
 pub fn transform_expr(t: &Transform) -> String {
     let b = basis_yxz(t.rotation_euler_deg, t.scale);
     format!(
@@ -1573,7 +1592,7 @@ pub fn build_scene(
                     props.push(("transform".into(), transform_expr(&transform)));
                 }
             }
-            if !node.visible {
+            if !node.visible || node.tags.iter().any(|t| t == "proc_instance") {
                 props.push(("visible".into(), "false".into()));
             }
             if let Some(role) = plan.script {
