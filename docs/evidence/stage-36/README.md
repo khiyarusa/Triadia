@@ -7,7 +7,7 @@ and real Godot Play frames under Xvfb at phone-sized viewports.
 ## What was built
 
 - **IR `ir::touch`**: `TouchConfig` stored in `Project.touch` (skip-default):
-  ude 4 presets (twin_stick, joystick_buttons, tap_to_move, swipe_camera),
+  4 presets (twin_stick, joystick_buttons, tap_to_move, swipe_camera),
   controls (`joystick|look_pad|button|tap_zone|swipe_zone`) mapped to the same
   input action names as keyboard/gamepad, labels fa/en, normalised x/y, size
   48–180 px, opacity, haptics, visible, orientation, left-handed mirror,
