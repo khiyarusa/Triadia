@@ -1128,3 +1128,33 @@ local per project (`triadia-agent-chat-v1`) with export/delete and corrupt
 file rejection. Provider states ready/no_key/offline/rate_limited are
 bilingual with plain recovery; stage 30 planner is deterministic and local
 (no network call, stated honestly in docs/AGENT-CHAT.md).
+
+## Stage 31 amendment — typed scene tools and vision loop
+
+| Tool id | fa / en name | Inputs | Outputs | Cost | Confirmation | Commands |
+|---|---|---|---|---|---|---|
+| `place_box` | قرار دادن جعبه/سکو / Place box or platform | name, position m, size m, color?, kind? | nodeId, diff, undo | 4 | None | createNode |
+| `move_entity` | جابه‌جایی جسم / Move entity | nodeId, position m | diff, undo | 4 | None | setTransform |
+| `rotate_entity` | چرخاندن جسم / Rotate entity | nodeId, rotationDeg | diff, undo | 4 | None | setTransform |
+| `scale_entity` | تغییر اندازهٔ جسم / Scale entity | nodeId, scale | diff, undo | 4 | None | setTransform |
+| `set_material` | تنظیم متریال جسم / Set entity material | nodeId, color, roughness?, metalness? | diff, undo | 4 | None | setComponentField ×3 |
+| `place_light` | قرار دادن نور / Place light | name, position m, lightType?, color?, intensity?, range? | nodeId, diff, undo | 4 | None | createNode |
+| `place_camera` | قرار دادن دوربین / Place camera | name, position m, fov? | nodeId, diff, undo | 4 | None | createNode |
+| `generate_terrain` | ساختن زمین رویه‌ای / Generate procedural terrain | preset, seed, amplitude m, erosion? | diff, undo, budget | 8 | Broad | createTerrain, terrainGenerate |
+| `place_spawn` | قرار دادن نقطهٔ شروع / Place spawn point | name, position m | nodeId, diff, undo | 4 | None | createNode |
+| `vision_capture` | عکس‌برداری دید (پیش‌نمایش/Play) / Vision capture (preview/Play) | source, viewpoint, pngBase64? | hash, bytes, path, pngBase64? | 0 | None | — (read-only capture) |
+| `vision_loop` | حلقهٔ دید: عکس، نقد، اصلاح، عکس دوباره / Vision loop: capture, critique, fix, re-capture | brief, viewpoint?, maxIterations?, maxSteps?, budgetTokens? | run, pixels, tokens, diff/audit, issues | 4 + tool costs | Broad (user starts loop) | saveVisionRun + per-tool commands |
+
+Caps: strict JSON-schema validation of every argument in Rust (units metres/
+degrees, listed ranges, enums, max lengths); out-of-range rejected with
+`AGENT_TOOL_RANGE` (never clamped), unknown/missing/wrong-type
+`AGENT_TOOL_ARGS`, missing node/component `AGENT_TOOL_NODE_MISSING` /
+`AGENT_TOOL_COMPONENT_MISSING`, unknown tool `AGENT_TOOL_UNKNOWN`, broad
+terrain without confirmation `CONFIRMATION_REQUIRED`. Vision caps:
+maxIterations 1–5, maxSteps 1–20, budgetTokens 1–500 (rejected out of range);
+loop always terminates (`done`/`stopped`/`max_iterations`/`budget_cap`/
+`failed`); every tool call is one Command Bus transaction with agent audit,
+Diff and Undo; every iteration screenshot hash/bytes, critique checklist and
+decision recorded in `Project.agent.visionRuns` + `.triadia/vision/decisions.jsonl`;
+same IR + viewpoint Play capture is pixel-stable, Three.js vs Godot covered
+by documented tolerance in docs/AGENT-TOOLS.md.

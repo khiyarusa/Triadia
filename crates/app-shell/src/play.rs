@@ -739,6 +739,7 @@ pub fn run_godot_script(
         args.push(format!("-screen 0 {resolution}x24"));
     }
     let launch = if !display_available && cfg!(unix) {
+        args.push(godot_bin.to_string_lossy().to_string());
         "xvfb-run".to_string()
     } else {
         godot_bin.to_string_lossy().to_string()

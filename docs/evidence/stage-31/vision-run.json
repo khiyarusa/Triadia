@@ -1,0 +1,382 @@
+{
+  "brief": "یک اتاق کوچک ۴×۴ با نور و نقطهٔ شروع بساز",
+  "budgetTokens": 80,
+  "createdSeq": 1,
+  "goalEn": "یک اتاق کوچک ۴×۴ با نور و نقطهٔ شروع بساز",
+  "goalFa": "یک اتاق کوچک ۴×۴ با نور و نقطهٔ شروع بساز",
+  "id": "vision-1-8f654cfd",
+  "iterations": [
+    {
+      "checks": [
+        {
+          "detailEn": "0 room box(es) exist (at least 5 needed).",
+          "detailFa": "0 جعبهٔ اتاق ساخته شده (حداقل ۵ لازم است).",
+          "id": "room_shell",
+          "labelEn": "Room floor and walls",
+          "labelFa": "دیوارها و کف اتاق",
+          "passed": false
+        },
+        {
+          "detailEn": "0 tagged light(s) exist.",
+          "detailFa": "0 نور نشانه‌دار ساخته شده.",
+          "id": "room_light",
+          "labelEn": "Room light",
+          "labelFa": "نور اتاق",
+          "passed": false
+        },
+        {
+          "detailEn": "0 signed spawn point(s) exist.",
+          "detailFa": "0 نقطهٔ شروع ساخته شده.",
+          "id": "room_spawn",
+          "labelEn": "Spawn point",
+          "labelFa": "نقطهٔ شروع",
+          "passed": false
+        },
+        {
+          "detailEn": "Screenshot is 159791 bytes with recorded hash.",
+          "detailFa": "حجم عکس 159791 بایت و هش آن ثبت شد.",
+          "id": "screenshot",
+          "labelEn": "Real non-empty screenshot",
+          "labelFa": "عکس واقعی و غیرخالی",
+          "passed": true
+        },
+        {
+          "detailEn": "Triangle count stays under the active preset budget.",
+          "detailFa": "تعداد مثلث‌ها از سقف پریست فعلی رد نشده.",
+          "id": "budget",
+          "labelEn": "Within preset budget",
+          "labelFa": "داخل بودجهٔ پریست",
+          "passed": true
+        }
+      ],
+      "corrections": [
+        {
+          "args": {
+            "color": "#58636e",
+            "kind": "platform",
+            "name": "Room floor",
+            "position": [
+              0,
+              -0.125,
+              0
+            ],
+            "size": [
+              4,
+              0.25,
+              4
+            ]
+          },
+          "audit": {
+            "actorKind": "agent",
+            "afterHash": "ec45c59eeb1dc08bb4b86a589ae5fd29ca1404838eb2173f53751086ed321252",
+            "beforeHash": "678bcbcb59cd6dc2772f3f617a28467f5cfbf2dbeb997826aee126f5b758bdf7",
+            "commandKinds": [
+              "createNode"
+            ],
+            "id": "05e5034f-1462-4322-8165-336677cda59b",
+            "labelEn": "1 entity added: Room floor",
+            "labelFa": "۱ جسم اضافه می‌شه: Room floor",
+            "parentTransactionId": null,
+            "reversible": true,
+            "timestampMs": 1798501611006,
+            "tokenCost": 4,
+            "tool": "place_box",
+            "transactionId": "05700e3c-0916-49a7-baa6-cdf7462b2f94"
+          },
+          "hash": "ec45c59eeb1dc08bb4b86a589ae5fd29ca1404838eb2173f53751086ed321252",
+          "tokens": 4,
+          "tool": "place_box"
+        },
+        {
+          "args": {
+            "color": "#c9b79c",
+            "kind": "prop",
+            "name": "Room wall N",
+            "position": [
+              0,
+              1.5,
+              -2
+            ],
+            "size": [
+              4,
+              3,
+              0.25
+            ]
+          },
+          "audit": {
+            "actorKind": "agent",
+            "afterHash": "8cfd3dbebce94a745decfea7025e7af02827882bf05b2803668831c92073bffe",
+            "beforeHash": "ec45c59eeb1dc08bb4b86a589ae5fd29ca1404838eb2173f53751086ed321252",
+            "commandKinds": [
+              "createNode"
+            ],
+            "id": "9b150261-2a96-4e51-8484-ce2c0f68920c",
+            "labelEn": "1 entity added: Room wall N",
+            "labelFa": "۱ جسم اضافه می‌شه: Room wall N",
+            "parentTransactionId": "05700e3c-0916-49a7-baa6-cdf7462b2f94",
+            "reversible": true,
+            "timestampMs": 1798501611117,
+            "tokenCost": 4,
+            "tool": "place_box",
+            "transactionId": "d8b057da-2c48-4156-8c9c-0d9a30d9b2e8"
+          },
+          "hash": "8cfd3dbebce94a745decfea7025e7af02827882bf05b2803668831c92073bffe",
+          "tokens": 4,
+          "tool": "place_box"
+        },
+        {
+          "args": {
+            "color": "#c9b79c",
+            "kind": "prop",
+            "name": "Room wall S",
+            "position": [
+              0,
+              1.5,
+              2
+            ],
+            "size": [
+              4,
+              3,
+              0.25
+            ]
+          },
+          "audit": {
+            "actorKind": "agent",
+            "afterHash": "8a86b67ae384ad5c479d1ff3a9facdfddaa887062d0276d25cfcf4f4c9b76123",
+            "beforeHash": "8cfd3dbebce94a745decfea7025e7af02827882bf05b2803668831c92073bffe",
+            "commandKinds": [
+              "createNode"
+            ],
+            "id": "c6236499-137c-4e0e-bf64-c911c9d3fcd2",
+            "labelEn": "1 entity added: Room wall S",
+            "labelFa": "۱ جسم اضافه می‌شه: Room wall S",
+            "parentTransactionId": "d8b057da-2c48-4156-8c9c-0d9a30d9b2e8",
+            "reversible": true,
+            "timestampMs": 1798501611191,
+            "tokenCost": 4,
+            "tool": "place_box",
+            "transactionId": "05c254e6-4081-44ad-9d89-6aa5a64a91b3"
+          },
+          "hash": "8a86b67ae384ad5c479d1ff3a9facdfddaa887062d0276d25cfcf4f4c9b76123",
+          "tokens": 4,
+          "tool": "place_box"
+        },
+        {
+          "args": {
+            "color": "#b9a888",
+            "kind": "prop",
+            "name": "Room wall W",
+            "position": [
+              -2,
+              1.5,
+              0
+            ],
+            "size": [
+              0.25,
+              3,
+              4
+            ]
+          },
+          "audit": {
+            "actorKind": "agent",
+            "afterHash": "afdccf698bf43c1bcec4a6850fd3c9b2bb539237a5669dd51451ba104b443ba4",
+            "beforeHash": "8a86b67ae384ad5c479d1ff3a9facdfddaa887062d0276d25cfcf4f4c9b76123",
+            "commandKinds": [
+              "createNode"
+            ],
+            "id": "5fb038fd-8635-4f25-9712-4a318ccaea1b",
+            "labelEn": "1 entity added: Room wall W",
+            "labelFa": "۱ جسم اضافه می‌شه: Room wall W",
+            "parentTransactionId": "05c254e6-4081-44ad-9d89-6aa5a64a91b3",
+            "reversible": true,
+            "timestampMs": 1798501611305,
+            "tokenCost": 4,
+            "tool": "place_box",
+            "transactionId": "396387f9-f58b-400e-b126-55885c2569cc"
+          },
+          "hash": "afdccf698bf43c1bcec4a6850fd3c9b2bb539237a5669dd51451ba104b443ba4",
+          "tokens": 4,
+          "tool": "place_box"
+        },
+        {
+          "args": {
+            "color": "#b9a888",
+            "kind": "prop",
+            "name": "Room wall E",
+            "position": [
+              2,
+              1.5,
+              0
+            ],
+            "size": [
+              0.25,
+              3,
+              4
+            ]
+          },
+          "audit": {
+            "actorKind": "agent",
+            "afterHash": "f25e6e1d73bbf63649b9acb51c0b0ef29107a6e66d94b047dea9ab3bc41d2f4e",
+            "beforeHash": "afdccf698bf43c1bcec4a6850fd3c9b2bb539237a5669dd51451ba104b443ba4",
+            "commandKinds": [
+              "createNode"
+            ],
+            "id": "21976543-e7b0-40a2-9386-bab85896bc4e",
+            "labelEn": "1 entity added: Room wall E",
+            "labelFa": "۱ جسم اضافه می‌شه: Room wall E",
+            "parentTransactionId": "396387f9-f58b-400e-b126-55885c2569cc",
+            "reversible": true,
+            "timestampMs": 1798501611402,
+            "tokenCost": 4,
+            "tool": "place_box",
+            "transactionId": "c00965ee-2fa1-4ba5-8280-23c912671288"
+          },
+          "hash": "f25e6e1d73bbf63649b9acb51c0b0ef29107a6e66d94b047dea9ab3bc41d2f4e",
+          "tokens": 4,
+          "tool": "place_box"
+        },
+        {
+          "args": {
+            "color": [
+              1,
+              0.86,
+              0.64
+            ],
+            "intensity": 1.4,
+            "lightType": "omni",
+            "name": "Room warm light",
+            "position": [
+              0,
+              2.5,
+              0
+            ],
+            "range": 8
+          },
+          "audit": {
+            "actorKind": "agent",
+            "afterHash": "57281939fa02eacaa1d3ad800f26bae07077924a77b05bc216672dd147083c9f",
+            "beforeHash": "f25e6e1d73bbf63649b9acb51c0b0ef29107a6e66d94b047dea9ab3bc41d2f4e",
+            "commandKinds": [
+              "createNode"
+            ],
+            "id": "0a64c98d-482d-4afd-8b22-2b89e3ef6fea",
+            "labelEn": "1 entity added: Room warm light",
+            "labelFa": "۱ جسم اضافه می‌شه: Room warm light",
+            "parentTransactionId": "c00965ee-2fa1-4ba5-8280-23c912671288",
+            "reversible": true,
+            "timestampMs": 1798501611515,
+            "tokenCost": 4,
+            "tool": "place_light",
+            "transactionId": "831c10bd-0d5a-40cd-9b9c-5e7bed8aff25"
+          },
+          "hash": "57281939fa02eacaa1d3ad800f26bae07077924a77b05bc216672dd147083c9f",
+          "tokens": 4,
+          "tool": "place_light"
+        },
+        {
+          "args": {
+            "name": "Room spawn",
+            "position": [
+              0,
+              0.5,
+              1
+            ]
+          },
+          "audit": {
+            "actorKind": "agent",
+            "afterHash": "49160a653c11a5b1bf6a5076feca429b9a8b1d68e647efc0a59c23575d88db9f",
+            "beforeHash": "57281939fa02eacaa1d3ad800f26bae07077924a77b05bc216672dd147083c9f",
+            "commandKinds": [
+              "createNode"
+            ],
+            "id": "58db41fb-9831-42b9-b4b1-7e4aa9b14fbb",
+            "labelEn": "1 entity added: Room spawn",
+            "labelFa": "۱ جسم اضافه می‌شه: Room spawn",
+            "parentTransactionId": "831c10bd-0d5a-40cd-9b9c-5e7bed8aff25",
+            "reversible": true,
+            "timestampMs": 1798501611569,
+            "tokenCost": 4,
+            "tool": "place_spawn",
+            "transactionId": "7da9e395-8970-45c9-b9d5-cc899d570b1b"
+          },
+          "hash": "49160a653c11a5b1bf6a5076feca429b9a8b1d68e647efc0a59c23575d88db9f",
+          "tokens": 4,
+          "tool": "place_spawn"
+        }
+      ],
+      "critiqueEn": "These checks still need work: Room floor and walls, Room light, Spawn point.",
+      "critiqueFa": "این موارد هنوز درست نیستند: دیوارها و کف اتاق، نور اتاق، نقطهٔ شروع.",
+      "index": 1,
+      "passed": false,
+      "screenshotBytes": 159791,
+      "screenshotHash": "075078c068d15521065f480d2ac2279a60167bc0aa857d004a29155bc1278771",
+      "source": "play",
+      "tokensSpent": 28,
+      "viewpoint": "orbit"
+    },
+    {
+      "checks": [
+        {
+          "detailEn": "5 room box(es) exist (at least 5 needed).",
+          "detailFa": "5 جعبهٔ اتاق ساخته شده (حداقل ۵ لازم است).",
+          "id": "room_shell",
+          "labelEn": "Room floor and walls",
+          "labelFa": "دیوارها و کف اتاق",
+          "passed": true
+        },
+        {
+          "detailEn": "1 tagged light(s) exist.",
+          "detailFa": "1 نور نشانه‌دار ساخته شده.",
+          "id": "room_light",
+          "labelEn": "Room light",
+          "labelFa": "نور اتاق",
+          "passed": true
+        },
+        {
+          "detailEn": "1 signed spawn point(s) exist.",
+          "detailFa": "1 نقطهٔ شروع ساخته شده.",
+          "id": "room_spawn",
+          "labelEn": "Spawn point",
+          "labelFa": "نقطهٔ شروع",
+          "passed": true
+        },
+        {
+          "detailEn": "Screenshot is 162098 bytes with recorded hash.",
+          "detailFa": "حجم عکس 162098 بایت و هش آن ثبت شد.",
+          "id": "screenshot",
+          "labelEn": "Real non-empty screenshot",
+          "labelFa": "عکس واقعی و غیرخالی",
+          "passed": true
+        },
+        {
+          "detailEn": "Triangle count stays under the active preset budget.",
+          "detailFa": "تعداد مثلث‌ها از سقف پریست فعلی رد نشده.",
+          "id": "budget",
+          "labelEn": "Within preset budget",
+          "labelFa": "داخل بودجهٔ پریست",
+          "passed": true
+        }
+      ],
+      "corrections": [],
+      "critiqueEn": "All vision checklist items pass; the loop can stop here.",
+      "critiqueFa": "همهٔ موارد چک‌لیست دید درست‌اند؛ حلقه می‌تونه همین‌جا تموم بشه.",
+      "index": 2,
+      "passed": true,
+      "screenshotBytes": 162098,
+      "screenshotHash": "671981fd4b183862c0235384c3ab33cdc4f6c1b9dc5ff49c80cf3f39e8413960",
+      "source": "play",
+      "tokensSpent": 0,
+      "viewpoint": "orbit"
+    }
+  ],
+  "maxIterations": 3,
+  "maxSteps": 10,
+  "messageEn": "The vision checklist passed; the loop stopped without extra iterations.",
+  "messageFa": "چک‌لیست دید کامل شد؛ حلقه بدون تکرار اضافه متوقف شد.",
+  "source": "play",
+  "status": "done",
+  "stoppedReasonEn": "The vision checklist passed; the loop stopped without extra iterations.",
+  "stoppedReasonFa": "چک‌لیست دید کامل شد؛ حلقه بدون تکرار اضافه متوقف شد.",
+  "totalTokens": 28,
+  "viewpoint": "orbit"
+}

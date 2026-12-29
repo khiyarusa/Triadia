@@ -2829,6 +2829,20 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
             }
             Ok(vec![Command::SetAgentConfig { agent: old }])
         }
+        Command::SaveVisionRun { run } => {
+            let old = project.agent.clone();
+            if let Some(slot) = project
+                .agent
+                .vision_runs
+                .iter_mut()
+                .find(|r| r.id == run.id)
+            {
+                *slot = run.clone();
+            } else {
+                project.agent.vision_runs.push(run.clone());
+            }
+            Ok(vec![Command::SetAgentConfig { agent: old }])
+        }
         Command::RetryAgentStep { plan_id, step_id } => {
             let old = project.agent.clone();
             ir::agent::retry_failed_step(&mut project.agent, plan_id, step_id)

@@ -3,7 +3,9 @@
   import { editor, refreshProject, toast } from '../lib/editor.svelte';
   import { ApiError, api } from '../lib/api';
   import { i18n, localizedNumber, type TextKey } from '../lib/i18n.svelte';
-  import type { AgentChatMessage, AgentPlan, AgentStatus } from '../lib/types';
+  import { visionViewpoint } from '../lib/vision';
+  import { viewportBridge } from '../lib/viewport-bridge';
+  import type { AgentChatMessage, AgentPlan, AgentStatus, SceneToolDef, VisionRun } from '../lib/types';
 
   const t = (key: TextKey, params?: Record<string, string | number>) => i18n.t(key, params);
   const project = $derived(editor.project);
@@ -21,6 +23,23 @@
   let lastDiff = $state<Record<string, unknown> | null>(null);
   let planError = $state('');
   let exportInfo = $state('');
+  let tools = $state<SceneToolDef[]>([]);
+  let toolId = $state('place_box');
+  let toolArgs = $state('{"name":"Brief platform","position":[0,1,0],"size":[4,0.4,3],"color":"#4dd4c6"}');
+  let toolBusy = $state(false);
+  let toolResult = $state('');
+  let visionViewpointId = $state('orbit');
+  let visionBrief = $state('یک اتاق کوچک ۴×۴ با نور و نقطهٔ شروع بساز');
+  let visionMaxIterations = $state(3);
+  let visionMaxSteps = $state(10);
+  let visionBudget = $state(80);
+  let visionBusy = $state(false);
+  let previewImage = $state('');
+  let playImage = $state('');
+  let visionInfo = $state('');
+  let visionRun = $state<VisionRun | null>(null);
+  let visionPixels = $state<{ iteration: number; pngBase64: string; hash: string }[]>([]);
+  let visionError = $state('');
 
   const plans = $derived(project?.agent?.plans ?? []);
   const activePlan = $derived<AgentPlan | null>(
@@ -68,6 +87,9 @@
       const res = await api.agentChatGet(editor.projectId);
       messages = res.messages;
       if (res.status) status = res.status;
+      const tdefs = await api.agentTools(editor.projectId);
+      tools = tdefs.tools;
+      if (!tools.some((x) => x.id === toolId) && tools.length) toolId = tools[0].id;
     } catch (e) { toast(errText(e), 'error'); } finally { loading = false; }
   }
   $effect(() => { const id = editor.projectId; void id; void load(); });
@@ -210,6 +232,80 @@
       toast(t('agent.deleted'), 'ok');
     } catch (e) { toast(errText(e), 'error'); } finally { busy = false; }
   }
+  async function runTool(preview: boolean) {
+    if (!editor.projectId || toolBusy) return;
+    toolBusy = true;
+    toolResult = '';
+    try {
+      let args: Record<string, unknown> = {};
+      try { args = JSON.parse(toolArgs || '{}'); } catch { throw new Error(i18n.locale === 'fa' ? 'آرگومان‌ها JSON معتبر نیستند.' : 'Arguments are not valid JSON.'); }
+      const res = await api.agentToolRun(editor.projectId, { tool: toolId, args, preview });
+      if (preview) {
+        const pd = (res.preview ?? {}) as Record<string, unknown>;
+        const d = ((pd['diff'] ?? pd) ?? {}) as Record<string, unknown>;
+        toolResult = t('agent.toolPreviewResult', {
+          added: Array.isArray(d['addedNodes']) ? (d['addedNodes'] as unknown[]).length : 0,
+          removed: Array.isArray(d['removedNodes']) ? (d['removedNodes'] as unknown[]).length : 0,
+          fields: Array.isArray(d['changedFields']) ? (d['changedFields'] as unknown[]).length : 0
+        });
+      } else {
+        await refreshProject();
+        const a = (res.audit ?? {}) as Record<string, unknown>;
+        toolResult = t('agent.toolRunResult', {
+          tool: toolId, hash: String(res.hash ?? '').slice(0, 12),
+          auditTool: String(a['tool'] ?? ''), cost: String(a['tokenCost'] ?? '')
+        });
+        toast(t('agent.toolRunToast'), 'ok');
+      }
+    } catch (e) { toolResult = errText(e); toast(toolResult, 'error'); } finally { toolBusy = false; }
+  }
+  async function capturePreview() {
+    if (!editor.projectId || visionBusy) return;
+    visionBusy = true;
+    visionError = '';
+    try {
+      const vp = visionViewpoint(project, visionViewpointId);
+      if (!vp) throw new Error(t('agent.visionCaptureError'));
+      viewportBridge.setCutsceneCamera(vp.position, vp.target, vp.fov);
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const dataUrl = viewportBridge.capture(true);
+      if (!dataUrl) throw new Error(t('agent.visionCaptureError'));
+      const b64 = dataUrl.split(',')[1] ?? '';
+      const res = await api.agentVisionCapturePreview(editor.projectId, { viewpoint: visionViewpointId, pngBase64: b64 });
+      previewImage = dataUrl;
+      visionInfo = t('agent.visionCaptureInfo', { source: 'Three.js preview', viewpoint: visionViewpointId, bytes: res.bytes, hash: res.hash.slice(0, 12) });
+    } catch (e) { visionError = errText(e); toast(visionError, 'error'); } finally { visionBusy = false; }
+  }
+  async function capturePlay() {
+    if (!editor.projectId || visionBusy) return;
+    visionBusy = true;
+    visionError = '';
+    try {
+      const res = await api.agentVisionCapturePlay(editor.projectId, visionViewpointId);
+      playImage = `data:image/png;base64,${res.pngBase64}`;
+      visionInfo = t('agent.visionCaptureInfo', { source: 'Godot Play', viewpoint: visionViewpointId, bytes: res.bytes, hash: res.hash.slice(0, 12) });
+      visionPixels = [{ iteration: 0, pngBase64: res.pngBase64, hash: res.hash }];
+    } catch (e) { visionError = errText(e); toast(visionError, 'error'); } finally { visionBusy = false; }
+  }
+  async function runVision() {
+    if (!editor.projectId || visionBusy) return;
+    visionBusy = true;
+    visionError = '';
+    try {
+      const res = await api.agentVisionLoop(editor.projectId, {
+        brief: visionBrief, viewpoint: visionViewpointId,
+        maxIterations: Number(visionMaxIterations), maxSteps: Number(visionMaxSteps),
+        budgetTokens: Number(visionBudget), locale: i18n.locale
+      });
+      visionRun = res.run;
+      visionPixels = res.pixels ?? [];
+      if (visionPixels.length) playImage = `data:image/png;base64,${visionPixels[visionPixels.length - 1].pngBase64}`;
+      await refreshProject();
+      toast(t('agent.visionCreatedToast'), 'ok');
+    } catch (e) { visionError = errText(e); toast(visionError, 'error'); } finally { visionBusy = false; }
+  }
+  const visionStatusKey = (s: string): TextKey =>
+    `agent.visionStatus.${['done','stopped','max_iterations','budget_cap','failed'].includes(s) ? s : 'failed'}` as TextKey;
   const statusKey = (s: string): TextKey =>
     s === 'no_key' ? 'agent.status.no_key' : s === 'offline' ? 'agent.status.offline' : s === 'rate_limited' ? 'agent.status.rate_limited' : 'agent.status.ready';
   const planStatusKey = (s: string): TextKey => `agent.planStatus.${['draft','approved','running','paused','done','failed','cancelled','rejected'].includes(s) ? s : 'draft'}` as TextKey;
@@ -398,12 +494,83 @@
       </div>
     {/if}
   </section>
+
+  <section class="ag-section" data-agent-tools-section>
+    <h4>{t('agent.toolsTitle')}</h4>
+    <div class="grid-2">
+      <label class="field"><span>{t('agent.toolSelect')}</span>
+        <select data-tool-select value={toolId} onchange={(e) => (toolId = e.currentTarget.value)}>
+          {#each tools as tl}<option value={tl.id}>{i18n.locale === 'fa' ? tl.nameFa : tl.nameEn} ({tl.id})</option>{/each}
+        </select>
+      </label>
+      <label class="field"><span>{t('agent.toolArgs')}</span><textarea rows="2" dir="ltr" data-tool-args bind:value={toolArgs}></textarea></label>
+    </div>
+    <div class="row-actions">
+      <button class="mini" data-tool-preview disabled={toolBusy} onclick={() => runTool(true)}>{t('agent.toolPreview')}</button>
+      <button class="primary mini" data-tool-run disabled={toolBusy} onclick={() => runTool(false)}>{t('agent.toolRun')}</button>
+    </div>
+    {#if toolResult}<p class="small" data-tool-result>{toolResult}</p>{/if}
+  </section>
+
+  <section class="ag-section" data-agent-vision-section>
+    <h4>{t('agent.visionTitle')}</h4>
+    <label class="field"><span>{t('agent.visionBrief')}</span>
+      <textarea rows="2" dir="auto" data-vision-brief placeholder={t('agent.visionBriefPlaceholder')} bind:value={visionBrief}></textarea>
+    </label>
+    <div class="grid-3">
+      <label class="field"><span>{t('agent.visionViewpoint')}</span>
+        <select data-vision-viewpoint value={visionViewpointId} onchange={(e) => (visionViewpointId = e.currentTarget.value)}>
+          {#each ['top','front','player_eye','orbit'] as vp}<option value={vp}>{t(`agent.visionViewpoint.${vp}` as TextKey)}</option>{/each}
+        </select>
+      </label>
+      <label class="field"><span>{t('agent.visionMaxIterations')}</span><input type="number" min="1" max="5" step="1" data-vision-max-iterations value={visionMaxIterations} onchange={(e) => (visionMaxIterations = Number(e.currentTarget.value))} /></label>
+      <label class="field"><span>{t('agent.visionBudget')}</span><input type="number" min="1" max="500" step="5" data-vision-budget value={visionBudget} onchange={(e) => (visionBudget = Number(e.currentTarget.value))} /></label>
+    </div>
+    <div class="row-actions">
+      <button class="mini" data-vision-capture-preview disabled={visionBusy} onclick={capturePreview}>{t('agent.visionCapturePreview')}</button>
+      <button class="mini" data-vision-capture-play disabled={visionBusy} onclick={capturePlay}>{t('agent.visionCapturePlay')}</button>
+      <button class="primary mini" data-vision-run disabled={visionBusy || !visionBrief.trim()} onclick={runVision}>{visionBusy ? t('agent.visionRunning') : t('agent.visionRun')}</button>
+    </div>
+    {#if visionError}<p class="bad-text small" data-vision-error>{visionError}</p>{/if}
+    {#if visionInfo}<p class="muted tiny" data-vision-capture-info>{visionInfo}</p>{/if}
+    {#if previewImage || playImage}
+      <div class="vision-shots">
+        {#if previewImage}<figure><img src={previewImage} alt={t('agent.visionPreviewAlt')} data-vision-preview-image /><figcaption>{t('agent.visionCapturePreview')}</figcaption></figure>{/if}
+        {#if playImage}<figure><img src={playImage} alt={t('agent.visionPlayAlt')} data-vision-play-image data-vision-hash={visionPixels.length ? visionPixels[visionPixels.length - 1].hash : ''} /><figcaption>{t('agent.visionCapturePlay')}</figcaption></figure>{/if}
+      </div>
+    {/if}
+    {#if visionRun}
+      <div class="plan-card" data-vision-run={visionRun.id} data-vision-status={visionRun.status}>
+        <div class="plan-head">
+          <div><strong>{t('agent.visionLastRun')}</strong><p class="muted tiny" dir="auto">{visionRun.brief}</p></div>
+          <span class="badge" data-vision-status-badge>{t(visionStatusKey(visionRun.status))}</span>
+        </div>
+        <div class="plan-meta"><span>{t('agent.visionTotalTokens', { tokens: localizedNumber(visionRun.totalTokens) })}</span><span>{t('agent.visionMaxIterations')}: {visionRun.maxIterations} · {t('agent.visionBudget')}: {visionRun.budgetTokens}</span></div>
+        <ol class="steps">
+          {#each visionRun.iterations as it (it.index)}
+            <li class="step" data-vision-iter={String(it.index)} data-vision-iter-passed={String(it.passed)}>
+              <div class="step-head"><span class="step-glyph">{it.passed ? '✓' : '○'}</span><strong>{t('agent.visionIteration', { n: it.index })}</strong><span class="chip">{it.passed ? t('agent.visionPassed') : t('agent.visionFailed')}</span></div>
+              <div class="step-meta"><span class="chip mono">{t('agent.visionScreenshotHash')}: {it.screenshotHash.slice(0, 12)}</span><span class="chip">{it.screenshotBytes} bytes</span><span class="chip">{it.tokensSpent} {t('agent.visionTokens')}</span>{#if it.corrections.length}<span class="chip">{t('agent.visionCorrections')}: {it.corrections.length}</span>{/if}</div>
+              <p class="small" dir="auto">{i18n.locale === 'fa' ? it.critiqueFa : it.critiqueEn}</p>
+              <div class="vision-checks">
+                {#each it.checks as ck}<span class="chip" class:ok-chip={ck.passed} class:bad-chip={!ck.passed}>{ck.passed ? '✓' : '✗'} {i18n.locale === 'fa' ? ck.labelFa : ck.labelEn}</span>{/each}
+              </div>
+            </li>
+          {/each}
+        </ol>
+        <p class="muted tiny" data-vision-stop>{t('agent.visionStoppedReason')}: {i18n.locale === 'fa' ? visionRun.stoppedReasonFa : visionRun.stoppedReasonEn}</p>
+        <p class="muted tiny">{t('agent.visionToleranceNote')}</p>
+      </div>
+    {:else}
+      <p class="muted small" data-vision-no-run>{t('agent.visionNoRun')}</p>
+    {/if}
+  </section>
 </div>
 
 <style>
   .agent-panel { display: flex; flex-direction: column; gap: 12px; padding: 10px 12px 20px; min-width: 0; max-width: 100%; overflow-x: hidden; box-sizing: border-box; }
   .agent-panel * { min-width: 0; }
-  .agent-panel :global(textarea), .agent-panel :global(input), .agent-panel :global(select) { max-width: 100%; box-sizing: border-box; }
+  .agent-panel :global(textarea), .agent-panel :global(input), .agent-panel :global(select) { max-width: 100%; box-sizing: border-box; color: inherit; background: rgba(127, 127, 127, 0.14); border: 1px solid rgba(127, 127, 127, 0.28); border-radius: 6px; padding: 4px 6px; }
   .status-card { display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: 10px; border: 1px solid var(--border, #2a3440); background: rgba(255, 255, 255, 0.03); }
   .status-card.state-ready { border-color: rgba(110, 231, 168, 0.45); }
   .status-card.state-no_key, .status-card.state-offline, .status-card.state-rate_limited { border-color: rgba(255, 193, 7, 0.45); background: rgba(255, 193, 7, 0.08); }
@@ -453,5 +620,12 @@
   .diff-box { display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 8px; background: rgba(77, 212, 198, 0.12); }
   .ok-text { color: #6ee7a8; }
   .bad-text { color: #ff8a8a; }
+  .vision-shots { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .vision-shots figure { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+  .vision-shots img { width: 100%; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.12); display: block; }
+  .vision-shots figcaption { font-size: 0.68rem; opacity: 0.7; }
+  .vision-checks { display: flex; flex-wrap: wrap; gap: 4px; }
+  .ok-chip { background: rgba(110, 231, 168, 0.16); }
+  .bad-chip { background: rgba(255, 138, 138, 0.16); }
   .mini.danger { border-color: rgba(255, 120, 120, 0.4); }
 </style>

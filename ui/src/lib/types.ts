@@ -326,7 +326,12 @@ export interface CoopStats { preset: string; mode: string; players: number; slot
 
 export interface AgentStep { id: string; index: number; titleFa: string; titleEn: string; toolId: string; commandKinds: string[]; commands: unknown[]; status: string; risk: string; requiresConfirmation: boolean; estimatedCostTokens: number; estimatedTimeSecs: number; noteFa?: string; noteEn?: string; errorFa?: string; errorEn?: string; resultHash?: string; }
 export interface AgentPlan { id: string; titleFa: string; titleEn: string; goalFa: string; goalEn: string; status: string; approved: boolean; steps: AgentStep[]; riskFlags: string[]; estimatedCostTokens: number; estimatedTimeSecs: number; createdSeq: number; }
-export interface AgentConfig { schemaVersion: number; plans: AgentPlan[]; activePlanId: string; }
+export interface VisionCritiqueCheck { id: string; passed: boolean; labelFa: string; labelEn: string; detailFa: string; detailEn: string; }
+export interface VisionIteration { index: number; source: string; viewpoint: string; screenshotHash: string; screenshotBytes: number; passed: boolean; checks: VisionCritiqueCheck[]; critiqueFa: string; critiqueEn: string; corrections: unknown[]; tokensSpent: number; }
+export interface VisionRun { id: string; brief: string; goalFa: string; goalEn: string; source: string; viewpoint: string; status: string; maxIterations: number; maxSteps: number; budgetTokens: number; iterations: VisionIteration[]; totalTokens: number; stoppedReasonFa?: string; stoppedReasonEn?: string; messageFa?: string; messageEn?: string; createdSeq: number; }
+export interface SceneToolDef { id: string; nameFa: string; nameEn: string; descriptionFa: string; descriptionEn: string; inputSchema: Record<string, unknown>; outputs: string[]; errorCodes: string[]; examplesFa: string[]; examplesEn: string[]; confirmation: string; commandKinds: string[]; costTokens: number; }
+export interface VisionViewpoint { id: string; nameFa: string; nameEn: string; position: [number, number, number]; target: [number, number, number]; fov: number; }
+export interface AgentConfig { schemaVersion: number; plans: AgentPlan[]; activePlanId: string; visionRuns?: VisionRun[]; }
 export interface AgentChatMessage { id: string; role: string; locale: string; text: string; textFaChunks?: string[]; textEnChunks?: string[]; textFa: string; textEn: string; planId?: string | null; kind: string; seq: number; }
 export interface AgentStatus { state: string; online: boolean; hasKey: boolean; rateLimited: boolean; provider: string; networkCall: boolean; messageFa: string; messageEn: string; }
 

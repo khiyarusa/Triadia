@@ -5,6 +5,7 @@
 
 pub mod adventure;
 pub mod agent;
+pub mod agent_tools;
 pub mod ai;
 pub mod anim;
 pub mod audio;
@@ -34,6 +35,7 @@ pub mod vfx;
 
 pub use adventure::*;
 pub use agent::*;
+pub use agent_tools::*;
 pub use ai::*;
 pub use audio::*;
 pub use canonical::{

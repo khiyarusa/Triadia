@@ -24,6 +24,77 @@ pub const STEP_STATUSES: [&str; 5] = ["pending", "running", "done", "failed", "s
 pub const RISK_FLAGS: [&str; 4] = ["none", "broad", "delete", "download"];
 pub const MAX_PLAN_STEPS: usize = 12;
 pub const MAX_PLAN_COST_TOKENS: u64 = 2000;
+pub const VISION_STATUSES: [&str; 5] =
+    ["done", "stopped", "max_iterations", "budget_cap", "failed"];
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct VisionCritiqueCheck {
+    pub id: String,
+    pub passed: bool,
+    pub label_fa: String,
+    pub label_en: String,
+    pub detail_fa: String,
+    pub detail_en: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct VisionCritique {
+    pub passed: bool,
+    pub checks: Vec<VisionCritiqueCheck>,
+    pub critique_fa: String,
+    pub critique_en: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct VisionIteration {
+    pub index: u32,
+    pub source: String,
+    pub viewpoint: String,
+    pub screenshot_hash: String,
+    pub screenshot_bytes: u64,
+    pub passed: bool,
+    pub checks: Vec<VisionCritiqueCheck>,
+    pub critique_fa: String,
+    pub critique_en: String,
+    /// Executed corrective tool calls with their own command-transaction hashes.
+    #[serde(default)]
+    pub corrections: Vec<Value>,
+    #[serde(default)]
+    pub tokens_spent: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct VisionRun {
+    pub id: String,
+    pub brief: String,
+    pub goal_fa: String,
+    pub goal_en: String,
+    pub source: String,
+    pub viewpoint: String,
+    pub status: String,
+    pub max_iterations: u32,
+    pub max_steps: u32,
+    pub budget_tokens: u64,
+    #[serde(default)]
+    pub iterations: Vec<VisionIteration>,
+    #[serde(default)]
+    pub total_tokens: u64,
+    #[serde(default)]
+    pub stopped_reason_fa: String,
+    #[serde(default)]
+    pub stopped_reason_en: String,
+    #[serde(default)]
+    pub message_fa: String,
+    #[serde(default)]
+    pub message_en: String,
+    #[serde(default)]
+    pub created_seq: u32,
+}
+
 pub const FORBIDDEN_COMMANDS: [&str; 8] = [
     "restoreNodes",
     "removeComponentAt",
@@ -140,6 +211,8 @@ pub struct AgentConfig {
     pub plans: Vec<AgentPlan>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub active_plan_id: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub vision_runs: Vec<VisionRun>,
 }
 impl Default for AgentConfig {
     fn default() -> Self {
@@ -147,6 +220,7 @@ impl Default for AgentConfig {
             schema_version: AGENT_SCHEMA_VERSION,
             plans: Vec::new(),
             active_plan_id: String::new(),
+            vision_runs: Vec::new(),
         }
     }
 }
@@ -155,6 +229,7 @@ impl AgentConfig {
         self.schema_version == AGENT_SCHEMA_VERSION
             && self.plans.is_empty()
             && self.active_plan_id.is_empty()
+            && self.vision_runs.is_empty()
     }
     pub fn plan(&self, id: &str) -> Option<&AgentPlan> {
         self.plans.iter().find(|p| p.id == id)
@@ -859,6 +934,61 @@ pub fn validate_agent(project: &Project) -> Vec<ValidationIssue> {
                 format!("{base}.riskFlags"),
                 "فهرست ریسک برنامه با ریسک مرحله‌ها هم‌خوان نیست.".into(),
                 "The plan risk flag list does not match the step risks.".into(),
+            ));
+        }
+    }
+    let mut vids = BTreeSet::new();
+    for (ri, run) in cfg.vision_runs.iter().enumerate() {
+        let base = format!("agent.visionRuns[{ri}]");
+        if run.id.trim().is_empty() || !vids.insert(run.id.as_str()) {
+            out.push(issue(
+                "AGENT_VISION",
+                IssueSeverity::Error,
+                format!("{base}.id"),
+                "شناسهٔ اجرای دید خالی یا تکراریه.".into(),
+                "Vision run id is empty or duplicated.".into(),
+            ));
+        }
+        if !VISION_STATUSES.contains(&run.status.as_str()) {
+            out.push(issue(
+                "AGENT_VISION",
+                IssueSeverity::Error,
+                format!("{base}.status"),
+                format!("وضعیت اجرای دید «{}» شناخته نشد.", run.status),
+                format!("Vision run status \"{}\" is not recognised.", run.status),
+            ));
+        }
+        if run.max_iterations == 0
+            || run.max_iterations > crate::agent_tools::VISION_MAX_ITERATIONS
+            || run.max_steps == 0
+            || run.max_steps > crate::agent_tools::VISION_MAX_STEPS
+            || run.budget_tokens == 0
+            || run.budget_tokens > crate::agent_tools::VISION_MAX_BUDGET_TOKENS
+        {
+            out.push(issue(
+                "AGENT_VISION",
+                IssueSeverity::Error,
+                base.clone(),
+                "سقف تکرار، مرحله یا بودجهٔ دید بیرون محدوده‌ست.".into(),
+                "Vision iteration, step or budget cap is out of range.".into(),
+            ));
+        }
+        if run.iterations.len() as u32 > run.max_iterations + 1 {
+            out.push(issue(
+                "AGENT_VISION",
+                IssueSeverity::Error,
+                format!("{base}.iterations"),
+                "تعداد عکس‌برداری‌ها از سقف تکرار بیشتره.".into(),
+                "Vision run captured more iterations than its cap allows.".into(),
+            ));
+        }
+        if run.total_tokens > run.budget_tokens {
+            out.push(issue(
+                "AGENT_VISION",
+                IssueSeverity::Error,
+                format!("{base}.totalTokens"),
+                "هزینهٔ اجرای دید از سقف بودجه رد شده.".into(),
+                "Vision run cost exceeds its budget cap.".into(),
             ));
         }
     }

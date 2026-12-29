@@ -476,6 +476,16 @@ export const api = {
   fps: (id: string) => request<Record<string, unknown>>(`/api/projects/${id}/fps`),
   racingLibrary: () => request<Record<string, unknown>>('/api/racing/library'),
   racing: (id: string) => request<Record<string, unknown>>(`/api/projects/${id}/racing`),
+  agentTools: (id: string) => request<{ tools: import('./types').SceneToolDef[]; viewpoints: string[]; maxIterations: number; maxSteps: number; maxBudgetTokens: number }>(`/api/projects/${id}/agent/tools`),
+  agentToolRun: (id: string, payload: { tool: string; args: Record<string, unknown>; preview?: boolean; confirmed?: boolean }) =>
+    post<{ ok?: boolean; preview?: unknown; hash?: string; diff?: unknown; audit?: unknown; error?: { code: string; messageFa: string; messageEn: string } }>(`/api/projects/${id}/agent/tools/run`, payload),
+  agentVisionViewpoints: (id: string) => request<{ viewpoints: import('./types').VisionViewpoint[] }>(`/api/projects/${id}/agent/vision/viewpoints`),
+  agentVisionCapturePreview: (id: string, payload: { viewpoint: string; pngBase64: string }) =>
+    post<{ ok: boolean; source: string; viewpoint: string; hash: string; bytes: number; path: string }>(`/api/projects/${id}/agent/vision/capture`, { source: 'preview', ...payload }),
+  agentVisionCapturePlay: (id: string, viewpoint: string) =>
+    post<{ ok: boolean; source: string; viewpoint: string; hash: string; bytes: number; path: string; pngBase64: string; log?: string }>(`/api/projects/${id}/agent/vision/capture`, { source: 'play', viewpoint }),
+  agentVisionLoop: (id: string, payload: { brief: string; viewpoint: string; maxIterations: number; maxSteps: number; budgetTokens: number; locale: string }) =>
+    post<{ ok: boolean; run: import('./types').VisionRun; pixels: { iteration: number; pngBase64: string; hash: string; path: string }[]; totalTokens: number; hash: string; audit?: unknown; issues?: import('./types').ValidationIssue[]; messageFa: string; messageEn: string; error?: { code: string; messageFa: string; messageEn: string } }>(`/api/projects/${id}/agent/vision/loop`, payload),
   agentStatus: () => request<import('./types').AgentStatus>('/api/agent/status'),
   agentChat: (id: string, payload: { message: string; locale: string }) =>
     post<{ state: string; status?: import('./types').AgentStatus; replyFa: string; replyEn: string; chunksFa: string[]; chunksEn: string[]; plan: import('./types').AgentPlan | null; planId?: string; messages: import('./types').AgentChatMessage[]; hash: string; diff?: unknown; audit?: unknown }>(`/api/projects/${id}/agent/chat`, payload),

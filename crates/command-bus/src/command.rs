@@ -1,5 +1,5 @@
 use ir::adventure::AdventureConfig;
-use ir::agent::{AgentConfig, AgentPlan};
+use ir::agent::{AgentConfig, AgentPlan, VisionRun};
 use ir::ai::{AiDifficulty, EnemyAgent, NavMeshConfig};
 use ir::anim::AnimConfig;
 use ir::audio::AudioConfig;
@@ -496,6 +496,9 @@ pub enum Command {
         plan_id: String,
         step_id: String,
     },
+    SaveVisionRun {
+        run: VisionRun,
+    },
     InstallAsset {
         asset: AssetRef,
     },
@@ -976,6 +979,7 @@ impl Command {
             Command::RejectAgentPlan { .. } => "rejectAgentPlan",
             Command::UpdateAgentProgress { .. } => "updateAgentProgress",
             Command::RetryAgentStep { .. } => "retryAgentStep",
+            Command::SaveVisionRun { .. } => "saveVisionRun",
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",

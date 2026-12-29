@@ -1,0 +1,577 @@
+{
+  "maxBudgetTokens": 500,
+  "maxIterations": 5,
+  "maxSteps": 20,
+  "tools": [
+    {
+      "commandKinds": [
+        "createNode"
+      ],
+      "confirmation": "none",
+      "costTokens": 4,
+      "descriptionEn": "Creates a box or platform with the given size and colour at a position (metres).",
+      "descriptionFa": "یک جعبه یا سکو با اندازه و رنگ مشخص در موقعیت داده‌شده می‌سازد (متر).",
+      "errorCodes": [
+        "AGENT_TOOL_ARGS",
+        "AGENT_TOOL_RANGE",
+        "AGENT_TOOL_EMPTY_BATCH"
+      ],
+      "examplesEn": [
+        "Place a 4×0.4×3 platform at y=1 in #4dd4c6"
+      ],
+      "examplesFa": [
+        "یه سکوی ۴×۰٫۴×۳ در ارتفاع ۱ متر با رنگ #4dd4c6 بذار"
+      ],
+      "id": "place_box",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "examples": [
+              "#4dd4c6"
+            ],
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "type": "string"
+          },
+          "kind": {
+            "default": "platform",
+            "enum": [
+              "platform",
+              "prop"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "position": {
+            "items": {
+              "maximum": 500,
+              "minimum": -500,
+              "type": "number",
+              "unit": "m"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array",
+            "unit": "m"
+          },
+          "size": {
+            "items": {
+              "maximum": 100,
+              "minimum": 0.1,
+              "type": "number",
+              "unit": "m"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array",
+            "unit": "m"
+          }
+        },
+        "required": [
+          "name",
+          "position",
+          "size"
+        ],
+        "type": "object"
+      },
+      "nameEn": "Place box or platform",
+      "nameFa": "قرار دادن جعبه/سکو",
+      "outputs": [
+        "nodeId",
+        "diff",
+        "undo"
+      ]
+    },
+    {
+      "commandKinds": [
+        "setTransform"
+      ],
+      "confirmation": "none",
+      "costTokens": 4,
+      "descriptionEn": "Moves an existing entity to a world position while keeping rotation and scale (metres).",
+      "descriptionFa": "موقعیت جهانی جسم موجود را با حفظ چرخش و مقیاس عوض می‌کند (متر).",
+      "errorCodes": [
+        "AGENT_TOOL_NODE_MISSING",
+        "AGENT_TOOL_RANGE",
+        "AGENT_TOOL_ARGS"
+      ],
+      "examplesEn": [
+        "Move the player to 0, 1.2, 8"
+      ],
+      "examplesFa": [
+        "بازیکن را به ۰ و ۱٫۲ و ۸ ببر"
+      ],
+      "id": "move_entity",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "nodeId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "position": {
+            "items": {
+              "maximum": 500,
+              "minimum": -500,
+              "type": "number",
+              "unit": "m"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array",
+            "unit": "m"
+          }
+        },
+        "required": [
+          "nodeId",
+          "position"
+        ],
+        "type": "object"
+      },
+      "nameEn": "Move entity",
+      "nameFa": "جابه‌جایی جسم",
+      "outputs": [
+        "diff",
+        "undo"
+      ]
+    },
+    {
+      "commandKinds": [
+        "setTransform"
+      ],
+      "confirmation": "none",
+      "costTokens": 4,
+      "descriptionEn": "Sets an entity's Euler rotation in degrees (each component -3600..3600).",
+      "descriptionFa": "چرخش اویلر جسم را درجه تنظیم می‌کند (درجه، هر مؤلفه ۳۶۰۰- تا ۳۶۰۰).",
+      "errorCodes": [
+        "AGENT_TOOL_NODE_MISSING",
+        "AGENT_TOOL_RANGE",
+        "AGENT_TOOL_ARGS"
+      ],
+      "examplesEn": [
+        "Rotate the platform 15 degrees around X"
+      ],
+      "examplesFa": [
+        "سکو را ۱۵ درجه دور X بچرخان"
+      ],
+      "id": "rotate_entity",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "nodeId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "rotationDeg": {
+            "items": {
+              "maximum": 3600,
+              "minimum": -3600,
+              "type": "number",
+              "unit": "deg"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array",
+            "unit": "deg"
+          }
+        },
+        "required": [
+          "nodeId",
+          "rotationDeg"
+        ],
+        "type": "object"
+      },
+      "nameEn": "Rotate entity",
+      "nameFa": "چرخاندن جسم",
+      "outputs": [
+        "diff",
+        "undo"
+      ]
+    },
+    {
+      "commandKinds": [
+        "setTransform"
+      ],
+      "confirmation": "none",
+      "costTokens": 4,
+      "descriptionEn": "Sets an entity's scale between 0.05 and 100.",
+      "descriptionFa": "مقیاس جسم را بین ۰٫۰۵ تا ۱۰۰ تنظیم می‌کند.",
+      "errorCodes": [
+        "AGENT_TOOL_NODE_MISSING",
+        "AGENT_TOOL_RANGE",
+        "AGENT_TOOL_ARGS"
+      ],
+      "examplesEn": [
+        "Scale the star to 1.5"
+      ],
+      "examplesFa": [
+        "مقیاس ستاره را ۱٫۵ برابر کن"
+      ],
+      "id": "scale_entity",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "nodeId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "scale": {
+            "items": {
+              "maximum": 100,
+              "minimum": 0.05,
+              "type": "number",
+              "unit": "ratio"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array",
+            "unit": "ratio"
+          }
+        },
+        "required": [
+          "nodeId",
+          "scale"
+        ],
+        "type": "object"
+      },
+      "nameEn": "Scale entity",
+      "nameFa": "تغییر اندازهٔ جسم",
+      "outputs": [
+        "diff",
+        "undo"
+      ]
+    },
+    {
+      "commandKinds": [
+        "setComponentField"
+      ],
+      "confirmation": "none",
+      "costTokens": 4,
+      "descriptionEn": "Sets colour, roughness and metalness of the entity's existing material.",
+      "descriptionFa": "رنگ، زبری و فلزی‌بودن متریال موجود روی جسم را تنظیم می‌کند.",
+      "errorCodes": [
+        "AGENT_TOOL_NODE_MISSING",
+        "AGENT_TOOL_COMPONENT_MISSING",
+        "AGENT_TOOL_RANGE",
+        "AGENT_TOOL_ARGS"
+      ],
+      "examplesEn": [
+        "Set the platform colour #ffb703 and roughness 0.4"
+      ],
+      "examplesFa": [
+        "رنگ سکو را #ffb703 و زبری‌اش را ۰٫۴ کن"
+      ],
+      "id": "set_material",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "examples": [
+              "#4dd4c6"
+            ],
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "type": "string"
+          },
+          "metalness": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "nodeId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "roughness": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "nodeId",
+          "color"
+        ],
+        "type": "object"
+      },
+      "nameEn": "Set entity material",
+      "nameFa": "تنظیم متریال جسم",
+      "outputs": [
+        "diff",
+        "undo"
+      ]
+    },
+    {
+      "commandKinds": [
+        "createNode"
+      ],
+      "confirmation": "none",
+      "costTokens": 4,
+      "descriptionEn": "Places an omni or directional light with colour, intensity and range.",
+      "descriptionFa": "نور نقطه‌ای یا جهت‌دار با رنگ، شدت و برد مشخص می‌گذارد.",
+      "errorCodes": [
+        "AGENT_TOOL_ARGS",
+        "AGENT_TOOL_RANGE"
+      ],
+      "examplesEn": [
+        "Place a warm light intensity 1.2 at 0, 4, 0"
+      ],
+      "examplesFa": [
+        "یه نور گرم با شدت ۱٫۲ در ۰ و ۴ و ۰ بذار"
+      ],
+      "id": "place_light",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "items": {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "intensity": {
+            "maximum": 50,
+            "minimum": 0,
+            "type": "number"
+          },
+          "lightType": {
+            "default": "omni",
+            "enum": [
+              "omni",
+              "point",
+              "directional"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "position": {
+            "items": {
+              "maximum": 500,
+              "minimum": -500,
+              "type": "number",
+              "unit": "m"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array",
+            "unit": "m"
+          },
+          "range": {
+            "maximum": 200,
+            "minimum": 0.5,
+            "type": "number",
+            "unit": "m"
+          }
+        },
+        "required": [
+          "name",
+          "position"
+        ],
+        "type": "object"
+      },
+      "nameEn": "Place light",
+      "nameFa": "قرار دادن نور",
+      "outputs": [
+        "nodeId",
+        "diff",
+        "undo"
+      ]
+    },
+    {
+      "commandKinds": [
+        "createNode"
+      ],
+      "confirmation": "none",
+      "costTokens": 4,
+      "descriptionEn": "Places a camera with a position and FOV between 20 and 110 degrees.",
+      "descriptionFa": "یک دوربین با موقعیت و زاویهٔ دید ۲۰ تا ۱۱۰ درجه می‌گذارد.",
+      "errorCodes": [
+        "AGENT_TOOL_ARGS",
+        "AGENT_TOOL_RANGE"
+      ],
+      "examplesEn": [
+        "Place a camera FOV 50 at 0, 3, 10"
+      ],
+      "examplesFa": [
+        "یه دوربین با FOV ۵۰ در ۰ و ۳ و ۱۰ بذار"
+      ],
+      "id": "place_camera",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "fov": {
+            "default": 60,
+            "maximum": 110,
+            "minimum": 20,
+            "type": "number",
+            "unit": "deg"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "position": {
+            "items": {
+              "maximum": 500,
+              "minimum": -500,
+              "type": "number",
+              "unit": "m"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array",
+            "unit": "m"
+          }
+        },
+        "required": [
+          "name",
+          "position"
+        ],
+        "type": "object"
+      },
+      "nameEn": "Place camera",
+      "nameFa": "قرار دادن دوربین",
+      "outputs": [
+        "nodeId",
+        "diff",
+        "undo"
+      ]
+    },
+    {
+      "commandKinds": [
+        "terrainGenerate"
+      ],
+      "confirmation": "broad",
+      "costTokens": 8,
+      "descriptionEn": "Builds procedural terrain (hills/canyon/island) with seed, amplitude and erosion passes (broad change, needs confirmation).",
+      "descriptionFa": "زمین را با حالت تپه/دره/جزیره، دانه، دامنه و تعداد پاس فرسایش می‌سازد (تغییر بزرگ، نیاز به تأیید).",
+      "errorCodes": [
+        "AGENT_TOOL_ARGS",
+        "AGENT_TOOL_RANGE",
+        "CONFIRMATION_REQUIRED"
+      ],
+      "examplesEn": [
+        "Generate hills terrain seed 7 amplitude 8"
+      ],
+      "examplesFa": [
+        "یه زمین تپه‌ای با دانهٔ ۷ و دامنهٔ ۸ بساز"
+      ],
+      "id": "generate_terrain",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "amplitude": {
+            "maximum": 100,
+            "minimum": 0.5,
+            "type": "number",
+            "unit": "m"
+          },
+          "erosion": {
+            "default": 0,
+            "maximum": 8,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "preset": {
+            "enum": [
+              "hills",
+              "canyon",
+              "island"
+            ],
+            "type": "string"
+          },
+          "seed": {
+            "maximum": 999999999,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "preset",
+          "seed",
+          "amplitude"
+        ],
+        "type": "object"
+      },
+      "nameEn": "Generate procedural terrain",
+      "nameFa": "ساختن زمین رویه‌ای",
+      "outputs": [
+        "diff",
+        "undo",
+        "budget"
+      ]
+    },
+    {
+      "commandKinds": [
+        "createNode"
+      ],
+      "confirmation": "none",
+      "costTokens": 4,
+      "descriptionEn": "Places a spawn point for the player or co-op players.",
+      "descriptionFa": "نقطهٔ شروع برای بازیکن یا بازیکنان دونفره می‌گذارد.",
+      "errorCodes": [
+        "AGENT_TOOL_ARGS",
+        "AGENT_TOOL_RANGE"
+      ],
+      "examplesEn": [
+        "Place spawn at 0, 0.5, 5"
+      ],
+      "examplesFa": [
+        "نقطهٔ شروع را در ۰ و ۰٫۵ و ۵ بذار"
+      ],
+      "id": "place_spawn",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "position": {
+            "items": {
+              "maximum": 500,
+              "minimum": -500,
+              "type": "number",
+              "unit": "m"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array",
+            "unit": "m"
+          }
+        },
+        "required": [
+          "name",
+          "position"
+        ],
+        "type": "object"
+      },
+      "nameEn": "Place spawn point",
+      "nameFa": "قرار دادن نقطهٔ شروع",
+      "outputs": [
+        "nodeId",
+        "diff",
+        "undo"
+      ]
+    }
+  ],
+  "viewpoints": [
+    "top",
+    "front",
+    "player_eye",
+    "orbit"
+  ]
+}

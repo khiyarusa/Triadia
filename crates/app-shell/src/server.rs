@@ -906,6 +906,673 @@ fn handle(mut request: Request, state: &AppState) {
             return;
         }
 
+        if method == Method::Get && action == "agent/tools" {
+            respond_json(
+                request,
+                200,
+                &json!({
+                    "tools": ir::agent_tools::scene_tool_registry(),
+                    "viewpoints": ir::agent_tools::VISION_VIEWPOINTS,
+                    "maxIterations": ir::agent_tools::VISION_MAX_ITERATIONS,
+                    "maxSteps": ir::agent_tools::VISION_MAX_STEPS,
+                    "maxBudgetTokens": ir::agent_tools::VISION_MAX_BUDGET_TOKENS,
+                }),
+            );
+            return;
+        }
+
+        if method == Method::Get && action == "agent/vision/viewpoints" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let list: Vec<Value> = ir::agent_tools::VISION_VIEWPOINTS
+                        .iter()
+                        .filter_map(|v| {
+                            ir::agent_tools::vision_viewpoint(&project, v)
+                                .ok()
+                                .and_then(|p| serde_json::to_value(p).ok())
+                        })
+                        .collect();
+                    respond_json(request, 200, &json!({"viewpoints": list}));
+                }
+                Err((code, err)) => respond_json(request, code, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "agent/tools/run" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                    );
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let tool = body
+                .get("tool")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let args = body.get("args").cloned().unwrap_or_else(|| json!({}));
+            let preview_only = body
+                .get("preview")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let confirmed = body
+                .get("confirmed")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let Some(def) = ir::agent_tools::scene_tool_def(&tool) else {
+                let err = ir::agent_tools::SceneToolError {
+                    code: "AGENT_TOOL_UNKNOWN".into(),
+                    message_fa: format!("ابزار صحنهٔ «{tool}» در فهرست نیست."),
+                    message_en: format!("Scene tool \"{tool}\" is not in the registry."),
+                    suggestion_fa: "از فهرست ابزارها یک شناسهٔ معتبر انتخاب کن.".into(),
+                    suggestion_en: "Pick a valid tool id from the registry.".into(),
+                };
+                respond_json(request, 422, &json!({"error": err}));
+                return;
+            };
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    match ir::agent_tools::build_scene_tool_commands(&project, &tool, &args) {
+                        Err(err) => respond_json(request, 422, &json!({"error": err})),
+                        Ok(cmd_values) => {
+                            let mut commands = Vec::new();
+                            for v in cmd_values {
+                                match serde_json::from_value::<Command>(v) {
+                                    Ok(c) => commands.push(c),
+                                    Err(e) => {
+                                        respond_json(
+                                            request,
+                                            422,
+                                            &json!({"error": {"code": "AGENT_TOOL_COMMAND", "messageFa": format!("ساخت فرمان ابزار ممکن نشد: {e}"), "messageEn": format!("Could not build the tool command: {e}")}}),
+                                        );
+                                        return;
+                                    }
+                                }
+                            }
+                            if commands.is_empty() {
+                                respond_json(
+                                    request,
+                                    422,
+                                    &json!({"error": {"code": "AGENT_TOOL_EMPTY_BATCH", "messageFa": "این ابزار هیچ فرمانی نساخت.", "messageEn": "This tool produced no commands."}}),
+                                );
+                                return;
+                            }
+                            if preview_only {
+                                match bus.preview_transaction(&commands) {
+                                    Ok(preview) => {
+                                        respond_json(request, 200, &json!({"preview": preview}))
+                                    }
+                                    Err(err) => respond_bus_error(request, &err),
+                                }
+                                return;
+                            }
+                            let actor = Actor {
+                                kind: "agent".into(),
+                                tool: Some(tool.clone()),
+                                token_cost: Some(def.cost_tokens),
+                            };
+                            match bus.apply_batch(actor, commands, confirmed, None) {
+                                Ok(outcome) => {
+                                    if let Err(e) = state.store.save(bus.project()) {
+                                        respond_json(request, 500, &json!({"error": e}));
+                                        return;
+                                    }
+                                    log_event(
+                                        "info",
+                                        "agent.tool",
+                                        &[("id", &id), ("tool", &tool), ("hash", &outcome.hash)],
+                                    );
+                                    respond_json(
+                                        request,
+                                        200,
+                                        &json!({
+                                            "ok": true,
+                                            "tool": tool,
+                                            "hash": outcome.hash,
+                                            "diff": outcome.diff,
+                                            "audit": outcome.audit,
+                                            "canUndo": outcome.can_undo,
+                                            "canRedo": outcome.can_redo,
+                                            "issues": ir::validate_project(bus.project()),
+                                        }),
+                                    );
+                                }
+                                Err(err) => respond_bus_error(request, &err),
+                            }
+                        }
+                    }
+                }
+                Err((code, err)) => respond_json(request, code, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "agent/vision/capture" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                    );
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let source = body
+                .get("source")
+                .and_then(|v| v.as_str())
+                .unwrap_or("play");
+            let viewpoint = body
+                .get("viewpoint")
+                .and_then(|v| v.as_str())
+                .unwrap_or("orbit");
+            if !ir::agent_tools::VISION_VIEWPOINTS.contains(&viewpoint) {
+                respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "AGENT_VISION_VIEWPOINT", "messageFa": "نمای خواسته‌شده شناخته نشد.", "messageEn": "The requested viewpoint is not recognised."}}),
+                );
+                return;
+            }
+            let project = {
+                let mut buses = state.buses.lock().unwrap();
+                match ensure_bus(state, &mut buses, &id) {
+                    Ok(bus) => bus.project().clone(),
+                    Err((code, err)) => {
+                        respond_json(request, code, &err);
+                        return;
+                    }
+                }
+            };
+            if source == "preview" {
+                let b64 = body.get("pngBase64").and_then(|v| v.as_str()).unwrap_or("");
+                use base64::Engine;
+                let bytes = match base64::engine::general_purpose::STANDARD.decode(b64) {
+                    Ok(b) => b,
+                    Err(_) => {
+                        respond_json(
+                            request,
+                            422,
+                            &json!({"error": {"code": "AGENT_VISION_IMAGE", "messageFa": "عکس پیش‌نمایش base64 معتبر نیست.", "messageEn": "The preview screenshot base64 is invalid."}}),
+                        );
+                        return;
+                    }
+                };
+                if bytes.len() < 100
+                    || bytes.len() > 5_000_000
+                    || !bytes.starts_with(&[0x89, b'P', b'N', b'G'])
+                {
+                    respond_json(
+                        request,
+                        422,
+                        &json!({"error": {"code": "AGENT_VISION_IMAGE", "messageFa": "عکس باید PNG سالم و کمتر از ۵ مگابایت باشه.", "messageEn": "The screenshot must be a valid PNG under 5 MB."}}),
+                    );
+                    return;
+                }
+                let hash = ir::hash_bytes(&bytes);
+                let dir = state.store.project_dir(&id).join(".triadia").join("vision");
+                let _ = fs::create_dir_all(&dir);
+                let path = dir.join(format!("preview-{viewpoint}-{}.png", &hash[..12]));
+                let _ = fs::write(&path, &bytes);
+                log_event(
+                    "info",
+                    "agent.vision.preview_capture",
+                    &[
+                        ("id", &id),
+                        ("viewpoint", viewpoint),
+                        ("hash", &hash),
+                        ("bytes", &bytes.len().to_string()),
+                    ],
+                );
+                respond_json(
+                    request,
+                    200,
+                    &json!({
+                        "ok": true,
+                        "source": "preview",
+                        "viewpoint": viewpoint,
+                        "hash": hash,
+                        "bytes": bytes.len(),
+                        "path": path.to_string_lossy(),
+                    }),
+                );
+                return;
+            }
+            let project_dir = state.store.project_dir(&id);
+            match run_vision_play_capture(&project, &project_dir, viewpoint, "preview-runtime") {
+                Ok(cap) => {
+                    use base64::Engine;
+                    let b64 = base64::engine::general_purpose::STANDARD.encode(&cap.bytes);
+                    log_event(
+                        "info",
+                        "agent.vision.play_capture",
+                        &[
+                            ("id", &id),
+                            ("viewpoint", viewpoint),
+                            ("hash", &cap.hash),
+                            ("bytes", &cap.bytes.len().to_string()),
+                        ],
+                    );
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "ok": true,
+                            "source": "play",
+                            "viewpoint": viewpoint,
+                            "hash": cap.hash,
+                            "bytes": cap.bytes.len(),
+                            "path": cap.path,
+                            "pngBase64": b64,
+                            "log": cap.log,
+                        }),
+                    );
+                }
+                Err((code, fa, en)) => respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": code, "messageFa": fa, "messageEn": en}}),
+                ),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "agent/vision/loop" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                    );
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let brief = body
+                .get("brief")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            if brief.is_empty() {
+                respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "AGENT_VISION_BRIEF", "messageFa": "توضیح صحنه خالیه؛ بنویس چه چیزی ساخته بشه.", "messageEn": "The brief is empty; write what should be built."}}),
+                );
+                return;
+            }
+            let viewpoint = body
+                .get("viewpoint")
+                .and_then(|v| v.as_str())
+                .unwrap_or("orbit")
+                .to_string();
+            if !ir::agent_tools::VISION_VIEWPOINTS.contains(&viewpoint.as_str()) {
+                respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "AGENT_VISION_VIEWPOINT", "messageFa": "نمای خواسته‌شده شناخته نشد.", "messageEn": "The requested viewpoint is not recognised."}}),
+                );
+                return;
+            }
+            let max_iterations = body
+                .get("maxIterations")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(3);
+            let max_steps = body.get("maxSteps").and_then(|v| v.as_u64()).unwrap_or(10);
+            let budget_tokens = body
+                .get("budgetTokens")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(80);
+            if !(1..=ir::agent_tools::VISION_MAX_ITERATIONS as u64).contains(&max_iterations)
+                || !(1..=ir::agent_tools::VISION_MAX_STEPS as u64).contains(&max_steps)
+                || !(1..=ir::agent_tools::VISION_MAX_BUDGET_TOKENS).contains(&budget_tokens)
+            {
+                respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "AGENT_VISION_CAPS", "messageFa": "سقف تکرار (۱ تا ۵)، مرحله (۱ تا ۲۰) یا بودجه (۱ تا ۵۰۰) بیرون محدوده‌ست.", "messageEn": "Iteration (1-5), step (1-20) or budget (1-500) cap is out of range."}}),
+                );
+                return;
+            }
+            let source = body
+                .get("source")
+                .and_then(|v| v.as_str())
+                .unwrap_or("play")
+                .to_string();
+            let locale = body
+                .get("locale")
+                .and_then(|v| v.as_str())
+                .unwrap_or("fa")
+                .to_string();
+            let mut buses = state.buses.lock().unwrap();
+            let bus = match ensure_bus(state, &mut buses, &id) {
+                Ok(b) => b,
+                Err((code, err)) => {
+                    respond_json(request, code, &err);
+                    return;
+                }
+            };
+            let project_dir = state.store.project_dir(&id);
+            let initial_project = bus.project().clone();
+            let planned = ir::agent_tools::vision_brief_calls(&brief, &initial_project);
+            let seq = initial_project.agent.vision_runs.len() as u32 + 1;
+            let run_hash = ir::hash_bytes(
+                format!(
+                    "{}:{}:{}:{}",
+                    initial_project.id,
+                    seq,
+                    brief,
+                    bus.project_hash()
+                )
+                .as_bytes(),
+            );
+            let run_id = format!("vision-{seq}-{}", &run_hash[..8]);
+            let mut iterations: Vec<ir::agent::VisionIteration> = Vec::new();
+            let mut pixels: Vec<Value> = Vec::new();
+            let mut total_tokens: u64 = 0;
+            let mut steps_used: u32 = 0;
+            let mut next_call = 0usize;
+            let mut last_applied_any = false;
+            let mut status = String::new();
+            let mut stop_fa = String::new();
+            let mut stop_en = String::new();
+            let decisions_path = project_dir
+                .join(".triadia")
+                .join("vision")
+                .join("decisions.jsonl");
+            if let Some(parent) = decisions_path.parent() {
+                let _ = fs::create_dir_all(parent);
+            }
+            let decision = |line: Value| {
+                if let Ok(mut f) = fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(&decisions_path)
+                {
+                    use std::io::Write;
+                    let _ = writeln!(f, "{}", line);
+                }
+            };
+            for iter_idx in 1..=(max_iterations as u32) {
+                if next_call >= planned.len() && !iterations.is_empty() && !last_applied_any {
+                    // No more corrective calls and last critique still failed.
+                    status = "stopped".into();
+                    stop_fa = "اصلاحی برای این توضیح باقی نموند؛ حلقه برای جلوگیری از تکرار اضافه متوقف شد.".into();
+                    stop_en = "No corrective calls remain for this brief; the loop stopped to avoid thrashing.".into();
+                    break;
+                }
+                let project_now = bus.project().clone();
+                let cap = match run_vision_play_capture_with_source(
+                    &project_now,
+                    &project_dir,
+                    &viewpoint,
+                    &source,
+                    iter_idx,
+                ) {
+                    Ok(c) => c,
+                    Err((code, fa, en)) => {
+                        status = "failed".into();
+                        stop_fa = fa.clone();
+                        stop_en = en.clone();
+                        decision(
+                            json!({"iteration": iter_idx, "decision": "capture_failed", "code": code, "messageEn": en}),
+                        );
+                        break;
+                    }
+                };
+                let critique = ir::agent_tools::vision_critique(
+                    &project_now,
+                    &brief,
+                    &cap.hash,
+                    cap.bytes.len(),
+                );
+                let mut corrections: Vec<Value> = Vec::new();
+                let mut iter_tokens: u64 = 0;
+                let passed = critique.passed;
+                decision(json!({
+                    "iteration": iter_idx,
+                    "captureHash": cap.hash,
+                    "bytes": cap.bytes.len(),
+                    "viewpoint": viewpoint,
+                    "checks": critique.checks,
+                    "passed": passed,
+                    "decision": if passed { "stop_done" } else { "apply_corrections" }
+                }));
+                last_applied_any = false;
+                if !passed {
+                    let before_next = next_call;
+                    while next_call < planned.len() && steps_used < max_steps as u32 {
+                        let call = planned[next_call].clone();
+                        let tool_def = ir::agent_tools::scene_tool_def(&call.tool);
+                        let cost = tool_def.as_ref().map(|d| d.cost_tokens).unwrap_or(4);
+                        if total_tokens + cost > budget_tokens {
+                            status = "budget_cap".into();
+                            stop_fa = format!(
+                                "بودجهٔ {} توکنی حلقهٔ دید پر شد؛ اصلاح بعدی اجرا نشد.",
+                                budget_tokens
+                            );
+                            stop_en = format!("The {budget_tokens}-token vision loop budget ran out; the next correction was not applied.");
+                            break;
+                        }
+                        let cmds_v = match ir::agent_tools::build_scene_tool_commands(
+                            bus.project(),
+                            &call.tool,
+                            &call.args,
+                        ) {
+                            Ok(v) => v,
+                            Err(e) => {
+                                corrections.push(
+                                    json!({"tool": call.tool, "args": call.args, "error": e}),
+                                );
+                                decision(
+                                    json!({"iteration": iter_idx, "decision": "tool_validation_failed", "tool": call.tool, "code": e.code}),
+                                );
+                                status = "failed".into();
+                                stop_fa = e.message_fa.clone();
+                                stop_en = e.message_en.clone();
+                                break;
+                            }
+                        };
+                        let mut cmds = Vec::new();
+                        for v in cmds_v {
+                            if let Ok(c) = serde_json::from_value::<Command>(v) {
+                                cmds.push(c);
+                            }
+                        }
+                        let actor = Actor {
+                            kind: "agent".into(),
+                            tool: Some(call.tool.clone()),
+                            token_cost: Some(cost),
+                        };
+                        match bus.apply_batch(actor, cmds, true, None) {
+                            Ok(outcome) => {
+                                total_tokens += cost;
+                                iter_tokens += cost;
+                                steps_used += 1;
+                                next_call += 1;
+                                corrections.push(json!({
+                                    "tool": call.tool,
+                                    "args": call.args,
+                                    "hash": outcome.hash,
+                                    "audit": outcome.audit,
+                                    "tokens": cost,
+                                }));
+                                decision(json!({
+                                    "iteration": iter_idx,
+                                    "decision": "tool_call",
+                                    "tool": call.tool,
+                                    "args": call.args,
+                                    "hash": outcome.hash,
+                                    "tokens": cost
+                                }));
+                                if let Err(e) = state.store.save(bus.project()) {
+                                    status = "failed".into();
+                                    stop_fa = format!("ذخیرهٔ پروژه شکست خورد: {e}");
+                                    stop_en = format!("Project save failed: {e}");
+                                    break;
+                                }
+                            }
+                            Err(err) => {
+                                decision(
+                                    json!({"iteration": iter_idx, "decision": "tool_command_failed", "tool": call.tool, "code": err.code, "messageEn": err.message_en}),
+                                );
+                                corrections.push(json!({"tool": call.tool, "args": call.args, "error": {
+                                    "code": err.code, "messageFa": err.message_fa, "messageEn": err.message_en
+                                }}));
+                                status = "failed".into();
+                                stop_fa = err.message_fa.clone();
+                                stop_en = err.message_en.clone();
+                                break;
+                            }
+                        }
+                    }
+                    if next_call > before_next {
+                        last_applied_any = true;
+                    }
+                    if !status.is_empty() {
+                        // capture what failed for this iteration before stopping
+                    }
+                }
+                iterations.push(ir::agent::VisionIteration {
+                    index: iter_idx,
+                    source: source.clone(),
+                    viewpoint: viewpoint.clone(),
+                    screenshot_hash: cap.hash.clone(),
+                    screenshot_bytes: cap.bytes.len() as u64,
+                    passed,
+                    checks: critique.checks.clone(),
+                    critique_fa: critique.critique_fa.clone(),
+                    critique_en: critique.critique_en.clone(),
+                    corrections: corrections.clone(),
+                    tokens_spent: iter_tokens,
+                });
+                if !cap.bytes.is_empty() {
+                    use base64::Engine;
+                    pixels.push(json!({
+                        "iteration": iter_idx,
+                        "pngBase64": base64::engine::general_purpose::STANDARD.encode(&cap.bytes),
+                        "hash": cap.hash,
+                        "path": cap.path,
+                    }));
+                }
+                if passed {
+                    status = "done".into();
+                    stop_fa = "چک‌لیست دید کامل شد؛ حلقه بدون تکرار اضافه متوقف شد.".into();
+                    stop_en =
+                        "The vision checklist passed; the loop stopped without extra iterations."
+                            .into();
+                    break;
+                }
+                if !status.is_empty() {
+                    break;
+                }
+                let _ = passed;
+            }
+            if status.is_empty() {
+                status = "max_iterations".into();
+                stop_fa = format!(
+                    "به سقف {} تکرار رسیدیم ولی چک‌لیست هنوز کامل نشده بود.",
+                    max_iterations
+                );
+                stop_en = format!(
+                    "Reached the {max_iterations}-iteration cap before the checklist passed."
+                );
+            }
+            let run = ir::agent::VisionRun {
+                id: run_id.clone(),
+                brief: brief.clone(),
+                goal_fa: brief.chars().take(200).collect(),
+                goal_en: brief.chars().take(200).collect(),
+                source: source.clone(),
+                viewpoint: viewpoint.clone(),
+                status: status.clone(),
+                max_iterations: max_iterations as u32,
+                max_steps: max_steps as u32,
+                budget_tokens,
+                iterations: iterations.clone(),
+                total_tokens,
+                stopped_reason_fa: stop_fa.clone(),
+                stopped_reason_en: stop_en.clone(),
+                message_fa: stop_fa.clone(),
+                message_en: stop_en.clone(),
+                created_seq: seq,
+            };
+            let hash_before = bus.project_hash();
+            let saved = bus.apply(
+                Actor {
+                    kind: "agent".into(),
+                    tool: Some("agent_vision".into()),
+                    token_cost: Some(4),
+                },
+                Command::SaveVisionRun { run: run.clone() },
+                true,
+            );
+            let (run_saved_hash, audit) = match saved {
+                Ok(outcome) => {
+                    let _ = state.store.save(bus.project());
+                    (outcome.hash, Some(outcome.audit))
+                }
+                Err(err) => {
+                    decision(json!({"decision": "save_run_failed", "code": err.code}));
+                    (hash_before.clone(), None)
+                }
+            };
+            let passed_last = iterations.last().map(|i| i.passed).unwrap_or(false);
+            decision(json!({
+                "runId": run_id,
+                "decision": "loop_finished",
+                "status": status,
+                "passed": passed_last,
+                "totalTokens": total_tokens,
+                "hash": run_saved_hash,
+                "locale": locale
+            }));
+            log_event(
+                "info",
+                "agent.vision.loop",
+                &[
+                    ("id", &id),
+                    ("run", &run_id),
+                    ("status", &status),
+                    ("tokens", &total_tokens.to_string()),
+                    ("hash", &run_saved_hash),
+                ],
+            );
+            respond_json(
+                request,
+                200,
+                &json!({
+                    "ok": true,
+                    "run": run,
+                    "pixels": pixels,
+                    "totalTokens": total_tokens,
+                    "hashBefore": hash_before,
+                    "hash": run_saved_hash,
+                    "audit": audit,
+                    "issues": ir::validate_project(bus.project()),
+                    "messageFa": stop_fa,
+                    "messageEn": stop_en,
+                }),
+            );
+            return;
+        }
+
         if method == Method::Get && action == "agent/chat" {
             let dir = state.store.project_dir(&id);
             match crate::agent_chat::load_chat(&dir) {
@@ -5077,6 +5744,110 @@ fn rollback_install(
     }
     let _ = asset_pipeline::store::write_manifest(project_dir, &manifest);
     asset_pipeline::cleanup_created(project_dir, created_files);
+}
+
+const VISION_CAPTURE_SCRIPT: &str = include_str!("../../../scripts/godot-vision-capture.gd");
+
+struct VisionCapture {
+    bytes: Vec<u8>,
+    hash: String,
+    path: String,
+    log: String,
+}
+
+fn run_vision_play_capture(
+    project: &ir::types::Project,
+    project_dir: &Path,
+    viewpoint: &str,
+    tag: &str,
+) -> Result<VisionCapture, (String, String, String)> {
+    run_vision_play_capture_with_source(project, project_dir, viewpoint, "play", 0).map(|mut c| {
+        if tag != "preview-runtime" {
+            let _ = &mut c;
+        }
+        c
+    })
+}
+
+fn run_vision_play_capture_with_source(
+    project: &ir::types::Project,
+    project_dir: &Path,
+    viewpoint: &str,
+    _source: &str,
+    iter_idx: u32,
+) -> Result<VisionCapture, (String, String, String)> {
+    let vp = ir::agent_tools::vision_viewpoint(project, viewpoint)
+        .map_err(|e| (e.code.clone(), e.message_fa.clone(), e.message_en.clone()))?;
+    let gen_dir = project_dir.join("generated").join("godot");
+    if let Err(e) = codegen::generate_for_project_dir(project, project_dir) {
+        return Err((
+            "AGENT_VISION_GENERATE".into(),
+            format!("ساخت پروژهٔ گودو برای عکس دید ممکن نشد: {e:?}"),
+            format!("Could not generate the Godot project for vision capture: {e:?}"),
+        ));
+    }
+    let script_path = project_dir.join(".triadia/play/godot-vision-capture.gd");
+    if let Some(parent) = script_path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    let _ = fs::write(&script_path, VISION_CAPTURE_SCRIPT);
+    let _ = std::process::Command::new(crate::play::godot_binary_path())
+        .args(["--headless", "--path"])
+        .arg(&gen_dir)
+        .arg("--import")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status();
+    let dir = project_dir.join(".triadia").join("vision");
+    let _ = fs::create_dir_all(&dir);
+    let stamp = command_bus::now_ms();
+    let out_png = dir.join(format!("play-{viewpoint}-i{iter_idx}-{stamp}.png"));
+    let args = vec![
+        format!("{:.3}", vp.position[0]),
+        format!("{:.3}", vp.position[1]),
+        format!("{:.3}", vp.position[2]),
+        format!("{:.3}", vp.target[0]),
+        format!("{:.3}", vp.target[1]),
+        format!("{:.3}", vp.target[2]),
+        format!("{:.2}", vp.fov),
+    ];
+    let log = match crate::play::run_godot_script(
+        &crate::play::godot_binary_path(),
+        &gen_dir,
+        &script_path,
+        &out_png,
+        1280,
+        720,
+        "en",
+        &args,
+    ) {
+        Ok(l) => l,
+        Err(f) => {
+            return Err((
+                "AGENT_VISION_CAPTURE_FAILED".into(),
+                format!("عکس‌برداری از گودو شکست خورد: {}", f.message_fa),
+                format!("Godot vision capture failed: {}", f.message_en),
+            ))
+        }
+    };
+    let bytes = match fs::read(&out_png) {
+        Ok(b) if b.len() > 100 && b.starts_with(&[0x89, b'P', b'N', b'G']) => b,
+        _ => {
+            return Err((
+                "AGENT_VISION_CAPTURE_EMPTY".into(),
+                "فایل عکس دید ساخته نشد یا خالی بود.".into(),
+                "The vision capture file was not produced or is empty.".into(),
+            ))
+        }
+    };
+    let hash = ir::hash_bytes(&bytes);
+    Ok(VisionCapture {
+        bytes,
+        hash,
+        path: out_png.to_string_lossy().to_string(),
+        log,
+    })
 }
 
 fn agent_provider_state() -> Value {
