@@ -1125,3 +1125,118 @@ pub fn vision_critique(
         },
     }
 }
+
+/// Stage 32 permission tier for any catalogue or scene tool id.
+pub fn tool_tier(tool_id: &str) -> &'static str {
+    match tool_id {
+        // read-only / inspection tools
+        "agent_validate_plan"
+        | "agent_validate_loudness"
+        | "audio_validate_loudness"
+        | "vfx_budget_check"
+        | "platformer_validate_reachability"
+        | "adventure_validate_story"
+        | "coop_validate"
+        | "cutscene_validate_targets"
+        | "vision_capture"
+        | "agent_chat_transcript_export"
+        | "terrain_reachability"
+        | "search_assets" => return "read",
+        // paid / model-spend actions
+        "agent_plan_request" | "vision_loop" | "agent_vision" | "agent_plan" | "play_test" => {
+            return "spend"
+        }
+        // inner workflow control stays edit
+        "agent_control_plan" => return "edit",
+        _ => {}
+    }
+    if tool_id.starts_with("search_")
+        || tool_id.starts_with("inspect")
+        || tool_id.contains("validate")
+        || tool_id.contains("budget_check")
+        || tool_id.contains("budget-report")
+        || tool_id == "vision_viewpoints"
+    {
+        return "read";
+    }
+    if tool_id.starts_with("download")
+        || tool_id.starts_with("install")
+        || tool_id.starts_with("import_")
+        || tool_id.contains("download_install")
+        || tool_id == "agent_chat_transcript"
+    {
+        return "download_install";
+    }
+    if tool_id.starts_with("delete")
+        || tool_id.starts_with("remove")
+        || tool_id.starts_with("clear")
+        || tool_id.contains("_delete")
+        || tool_id.contains("_remove")
+        || tool_id.contains("_clear")
+        || tool_id == "generate_terrain"
+    {
+        return "destructive";
+    }
+    // Scene tool registry entries and workflow edit tools.
+    match tool_id {
+        "place_box" | "move_entity" | "rotate_entity" | "scale_entity" | "set_material"
+        | "place_light" | "place_camera" | "place_spawn" => "edit",
+        _ => "edit",
+    }
+}
+
+pub fn tier_permission_allows(permissions: &crate::agent::AgentPermissions, tier: &str) -> bool {
+    permissions.allows(tier)
+}
+
+pub fn tier_label_fa(tier: &str) -> &'static str {
+    match tier {
+        "read" => "فقط خواندن",
+        "edit" => "ویرایش صحنه",
+        "download_install" => "دانلود و نصب دارایی",
+        "destructive" => "تغییر مخرب یا پاک‌کردن",
+        "spend" => "مصرف توکن/هزینه",
+        _ => "نامشخص",
+    }
+}
+
+pub fn tier_label_en(tier: &str) -> &'static str {
+    match tier {
+        "read" => "Read only",
+        "edit" => "Scene editing",
+        "download_install" => "Asset download/install",
+        "destructive" => "Destructive or delete change",
+        "spend" => "Token/cost spend",
+        _ => "Unknown",
+    }
+}
+
+/// Classifies a list of command kinds into the strictest permission tier.
+pub fn commands_tier(command_kinds: &[String]) -> &'static str {
+    let mut tier = "edit";
+    for kind in command_kinds {
+        let t = tool_tier(kind);
+        let rank = |x: &str| match x {
+            "read" => 0,
+            "edit" => 1,
+            "spend" => 2,
+            "download_install" => 3,
+            "destructive" => 4,
+            _ => 1,
+        };
+        if rank(t) > rank(tier) {
+            tier = t;
+        }
+        if kind.contains("delete")
+            || kind.contains("remove")
+            || kind.contains("clear")
+            || kind == "terrainGenerate"
+        {
+            tier = "destructive";
+        }
+        if kind == "installAsset" {
+            tier = "download_install";
+        }
+    }
+    tier
+}

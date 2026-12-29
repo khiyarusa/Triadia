@@ -331,7 +331,8 @@ export interface VisionIteration { index: number; source: string; viewpoint: str
 export interface VisionRun { id: string; brief: string; goalFa: string; goalEn: string; source: string; viewpoint: string; status: string; maxIterations: number; maxSteps: number; budgetTokens: number; iterations: VisionIteration[]; totalTokens: number; stoppedReasonFa?: string; stoppedReasonEn?: string; messageFa?: string; messageEn?: string; createdSeq: number; }
 export interface SceneToolDef { id: string; nameFa: string; nameEn: string; descriptionFa: string; descriptionEn: string; inputSchema: Record<string, unknown>; outputs: string[]; errorCodes: string[]; examplesFa: string[]; examplesEn: string[]; confirmation: string; commandKinds: string[]; costTokens: number; }
 export interface VisionViewpoint { id: string; nameFa: string; nameEn: string; position: [number, number, number]; target: [number, number, number]; fov: number; }
-export interface AgentConfig { schemaVersion: number; plans: AgentPlan[]; activePlanId: string; visionRuns?: VisionRun[]; }
+export interface AgentSafetyConfig { permissions: AgentSafetyPermissions; budgets: AgentBudgets; }
+export interface AgentConfig { schemaVersion: number; plans: AgentPlan[]; activePlanId: string; visionRuns?: VisionRun[]; safety?: AgentSafetyConfig; }
 export interface AgentChatMessage { id: string; role: string; locale: string; text: string; textFaChunks?: string[]; textEnChunks?: string[]; textFa: string; textEn: string; planId?: string | null; kind: string; seq: number; }
 export interface AgentStatus { state: string; online: boolean; hasKey: boolean; rateLimited: boolean; provider: string; networkCall: boolean; messageFa: string; messageEn: string; }
 
@@ -972,7 +973,29 @@ export interface PreviewResponse {
   warnings: ValidationIssue[];
   beforeHash: string;
   afterHash: string;
+  costEstimateTokens?: number;
+  licenceImpact?: { id: string; source: string; licence: string; hash: string }[];
 }
+
+export interface AgentSafetyPermissions { read: boolean; edit: boolean; downloadInstall: boolean; destructive: boolean; spend: boolean; }
+export interface AgentBudgets { projectTokens: number; sessionTokens: number; sessionSecs: number; }
+export interface AgentSafetySummary {
+  permissions: AgentSafetyPermissions;
+  budgets: AgentBudgets;
+  tiers: string[];
+  warningThresholds: number[];
+  session: { sessionId: string; startedMs: number; elapsedSecs: number; killed: boolean; revokedAtMs: number };
+  projectUsedTokens: number;
+  sessionUsedTokens: number;
+  projectPercent: number;
+  sessionPercent: number;
+  timePercent: number;
+  warnings: { scope: string; threshold: number; percent: number; messageFa: string; messageEn: string }[];
+  audit: { format: string; hashChain: string; count: number; verified: boolean; chainHead: string };
+  messageFa: string;
+  messageEn: string;
+}
+export interface AuditEntryView { id: string; transactionId: string; timestampMs: number; actorKind: string; tool?: string | null; labelFa: string; labelEn: string; commandKinds: string[]; tokenCost?: number | null; beforeHash: string; afterHash: string; entryHash?: string; prevHash?: string; licenceSummary?: string[]; source?: string; licence?: string; assetHash?: string; tier?: string; }
 
 export interface ProjectSummary {
   id: string;

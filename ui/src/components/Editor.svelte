@@ -503,6 +503,8 @@
               {/each}
             </div>
           {/if}
+          <p class="confirm-impact small" data-confirm-costline>{Number(editor.confirmState.preview.costEstimateTokens ?? 0) > 0 ? t('agent.confirmCost', { cost: localizedNumber(Number(editor.confirmState.preview.costEstimateTokens ?? 0)) }) : t('agent.confirmNoCost')}</p>
+          <p class="confirm-impact small" data-confirm-licence>{(editor.confirmState.preview.licenceImpact?.length ?? 0) > 0 ? t('agent.confirmLicence', { licence: (editor.confirmState.preview.licenceImpact ?? []).map((l) => `${l.licence} · ${l.hash.slice(0, 8)}`).join(' | ') }) : t('agent.confirmNoLicence')}</p>
         {/if}
         <div class="modal-actions">
           <button class="ghost" onclick={cancelPending}>{t('common.cancel')}</button>

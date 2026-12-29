@@ -1,0 +1,71 @@
+{
+  "count": 3,
+  "entries": [
+    {
+      "actorKind": "agent",
+      "afterHash": "fc5514077de570338c0c355b9754f110e67a9419a52b97918b11a5769f794953",
+      "beforeHash": "e1764a800df3df813a9531dd5d3c3a0b677da74ea8e6730207546c1fe74047aa",
+      "commandKinds": [
+        "createNode"
+      ],
+      "entryHash": "bdcc7447ac3f25b41d6b13e5f061bb37e99b2ab21a88f46739524790146576dc",
+      "id": "dc0c4315-5073-447a-acd3-5309d6f40846",
+      "labelEn": "1 entity added: Brief platform",
+      "labelFa": "۱ جسم اضافه می‌شه: Brief platform",
+      "parentTransactionId": null,
+      "prevHash": "genesis",
+      "reversible": true,
+      "tier": "edit",
+      "timestampMs": 1798507415981,
+      "tokenCost": 4,
+      "tool": "place_box",
+      "transactionId": "16240bb7-90f0-49c5-ae81-f87693641c00"
+    },
+    {
+      "actorKind": "agent",
+      "afterHash": "1c8e341c1bbe9535d420945abe88b1a72c2eb6fbbe4a88de50c07477d0d9a3ed",
+      "beforeHash": "fc5514077de570338c0c355b9754f110e67a9419a52b97918b11a5769f794953",
+      "commandKinds": [
+        "createNode"
+      ],
+      "entryHash": "4e4a43c6698eb712f0e370f40c8678405789f208e273582165bb41b3dbfb02fd",
+      "id": "92f3db5b-ffcf-4109-9b9d-98d987a7fe69",
+      "labelEn": "1 entity added: Box B",
+      "labelFa": "۱ جسم اضافه می‌شه: Box B",
+      "parentTransactionId": "16240bb7-90f0-49c5-ae81-f87693641c00",
+      "prevHash": "bdcc7447ac3f25b41d6b13e5f061bb37e99b2ab21a88f46739524790146576dc",
+      "reversible": true,
+      "tier": "edit",
+      "timestampMs": 1798507445064,
+      "tokenCost": 4,
+      "tool": "place_box",
+      "transactionId": "f9e15503-e185-4326-8e33-1fedaca5c166"
+    },
+    {
+      "actorKind": "user",
+      "afterHash": "5ccf01ef24d23e21aa05e58446f1741aba436e29560aa892697eb291a76bf557",
+      "beforeHash": "1c8e341c1bbe9535d420945abe88b1a72c2eb6fbbe4a88de50c07477d0d9a3ed",
+      "commandKinds": [
+        "setAgentConfig"
+      ],
+      "entryHash": "65492d5c6748395fbd71df099b42cdb5f5eb2a718d1bca70962ad4ee4a5f48b2",
+      "id": "68c5494e-8ffc-434b-b037-ae63ea20a3b2",
+      "labelEn": "Assistant plans change (0 plan(s), active plan with 0 step(s), 0 done)",
+      "labelFa": "برنامه‌های دستیار عوض می‌شن (۰ برنامه، برنامهٔ فعال با ۰ مرحله، ۰ انجام‌شده)",
+      "parentTransactionId": "f9e15503-e185-4326-8e33-1fedaca5c166",
+      "prevHash": "4e4a43c6698eb712f0e370f40c8678405789f208e273582165bb41b3dbfb02fd",
+      "reversible": true,
+      "tier": "user",
+      "timestampMs": 1798507448976,
+      "tokenCost": null,
+      "tool": null,
+      "transactionId": "ab2f3048-ce4c-4807-9621-ad9c004cbbdd"
+    }
+  ],
+  "format": "triadia-audit-v1",
+  "hashChain": "blake3",
+  "messageEn": "Audit export is ready; each entry carries a hash chain and tampering is detectable.",
+  "messageFa": "خروجی گزارش رویدادها آماده شد؛ هر آیتم زنجیرهٔ هش دارد و دست‌کاری قابل تشخیصه.",
+  "projectId": "proj-6e2d43ca",
+  "verified": true
+}

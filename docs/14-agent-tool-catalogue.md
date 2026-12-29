@@ -1158,3 +1158,24 @@ Diff and Undo; every iteration screenshot hash/bytes, critique checklist and
 decision recorded in `Project.agent.visionRuns` + `.triadia/vision/decisions.jsonl`;
 same IR + viewpoint Play capture is pixel-stable, Three.js vs Godot covered
 by documented tolerance in docs/AGENT-TOOLS.md.
+
+## Stage 32 amendment — safety, budgets, confirmation and audit
+
+Tiers and defaults are stored in `Project.agent.safety`: `read=true`,
+`edit=true`, `download_install=false`, `destructive=true`, `spend=true`;
+tools are classified by `ir::agent_tools::tool_tier` (scene/workflow tools
+explicit, catalogue tools by confirmation/id/command heuristics). Every
+agent execution path (generic `/commands` with agent actor, `/agent/tools/run`,
+`/agent/chat`, `/agent/run-step`, `/agent/vision/loop`) pre-checks in Rust:
+kill switch (`403 AGENT_KILLED`), tier permission (`403 TIER_DENIED` with
+tier id + fa/en label), project token budget (`409 AGENT_BUDGET_HARD_STOP`),
+session token budget (`409 AGENT_SESSION_BUDGET`) and session time
+(`409 AGENT_SESSION_TIME`) before spending; warnings at 50/80/100% are
+computed from the audit log and returned by `GET /agent/safety`. Preview
+responses include `costEstimateTokens` and `licenceImpact` (asset id, source,
+licence, hash) for confirmation dialogs. Audit entries carry prev/entry blake3
+hash chain, tier and licence/source/asset-hash provenance; `GET
+/agent/audit(/export)`, `POST /agent/audit/verify`, `POST /agent/audit/rollback`
+(confirmation required, undoes to checkpoint afterHash) and `POST /agent/kill`
++ `/agent/session/reset` are the control APIs; docs/SAFETY.md documents all
+rules, defaults and honest gaps.

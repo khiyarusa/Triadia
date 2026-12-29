@@ -486,6 +486,13 @@ export const api = {
     post<{ ok: boolean; source: string; viewpoint: string; hash: string; bytes: number; path: string; pngBase64: string; log?: string }>(`/api/projects/${id}/agent/vision/capture`, { source: 'play', viewpoint }),
   agentVisionLoop: (id: string, payload: { brief: string; viewpoint: string; maxIterations: number; maxSteps: number; budgetTokens: number; locale: string }) =>
     post<{ ok: boolean; run: import('./types').VisionRun; pixels: { iteration: number; pngBase64: string; hash: string; path: string }[]; totalTokens: number; hash: string; audit?: unknown; issues?: import('./types').ValidationIssue[]; messageFa: string; messageEn: string; error?: { code: string; messageFa: string; messageEn: string } }>(`/api/projects/${id}/agent/vision/loop`, payload),
+  agentSafety: (id: string) => request<import('./types').AgentSafetySummary>(`/api/projects/${id}/agent/safety`),
+  agentKill: (id: string) => post<{ ok: boolean; killed: boolean; sessionId: string; messageFa: string; messageEn: string }>(`/api/projects/${id}/agent/kill`, {}),
+  agentSessionReset: (id: string) => post<{ ok: boolean; killed: boolean; sessionId: string; messageFa: string; messageEn: string }>(`/api/projects/${id}/agent/session/reset`, {}),
+  agentAudit: (id: string) => request<{ format: string; hashChain: string; verified: boolean; chainHead: string; count: number; entries: import('./types').AuditEntryView[] }>(`/api/projects/${id}/agent/audit`),
+  agentAuditExport: (id: string) => request<{ format: string; hashChain: string; projectId: string; verified: boolean; count: number; entries: import('./types').AuditEntryView[]; messageFa: string; messageEn: string }>(`/api/projects/${id}/agent/audit/export`),
+  agentAuditVerify: (id: string) => post<{ ok: boolean; verified: boolean; entries: number; brokenIndex: number | null; messageFa: string; messageEn: string }>(`/api/projects/${id}/agent/audit/verify`, {}),
+  agentAuditRollback: (id: string, entryId: string) => post<{ ok: boolean; undone: number; hash: string; messageFa: string; messageEn: string; error?: { code: string; messageFa: string; messageEn: string } }>(`/api/projects/${id}/agent/audit/rollback`, { entryId, confirmed: true }),
   agentStatus: () => request<import('./types').AgentStatus>('/api/agent/status'),
   agentChat: (id: string, payload: { message: string; locale: string }) =>
     post<{ state: string; status?: import('./types').AgentStatus; replyFa: string; replyEn: string; chunksFa: string[]; chunksEn: string[]; plan: import('./types').AgentPlan | null; planId?: string; messages: import('./types').AgentChatMessage[]; hash: string; diff?: unknown; audit?: unknown }>(`/api/projects/${id}/agent/chat`, payload),

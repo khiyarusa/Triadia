@@ -906,6 +906,193 @@ fn handle(mut request: Request, state: &AppState) {
             return;
         }
 
+        if method == Method::Get && action == "agent/safety" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let dir = state.store.project_dir(&id);
+                    let entries = read_agent_audit(&dir);
+                    let session = ensure_agent_session(&dir);
+                    respond_json(
+                        request,
+                        200,
+                        &agent_safety_summary(&project, &entries, &session),
+                    );
+                }
+                Err((code, err)) => respond_json(request, code, &err),
+            }
+            return;
+        }
+        if method == Method::Post && action == "agent/kill" {
+            let dir = state.store.project_dir(&id);
+            let mut session = ensure_agent_session(&dir);
+            session.killed = true;
+            session.revoked_at_ms = command_bus::now_ms();
+            let _ = save_agent_session(&dir, &session);
+            log_event(
+                "warn",
+                "agent.kill",
+                &[("id", &id), ("session", &session.session_id)],
+            );
+            respond_json(
+                request,
+                200,
+                &json!({"ok": true, "killed": true, "sessionId": session.session_id, "messageFa": "دستیار همین حالا متوقف شد و اجازه‌هاش لغو شد؛ تا شروع دوبارهٔ نشست هیچ ابزار دستیار اجرا نمی‌شه.", "messageEn": "The assistant was stopped immediately and its permissions revoked; no agent tool runs until the session is restarted."}),
+            );
+            return;
+        }
+        if method == Method::Post && action == "agent/session/reset" {
+            let dir = state.store.project_dir(&id);
+            let now = command_bus::now_ms();
+            let session = AgentSessionFile {
+                session_id: format!("session-{now}"),
+                started_ms: now,
+                killed: false,
+                revoked_at_ms: 0,
+            };
+            let _ = save_agent_session(&dir, &session);
+            log_event(
+                "info",
+                "agent.session.reset",
+                &[("id", &id), ("session", &session.session_id)],
+            );
+            respond_json(
+                request,
+                200,
+                &json!({"ok": true, "killed": false, "sessionId": session.session_id, "messageFa": "نشست تازهٔ دستیار شروع شد؛ سقف و زمان نشست از نو حساب می‌شن.", "messageEn": "A fresh assistant session started; session token and time caps reset."}),
+            );
+            return;
+        }
+        if method == Method::Get && action == "agent/audit" {
+            let dir = state.store.project_dir(&id);
+            let entries = read_agent_audit(&dir);
+            let verified = command_bus::audit::verify_chain(&entries);
+            let chain_head = entries
+                .iter()
+                .rev()
+                .find(|e| !e.entry_hash.is_empty())
+                .map(|e| e.entry_hash.clone())
+                .unwrap_or_default();
+            respond_json(
+                request,
+                200,
+                &json!({"format": "triadia-audit-v1", "hashChain": "blake3", "verified": verified, "chainHead": chain_head, "count": entries.len(), "entries": entries}),
+            );
+            return;
+        }
+        if method == Method::Get && action == "agent/audit/export" {
+            let dir = state.store.project_dir(&id);
+            let entries = read_agent_audit(&dir);
+            let verified = command_bus::audit::verify_chain(&entries);
+            respond_json(
+                request,
+                200,
+                &json!({"format": "triadia-audit-v1", "hashChain": "blake3", "projectId": id, "verified": verified, "count": entries.len(), "entries": entries, "messageFa": "خروجی گزارش رویدادها آماده شد؛ هر آیتم زنجیرهٔ هش دارد و دست‌کاری قابل تشخیصه.", "messageEn": "Audit export is ready; each entry carries a hash chain and tampering is detectable."}),
+            );
+            return;
+        }
+        if method == Method::Post && action == "agent/audit/verify" {
+            let dir = state.store.project_dir(&id);
+            let entries = read_agent_audit(&dir);
+            let mut verified = true;
+            let mut broken: Option<usize> = None;
+            let mut prev = String::new();
+            for (i, e) in entries.iter().enumerate() {
+                if e.entry_hash.is_empty() {
+                    prev.clear();
+                    continue;
+                }
+                let ok_hash =
+                    e.entry_hash == command_bus::audit::compute_entry_hash(e, &e.prev_hash);
+                let ok_prev = prev.is_empty() || e.prev_hash == prev;
+                if !ok_hash || !ok_prev {
+                    verified = false;
+                    broken = Some(i);
+                    break;
+                }
+                prev = e.entry_hash.clone();
+            }
+            respond_json(
+                request,
+                200,
+                &json!({"ok": true, "verified": verified, "entries": entries.len(), "brokenIndex": broken, "messageFa": if verified { "زنجیرهٔ هش گزارش رویدادها سالمه." } else { "زنجیرهٔ هش گزارش رویدادها شکسته یا دست‌کاری شده." }, "messageEn": if verified { "The audit hash chain is intact." } else { "The audit hash chain is broken or was tampered with." }}),
+            );
+            return;
+        }
+        if method == Method::Post && action == "agent/audit/rollback" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                    );
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            if body.get("confirmed").and_then(|v| v.as_bool()) != Some(true) {
+                respond_json(
+                    request,
+                    409,
+                    &json!({"error": {"code": "CONFIRMATION_REQUIRED", "messageFa": "برگشت به نقطهٔ گزارش، تغییرهای بعد از آن رو برمی‌گردونه؛ اول تأییدش کن.", "messageEn": "Rolling back to an audit checkpoint reverts later changes; confirm first."}}),
+                );
+                return;
+            }
+            let entry_id = body.get("entryId").and_then(|v| v.as_str()).unwrap_or("");
+            let dir = state.store.project_dir(&id);
+            let entries = read_agent_audit(&dir);
+            let Some(target) = entries.iter().find(|e| e.id == entry_id).cloned() else {
+                respond_json(
+                    request,
+                    404,
+                    &json!({"error": {"code": "AUDIT_ENTRY_NOT_FOUND", "messageFa": "آیتم گزارش پیدا نشد.", "messageEn": "The audit entry was not found."}}),
+                );
+                return;
+            };
+            let mut buses = state.buses.lock().unwrap();
+            let bus = match ensure_bus(state, &mut buses, &id) {
+                Ok(b) => b,
+                Err((code, err)) => {
+                    respond_json(request, code, &err);
+                    return;
+                }
+            };
+            let mut undone = 0usize;
+            while bus.project_hash() != target.after_hash && bus.undo_depth() > 0 {
+                if bus.undo().is_err() {
+                    break;
+                }
+                undone += 1;
+            }
+            if bus.project_hash() != target.after_hash {
+                respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "AUDIT_ROLLBACK_TARGET", "messageFa": "از این نقطه به بعد تغییرهایی هست که با Undo جاری قابل برگشت نیست (مثلاً بعد از بارگذاری دوباره).", "messageEn": "The checkpoint cannot be reached with the current Undo stack (for example after a reload)."}, "hash": bus.project_hash()}),
+                );
+                return;
+            }
+            let _ = state.store.save(bus.project());
+            log_event(
+                "info",
+                "agent.audit.rollback",
+                &[
+                    ("id", &id),
+                    ("entry", entry_id),
+                    ("undone", &undone.to_string()),
+                    ("hash", &target.after_hash),
+                ],
+            );
+            respond_json(
+                request,
+                200,
+                &json!({"ok": true, "undone": undone, "hash": bus.project_hash(), "rolledBackTo": target, "messageFa": format!("به نقطهٔ گزارش برگشتیم ({undone} تراکنش برگشت)؛ هش صحنه با آن نقطه برابره."), "messageEn": format!("Rolled back to the audit checkpoint ({undone} transaction(s) undone); the scene hash matches that checkpoint.")}),
+            );
+            return;
+        }
         if method == Method::Get && action == "agent/tools" {
             respond_json(
                 request,
@@ -1022,6 +1209,18 @@ fn handle(mut request: Request, state: &AppState) {
                                 tool: Some(tool.clone()),
                                 token_cost: Some(def.cost_tokens),
                             };
+                            if !preview_only {
+                                let dir = state.store.project_dir(&id);
+                                if let Err((code, err)) = agent_gate(
+                                    &dir,
+                                    bus.project(),
+                                    ir::agent_tools::tool_tier(&tool),
+                                    def.cost_tokens,
+                                ) {
+                                    respond_json(request, code, &err);
+                                    return;
+                                }
+                            }
                             match bus.apply_batch(actor, commands, confirmed, None) {
                                 Ok(outcome) => {
                                     if let Err(e) = state.store.save(bus.project()) {
@@ -1271,6 +1470,20 @@ fn handle(mut request: Request, state: &AppState) {
             let project_dir = state.store.project_dir(&id);
             let initial_project = bus.project().clone();
             let planned = ir::agent_tools::vision_brief_calls(&brief, &initial_project);
+            let planned_cost: u64 = planned
+                .iter()
+                .map(|c| {
+                    ir::agent_tools::scene_tool_def(&c.tool)
+                        .map(|d| d.cost_tokens)
+                        .unwrap_or(4)
+                })
+                .sum();
+            if let Err((code, err)) =
+                agent_gate(&project_dir, &initial_project, "spend", planned_cost + 4)
+            {
+                respond_json(request, code, &err);
+                return;
+            }
             let seq = initial_project.agent.vision_runs.len() as u32 + 1;
             let run_hash = ir::hash_bytes(
                 format!(
@@ -1751,6 +1964,16 @@ fn handle(mut request: Request, state: &AppState) {
                 );
                 return;
             }
+            {
+                let buses = state.buses.lock().unwrap();
+                if let Some(bus) = buses.get(&id) {
+                    let dir = state.store.project_dir(&id);
+                    if let Err((code, err)) = agent_gate(&dir, bus.project(), "spend", 4) {
+                        respond_json(request, code, &err);
+                        return;
+                    }
+                }
+            }
             let draft_res = {
                 let mut buses = state.buses.lock().unwrap();
                 match ensure_bus(state, &mut buses, &id) {
@@ -1992,6 +2215,23 @@ fn handle(mut request: Request, state: &AppState) {
             } else {
                 requested_id
             };
+            if let Some(plan_pre) = project.agent.plan(&plan_id) {
+                if let Some(step_pre) = plan_pre.next_pending_step() {
+                    let kinds: Vec<String> = step_pre
+                        .commands
+                        .iter()
+                        .filter_map(|c| c.get("type").and_then(|v| v.as_str()).map(String::from))
+                        .collect();
+                    let tier = ir::agent_tools::commands_tier(&kinds);
+                    let dir = state.store.project_dir(&id);
+                    if let Err((code, err)) =
+                        agent_gate(&dir, &project, tier, step_pre.estimated_cost_tokens)
+                    {
+                        respond_json(request, code, &err);
+                        return;
+                    }
+                }
+            }
             let Some(plan) = project.agent.plan(&plan_id).cloned() else {
                 respond_json(
                     request,
@@ -4755,7 +4995,32 @@ fn handle(mut request: Request, state: &AppState) {
             let mut buses = state.buses.lock().unwrap();
             match ensure_bus(state, &mut buses, &id) {
                 Ok(bus) => match bus.preview_transaction(&commands) {
-                    Ok(preview) => respond_json(request, 200, &json!({ "preview": preview })),
+                    Ok(preview) => {
+                        let project = bus.project();
+                        let cost = body
+                            .get("actor")
+                            .and_then(|a| a.get("tokenCost"))
+                            .and_then(|v| v.as_u64())
+                            .unwrap_or(0);
+                        let licences: Vec<Value> = preview
+                            .diff
+                            .added_assets
+                            .iter()
+                            .filter_map(|aid| project.assets.iter().find(|a| &a.id == aid))
+                            .map(|a| json!({
+                                "id": a.id, "source": a.source_url, "licence": a.licence, "hash": a.hash
+                            }))
+                            .collect();
+                        respond_json(
+                            request,
+                            200,
+                            &json!({
+                                "preview": preview,
+                                "costEstimateTokens": cost,
+                                "licenceImpact": licences
+                            }),
+                        );
+                    }
                     Err(err) => respond_bus_error(request, &err),
                 },
                 Err((status, err)) => respond_json(request, status, &err),
@@ -4792,9 +5057,24 @@ fn handle(mut request: Request, state: &AppState) {
                 .get("coalesceKey")
                 .and_then(|v| v.as_str())
                 .map(|s| s.to_string());
+            let cmd_kinds: Vec<String> = commands.iter().map(|c| c.kind().to_string()).collect();
             let mut buses = state.buses.lock().unwrap();
             match ensure_bus(state, &mut buses, &id) {
                 Ok(bus) => {
+                    if actor.kind == "agent" {
+                        let tier = ir::agent_tools::commands_tier(&cmd_kinds);
+                        let cost = actor.token_cost.unwrap_or(0);
+                        let dir = state.store.project_dir(&id);
+                        if let Err((code, err)) = agent_gate(&dir, bus.project(), tier, cost) {
+                            log_event(
+                                "warn",
+                                "agent.gate.denied",
+                                &[("id", &id), ("code", &code.to_string()), ("tier", tier)],
+                            );
+                            respond_json(request, code, &err);
+                            return;
+                        }
+                    }
                     let mut txn = bus.begin(actor);
                     if coalesce.is_some() {
                         txn.set_coalesce_key(coalesce);
@@ -5744,6 +6024,250 @@ fn rollback_install(
     }
     let _ = asset_pipeline::store::write_manifest(project_dir, &manifest);
     asset_pipeline::cleanup_created(project_dir, created_files);
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AgentSessionFile {
+    session_id: String,
+    started_ms: u64,
+    #[serde(default)]
+    killed: bool,
+    #[serde(default)]
+    revoked_at_ms: u64,
+}
+
+fn agent_session_path(dir: &Path) -> PathBuf {
+    dir.join(".triadia").join("agent_session.json")
+}
+
+fn ensure_agent_session(dir: &Path) -> AgentSessionFile {
+    let path = agent_session_path(dir);
+    if let Ok(text) = fs::read_to_string(&path) {
+        if let Ok(s) = serde_json::from_str::<AgentSessionFile>(&text) {
+            return s;
+        }
+    }
+    let now = command_bus::now_ms();
+    let s = AgentSessionFile {
+        session_id: format!("session-{now}"),
+        started_ms: now,
+        killed: false,
+        revoked_at_ms: 0,
+    };
+    let _ = save_agent_session(dir, &s);
+    s
+}
+
+fn save_agent_session(dir: &Path, s: &AgentSessionFile) -> Result<(), String> {
+    let path = agent_session_path(dir);
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    fs::write(
+        &path,
+        serde_json::to_string_pretty(s).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())
+}
+
+fn agent_audit_path(dir: &Path) -> PathBuf {
+    dir.join(".triadia").join("audit.jsonl")
+}
+
+fn read_agent_audit(dir: &Path) -> Vec<command_bus::audit::AuditEntry> {
+    command_bus::audit::read_entries(&agent_audit_path(dir)).unwrap_or_default()
+}
+
+fn agent_token_usage(
+    entries: &[command_bus::audit::AuditEntry],
+    session: &AgentSessionFile,
+) -> (u64, u64, f64) {
+    let mut project_used: u64 = 0;
+    let mut session_used: u64 = 0;
+    for e in entries {
+        if e.actor_kind != "agent" {
+            continue;
+        }
+        let cost = e.token_cost.unwrap_or(0);
+        project_used += cost;
+        if e.timestamp_ms >= session.started_ms {
+            session_used += cost;
+        }
+    }
+    let elapsed = command_bus::now_ms().saturating_sub(session.started_ms) as f64 / 1000.0;
+    (project_used, session_used, elapsed)
+}
+
+fn agent_budget_warnings(
+    project_used: u64,
+    session_used: u64,
+    elapsed: f64,
+    project: &ir::types::Project,
+) -> Vec<Value> {
+    let b = &project.agent.safety.budgets;
+    let proj_pct = if b.project_tokens == 0 {
+        100.0
+    } else {
+        project_used as f64 * 100.0 / b.project_tokens as f64
+    };
+    let sess_pct = if b.session_tokens == 0 {
+        100.0
+    } else {
+        session_used as f64 * 100.0 / b.session_tokens as f64
+    };
+    let time_pct = if b.session_secs <= 0.0 {
+        100.0
+    } else {
+        elapsed * 100.0 / b.session_secs
+    };
+    let mut out = Vec::new();
+    for (scope, pct, what_fa, what_en) in [
+        ("project", proj_pct, "بودجهٔ پروژه", "Project budget"),
+        ("session", sess_pct, "بودجهٔ نشست", "Session budget"),
+        ("time", time_pct, "زمان نشست", "Session time"),
+    ] {
+        for th in [50u32, 80, 100] {
+            if pct >= th as f64 {
+                out.push(json!({
+                    "scope": scope,
+                    "threshold": th,
+                    "percent": (pct * 10.0).round() / 10.0,
+                    "messageFa": format!("{what_fa} به {:.0}٪ رسید (آستانهٔ {th}٪).", pct),
+                    "messageEn": format!("{what_en} reached {:.0}% (threshold {th}%).", pct),
+                }));
+            }
+        }
+    }
+    out
+}
+
+fn agent_safety_summary(
+    project: &ir::types::Project,
+    entries: &[command_bus::audit::AuditEntry],
+    session: &AgentSessionFile,
+) -> Value {
+    let (project_used, session_used, elapsed) = agent_token_usage(entries, session);
+    let b = &project.agent.safety.budgets;
+    let proj_pct = if b.project_tokens == 0 {
+        100.0
+    } else {
+        project_used as f64 * 100.0 / b.project_tokens as f64
+    };
+    let sess_pct = if b.session_tokens == 0 {
+        100.0
+    } else {
+        session_used as f64 * 100.0 / b.session_tokens as f64
+    };
+    let time_pct = if b.session_secs <= 0.0 {
+        100.0
+    } else {
+        elapsed * 100.0 / b.session_secs
+    };
+    let verified = command_bus::audit::verify_chain(entries);
+    let chain_head = entries
+        .iter()
+        .rev()
+        .find(|e| !e.entry_hash.is_empty())
+        .map(|e| e.entry_hash.clone())
+        .unwrap_or_default();
+    json!({
+        "permissions": project.agent.safety.permissions,
+        "budgets": b,
+        "tiers": ir::agent::AGENT_TIERS,
+        "tierLabelsFa": ir::agent::AGENT_TIERS.iter().map(|t| json!({"tier": t, "label": ir::agent_tools::tier_label_fa(t)})).collect::<Vec<_>>(),
+        "tierLabelsEn": ir::agent::AGENT_TIERS.iter().map(|t| json!({"tier": t, "label": ir::agent_tools::tier_label_en(t)})).collect::<Vec<_>>(),
+        "warningThresholds": ir::agent::AGENT_WARNING_THRESHOLDS,
+        "session": {
+            "sessionId": session.session_id,
+            "startedMs": session.started_ms,
+            "elapsedSecs": (elapsed * 10.0).round() / 10.0,
+            "killed": session.killed,
+            "revokedAtMs": session.revoked_at_ms,
+        },
+        "projectUsedTokens": project_used,
+        "sessionUsedTokens": session_used,
+        "projectPercent": (proj_pct * 10.0).round() / 10.0,
+        "sessionPercent": (sess_pct * 10.0).round() / 10.0,
+        "timePercent": (time_pct * 10.0).round() / 10.0,
+        "warnings": agent_budget_warnings(project_used, session_used, elapsed, project),
+        "audit": {
+            "format": "triadia-audit-v1",
+            "hashChain": "blake3",
+            "count": entries.len(),
+            "verified": verified,
+            "chainHead": chain_head,
+        },
+        "messageFa": if session.killed { "دستیار با کلید توقف متوقف شده؛ برای ادامه نشست را از نو شروع کن." } else { "اجازه‌ها و بودجهٔ دستیار از هستهٔ Rust اعمال می‌شن؛ هش زنجیرهٔ گزارش بررسی شد." },
+        "messageEn": if session.killed { "The assistant is stopped by the kill switch; start a new session to continue." } else { "Assistant permissions and budgets are enforced by the Rust core; audit hash chain checked." },
+    })
+}
+
+fn agent_gate(
+    dir: &Path,
+    project: &ir::types::Project,
+    tier: &str,
+    cost: u64,
+) -> Result<Value, (u16, Value)> {
+    let session = ensure_agent_session(dir);
+    if session.killed {
+        return Err((
+            403,
+            json!({"error": {"code": "AGENT_KILLED", "messageFa": "دستیار با کلید توقف متوقف شده و اجازه‌هاش لغو شده؛ نشست را از نو شروع کن.", "messageEn": "The assistant was stopped by the kill switch and its permissions revoked; start a new session."}}),
+        ));
+    }
+    let perms = &project.agent.safety.permissions;
+    if !perms.allows(tier) {
+        return Err((
+            403,
+            json!({"error": {
+                "code": "TIER_DENIED",
+                "messageFa": format!("اجازهٔ «{}» برای دستیار خاموشه؛ از بخش ایمنی دستیار روشنش کن.", ir::agent_tools::tier_label_fa(tier)),
+                "messageEn": format!("The assistant permission tier \"{}\" is off; enable it in Assistant safety.", ir::agent_tools::tier_label_en(tier)),
+                "tier": tier
+            }}),
+        ));
+    }
+    let entries = read_agent_audit(dir);
+    let (project_used, session_used, elapsed) = agent_token_usage(&entries, &session);
+    let b = &project.agent.safety.budgets;
+    if project_used.saturating_add(cost) > b.project_tokens {
+        return Err((
+            409,
+            json!({"error": {
+                "code": "AGENT_BUDGET_HARD_STOP",
+                "messageFa": format!("سقف بودجهٔ پروژهٔ دستیار ({}) با این هزینهٔ {} رد می‌شه؛ هیچ مصرفی از سقف جلوتر نمی‌ره.", b.project_tokens, cost),
+                "messageEn": format!("The project assistant token budget ({}) would be exceeded by this {}-token call; the hard stop refuses before spending.", b.project_tokens, cost)
+            }}),
+        ));
+    }
+    if session_used.saturating_add(cost) > b.session_tokens {
+        return Err((
+            409,
+            json!({"error": {
+                "code": "AGENT_SESSION_BUDGET",
+                "messageFa": format!("سقف بودجهٔ نشست ({}) با این هزینهٔ {} رد می‌شه؛ نشست را از نو شروع کن یا سقف را بالا ببر.", b.session_tokens, cost),
+                "messageEn": format!("The session assistant token budget ({}) would be exceeded by this {}-token call; reset the session or raise the cap.", b.session_tokens, cost)
+            }}),
+        ));
+    }
+    if elapsed > b.session_secs {
+        return Err((
+            409,
+            json!({"error": {
+                "code": "AGENT_SESSION_TIME",
+                "messageFa": format!("زمان نشست ({:.1} ثانیه) از سقف {} ثانیه گذشته؛ نشست تازه شروع کن.", elapsed, b.session_secs),
+                "messageEn": format!("Session time ({:.1}s) exceeded the {}s cap; start a new session.", elapsed, b.session_secs)
+            }}),
+        ));
+    }
+    let warnings = agent_budget_warnings(
+        project_used.saturating_add(cost),
+        session_used.saturating_add(cost),
+        elapsed,
+        project,
+    );
+    Ok(json!({"tier": tier, "cost": cost, "warnings": warnings}))
 }
 
 const VISION_CAPTURE_SCRIPT: &str = include_str!("../../../scripts/godot-vision-capture.gd");

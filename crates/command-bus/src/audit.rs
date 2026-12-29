@@ -21,6 +21,53 @@ pub struct AuditEntry {
     pub before_hash: String,
     pub after_hash: String,
     pub parent_transaction_id: Option<String>,
+    /// Stage 32 append-only hash chain + provenance fields.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub prev_hash: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub entry_hash: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub licence_summary: Vec<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub source: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub licence: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub asset_hash: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub tier: String,
+}
+
+pub fn compute_entry_hash(entry: &AuditEntry, prev: &str) -> String {
+    let mut copy = entry.clone();
+    copy.prev_hash = prev.to_string();
+    copy.entry_hash = String::new();
+    let text = serde_json::to_string(&copy).unwrap_or_default();
+    ir::hash_bytes(text.as_bytes())
+}
+
+/// Verifies the append-only hash chain. Legacy entries without `entry_hash`
+/// do not break later chained entries; any edit to a chained entry fails.
+pub fn verify_chain(entries: &[AuditEntry]) -> bool {
+    let mut prev = String::new();
+    for e in entries {
+        if e.entry_hash.is_empty() {
+            prev.clear();
+            continue;
+        }
+        if e.entry_hash != compute_entry_hash(e, &e.prev_hash) {
+            return false;
+        }
+        if !prev.is_empty() && e.prev_hash != prev {
+            return false;
+        }
+        prev = e.entry_hash.clone();
+    }
+    true
+}
+
+pub fn read_entries(path: &Path) -> BusResult<Vec<AuditEntry>> {
+    load_entries(path)
 }
 
 #[derive(Debug, Clone)]
@@ -57,8 +104,16 @@ impl AuditLog {
 
     /// Persist first, then keep the entry in memory. Atomic rename so a crash
     /// never leaves a half-written audit line.
-    pub fn append(&mut self, entry: AuditEntry) -> BusResult<()> {
+    pub fn append(&mut self, mut entry: AuditEntry) -> BusResult<()> {
         let mut next = self.entries.clone();
+        let prev = next
+            .iter()
+            .rev()
+            .find(|e| !e.entry_hash.is_empty())
+            .map(|e| e.entry_hash.clone())
+            .unwrap_or_else(|| "genesis".to_string());
+        entry.prev_hash = prev.clone();
+        entry.entry_hash = compute_entry_hash(&entry, &prev);
         next.push(entry);
         if let Some(path) = &self.path {
             write_entries(path, &next)?;

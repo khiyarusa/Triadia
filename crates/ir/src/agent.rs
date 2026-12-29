@@ -106,6 +106,9 @@ pub const FORBIDDEN_COMMANDS: [&str; 8] = [
     "restoreMaterialDef",
 ];
 
+fn default_true() -> bool {
+    true
+}
 fn default_schema() -> u32 {
     AGENT_SCHEMA_VERSION
 }
@@ -202,6 +205,85 @@ impl AgentPlan {
     }
 }
 
+pub const AGENT_TIERS: [&str; 5] = ["read", "edit", "download_install", "destructive", "spend"];
+pub const AGENT_WARNING_THRESHOLDS: [u32; 3] = [50, 80, 100];
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentPermissions {
+    #[serde(default = "default_true")]
+    pub read: bool,
+    #[serde(default = "default_true")]
+    pub edit: bool,
+    #[serde(default)]
+    pub download_install: bool,
+    #[serde(default = "default_true")]
+    pub destructive: bool,
+    #[serde(default = "default_true")]
+    pub spend: bool,
+}
+impl Default for AgentPermissions {
+    fn default() -> Self {
+        Self {
+            read: true,
+            edit: true,
+            download_install: false,
+            destructive: true,
+            spend: true,
+        }
+    }
+}
+impl AgentPermissions {
+    pub fn allows(&self, tier: &str) -> bool {
+        match tier {
+            "read" => self.read,
+            "edit" => self.edit,
+            "download_install" => self.download_install,
+            "destructive" => self.destructive,
+            "spend" => self.spend,
+            _ => false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentBudgets {
+    #[serde(default = "default_project_tokens")]
+    pub project_tokens: u64,
+    #[serde(default = "default_session_tokens")]
+    pub session_tokens: u64,
+    #[serde(default = "default_session_secs")]
+    pub session_secs: f64,
+}
+fn default_project_tokens() -> u64 {
+    2000
+}
+fn default_session_tokens() -> u64 {
+    500
+}
+fn default_session_secs() -> f64 {
+    300.0
+}
+impl Default for AgentBudgets {
+    fn default() -> Self {
+        Self {
+            project_tokens: default_project_tokens(),
+            session_tokens: default_session_tokens(),
+            session_secs: default_session_secs(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentSafetyConfig {
+    #[serde(default)]
+    pub permissions: AgentPermissions,
+    #[serde(default)]
+    pub budgets: AgentBudgets,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentConfig {
@@ -213,6 +295,13 @@ pub struct AgentConfig {
     pub active_plan_id: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub vision_runs: Vec<VisionRun>,
+    #[serde(default, skip_serializing_if = "AgentSafetyConfig::is_default")]
+    pub safety: AgentSafetyConfig,
+}
+impl AgentSafetyConfig {
+    pub fn is_default(&self) -> bool {
+        self.permissions == AgentPermissions::default() && self.budgets == AgentBudgets::default()
+    }
 }
 impl Default for AgentConfig {
     fn default() -> Self {
@@ -221,6 +310,7 @@ impl Default for AgentConfig {
             plans: Vec::new(),
             active_plan_id: String::new(),
             vision_runs: Vec::new(),
+            safety: AgentSafetyConfig::default(),
         }
     }
 }
@@ -230,6 +320,7 @@ impl AgentConfig {
             && self.plans.is_empty()
             && self.active_plan_id.is_empty()
             && self.vision_runs.is_empty()
+            && self.safety.is_default()
     }
     pub fn plan(&self, id: &str) -> Option<&AgentPlan> {
         self.plans.iter().find(|p| p.id == id)
@@ -991,6 +1082,31 @@ pub fn validate_agent(project: &Project) -> Vec<ValidationIssue> {
                 "Vision run cost exceeds its budget cap.".into(),
             ));
         }
+    }
+    let b = &cfg.safety.budgets;
+    if b.project_tokens == 0
+        || b.project_tokens > 1_000_000
+        || b.session_tokens == 0
+        || b.session_tokens > 1_000_000
+        || !b.session_secs.is_finite()
+        || !(5.0..=3600.0).contains(&b.session_secs)
+    {
+        out.push(issue(
+            "AGENT_SAFETY",
+            IssueSeverity::Error,
+            "agent.safety.budgets".into(),
+            "بودجهٔ توکن یا زمان نشست دستیار بیرون محدوده‌ست.".into(),
+            "Assistant token or session time budget is out of range.".into(),
+        ));
+    }
+    if b.session_tokens > b.project_tokens {
+        out.push(issue(
+            "AGENT_SAFETY",
+            IssueSeverity::Warning,
+            "agent.safety.budgets.sessionTokens".into(),
+            "بودجهٔ نشست از بودجهٔ پروژه بیشتره؛ سقف پروژه زودتر جلوش رو می‌گیره.".into(),
+            "The session budget is larger than the project budget; the project cap stops it sooner.".into(),
+        ));
     }
     out
 }

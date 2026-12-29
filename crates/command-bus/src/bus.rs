@@ -455,6 +455,55 @@ impl Transaction {
             before_hash: diff.before_hash.clone(),
             after_hash: after_hash.clone(),
             parent_transaction_id: self.parent_transaction_id.clone(),
+            prev_hash: String::new(),
+            entry_hash: String::new(),
+            licence_summary: self
+                .commands
+                .iter()
+                .filter_map(|c| match c {
+                    Command::InstallAsset { asset } => Some(format!(
+                        "{} · {} · {} · {}",
+                        asset.id, asset.source_url, asset.licence, asset.hash
+                    )),
+                    _ => None,
+                })
+                .collect(),
+            source: self
+                .commands
+                .iter()
+                .find_map(|c| match c {
+                    Command::InstallAsset { asset } => Some(asset.source_url.clone()),
+                    _ => None,
+                })
+                .unwrap_or_default(),
+            licence: self
+                .commands
+                .iter()
+                .find_map(|c| match c {
+                    Command::InstallAsset { asset } => Some(asset.licence.clone()),
+                    _ => None,
+                })
+                .unwrap_or_default(),
+            asset_hash: self
+                .commands
+                .iter()
+                .find_map(|c| match c {
+                    Command::InstallAsset { asset } => Some(asset.hash.clone()),
+                    _ => None,
+                })
+                .unwrap_or_default(),
+            tier: if self.actor.kind == "agent" {
+                ir::agent_tools::commands_tier(
+                    &self
+                        .commands
+                        .iter()
+                        .map(|c| c.kind().to_string())
+                        .collect::<Vec<_>>(),
+                )
+                .to_string()
+            } else {
+                "user".to_string()
+            },
         };
         // Persist audit first; if persistence fails, nothing in session changes.
         bus.audit.append(audit.clone())?;
@@ -696,6 +745,13 @@ impl CommandBus {
             before_hash,
             after_hash,
             parent_transaction_id: Some(entry.transaction_id.clone()),
+            prev_hash: String::new(),
+            entry_hash: String::new(),
+            licence_summary: Vec::new(),
+            source: String::new(),
+            licence: String::new(),
+            asset_hash: String::new(),
+            tier: "system".into(),
         };
         self.audit.append(audit)?;
         self.project = entry.before.clone();
@@ -729,6 +785,13 @@ impl CommandBus {
             before_hash,
             after_hash,
             parent_transaction_id: Some(entry.transaction_id.clone()),
+            prev_hash: String::new(),
+            entry_hash: String::new(),
+            licence_summary: Vec::new(),
+            source: String::new(),
+            licence: String::new(),
+            asset_hash: String::new(),
+            tier: "system".into(),
         };
         self.audit.append(audit)?;
         self.project = entry.after.clone();
