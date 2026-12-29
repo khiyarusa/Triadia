@@ -4792,6 +4792,248 @@ fn handle(mut request: Request, state: &AppState) {
             return;
         }
 
+        if method == Method::Get && action == "profiler" {
+            let q = parse_query(&url);
+            let scene_id = q
+                .get("sceneId")
+                .map(|s| s.as_str())
+                .filter(|s| !s.is_empty());
+            let target = match q
+                .get("targetPreset")
+                .and_then(|s| ir::graphics::preset_from_key(s))
+            {
+                Some(p) => Some(p),
+                None if q.contains_key("targetPreset") => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "GRAPHICS_PRESET_INVALID", "messageFa": "حالت گرافیک معتبر نیست.", "messageEn": "Graphics preset is invalid."}}),
+                    );
+                    return;
+                }
+                None => None,
+            };
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let getf = |k: &str| q.get(k).and_then(|v| v.parse::<f64>().ok());
+                    let runtime = if getf("fps").is_some()
+                        || getf("frameMs").is_some()
+                        || getf("drawCalls").is_some()
+                        || getf("triangles").is_some()
+                        || getf("textureBytes").is_some()
+                        || getf("entities").is_some()
+                    {
+                        Some(ir::profiler::ProfilerRuntime {
+                            source: q.get("source").cloned().unwrap_or_else(|| "preview".into()),
+                            fps: getf("fps").unwrap_or(60.0),
+                            frame_ms: getf("frameMs").unwrap_or(16.7),
+                            draw_calls: getf("drawCalls").unwrap_or(0.0).round() as u32,
+                            triangles: getf("triangles").unwrap_or(0.0).round() as u32,
+                            texture_bytes: getf("textureBytes").unwrap_or(0.0).round() as u64,
+                            entities: getf("entities").unwrap_or(0.0).round() as u32,
+                        })
+                    } else {
+                        None
+                    };
+                    match ir::profiler::analyze_profiler(&project, scene_id, target, runtime) {
+                        Ok(report) => {
+                            let issues: Vec<_> = ir::validate_project(&project)
+                                .into_iter()
+                                .filter(|i| {
+                                    i.code.starts_with("OVER_BUDGET")
+                                        || i.code.starts_with("PROFILE_")
+                                })
+                                .collect();
+                            respond_json(
+                                request,
+                                200,
+                                &json!({
+                                    "report": report,
+                                    "issues": issues,
+                                    "hash": bus.project_hash(),
+                                    "entityLimits": {
+                                        "weak": ir::profiler::entity_limit(ir::types::Preset::Weak),
+                                        "balanced": ir::profiler::entity_limit(ir::types::Preset::Balanced),
+                                        "ultra": ir::profiler::entity_limit(ir::types::Preset::Ultra),
+                                    },
+                                    "runtimeTolerancePct": ir::profiler::RUNTIME_TOLERANCE_PCT,
+                                }),
+                            );
+                        }
+                        Err(err) => respond_json(
+                            request,
+                            422,
+                            &json!({"error": {"code": "PROFILER_SCENE", "messageFa": format!("گزارش پروفایلر ساخته نشد: {err}"), "messageEn": format!("Could not build the profiler report: {err}")}}),
+                        ),
+                    }
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "profiler/compare" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                    );
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let preview: Option<ir::profiler::ProfilerRuntime> = body
+                .get("preview")
+                .cloned()
+                .and_then(|v| serde_json::from_value(v).ok());
+            let play: Option<ir::profiler::ProfilerRuntime> = body
+                .get("play")
+                .cloned()
+                .and_then(|v| serde_json::from_value(v).ok());
+            match (preview, play) {
+                (Some(a), Some(b)) => {
+                    let comparison = ir::profiler::compare_samples(&a, &b);
+                    respond_json(request, 200, &json!({"comparison": comparison}));
+                }
+                _ => respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "PROFILER_COMPARE", "messageFa": "برای مقایسه، عدد preview و play لازمه.", "messageEn": "Preview and play runtime metrics are required."}}),
+                ),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "profiler/fix/apply" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                    );
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let scene_id = body
+                .get("sceneId")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty());
+            let target = body
+                .get("targetPreset")
+                .and_then(|v| v.as_str())
+                .and_then(ir::graphics::preset_from_key);
+            let fix_id = body.get("fixId").and_then(|v| v.as_str()).unwrap_or("");
+            let actor: Actor = body
+                .get("actor")
+                .cloned()
+                .and_then(|v| serde_json::from_value(v).ok())
+                .unwrap_or_else(Actor::user);
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let report = match ir::profiler::analyze_profiler(
+                        &project, scene_id, target, None,
+                    ) {
+                        Ok(r) => r,
+                        Err(err) => {
+                            respond_json(
+                                request,
+                                422,
+                                &json!({"error": {"code": "PROFILER_SCENE", "messageFa": err.clone(), "messageEn": err}}),
+                            );
+                            return;
+                        }
+                    };
+                    let Some(fix) = report.fixes.iter().find(|f| f.id == fix_id) else {
+                        respond_json(
+                            request,
+                            404,
+                            &json!({"error": {"code": "PROFILER_FIX_NOT_FOUND", "messageFa": "این پیشنهاد بهینه‌سازی در گزارش فعلی نیست؛ گزارش رو تازه کن.", "messageEn": "That optimization fix is not in the current report; refresh the report."}}),
+                        );
+                        return;
+                    };
+                    if fix.kind == "texture_resize" {
+                        respond_json(
+                            request,
+                            400,
+                            &json!({"error": {"code": "USE_MATERIAL_DOWNSCALE", "messageFa": "کوچک‌کردن بافت از مسیر بهینه‌سازی متریال انجام می‌شه.", "messageEn": "Texture resize runs through the material downscale endpoint.", "nodeId": fix.node_ids.first()}}),
+                        );
+                        return;
+                    }
+                    let cmds = match parse_commands(&json!({"commands": fix.commands})) {
+                        Ok(c) => c,
+                        Err(e) => {
+                            respond_json(
+                                request,
+                                500,
+                                &json!({"error": {"code": "PROFILER_FIX_COMMAND", "messageFa": e.clone(), "messageEn": e}}),
+                            );
+                            return;
+                        }
+                    };
+                    if cmds.is_empty() {
+                        respond_json(
+                            request,
+                            400,
+                            &json!({"error": {"code": "PROFILER_FIX_EMPTY", "messageFa": "این پیشنهاد فرمانی نداره.", "messageEn": "This fix has no commands."}}),
+                        );
+                        return;
+                    }
+                    let mut txn = bus.begin(actor);
+                    let outcome = match txn.stage_batch(cmds) {
+                        Ok(_) => match txn.commit(bus, true) {
+                            Ok(o) => o,
+                            Err(err) => {
+                                respond_bus_error(request, &err);
+                                return;
+                            }
+                        },
+                        Err(err) => {
+                            respond_bus_error(request, &err);
+                            return;
+                        }
+                    };
+                    if let Err(e) = state.store.save(bus.project()) {
+                        respond_json(request, 500, &json!({"error": e}));
+                        return;
+                    }
+                    let after_project = bus.project().clone();
+                    let after =
+                        ir::profiler::analyze_profiler(&after_project, scene_id, target, None).ok();
+                    log_event(
+                        "info",
+                        "profiler.fix",
+                        &[("id", &id), ("fix", fix_id), ("hash", &outcome.hash)],
+                    );
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "ok": true,
+                            "outcome": outcome,
+                            "hash": outcome.hash,
+                            "report": after,
+                            "issues": ir::validate_project(&after_project)
+                                .into_iter()
+                                .filter(|i| i.code.starts_with("OVER_BUDGET") || i.code.starts_with("PROFILE_"))
+                                .collect::<Vec<_>>(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
         if method == Method::Post && action == "materials/downscale" {
             let raw = match read_body(&mut request) {
                 Ok(b) => b,

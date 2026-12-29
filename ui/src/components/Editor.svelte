@@ -51,6 +51,8 @@
   import ProcgenPanel from './ProcgenPanel.svelte';
   import LocalisationPanel from './LocalisationPanel.svelte';
   import TouchPanel from './TouchPanel.svelte';
+  import ProfilerPanel from './ProfilerPanel.svelte';
+  import ProfilerOverlay from './ProfilerOverlay.svelte';
   import AgentPanel from './AgentPanel.svelte';
   import { togglePlay } from '../lib/play.svelte';
   import { viewportBridge } from '../lib/viewport-bridge';
@@ -251,6 +253,7 @@
     procgen: 'procedural.panel',
     localisation: 'loc.panel',
     touch: 'touch.panel',
+    profiler: 'prof.panel',
     agent: 'agent.panel'
   };
   const railTabs = [
@@ -281,6 +284,7 @@
     { id: 'procgen', glyph: '🏙', label: 'procedural.panel' },
     { id: 'localisation', glyph: '🌐', label: 'loc.panel' },
     { id: 'touch', glyph: '🕹', label: 'touch.panel' },
+    { id: 'profiler', glyph: '📈', label: 'prof.panel' },
     { id: 'agent', glyph: '✦', label: 'agent.panel' }
   ] as const;
 </script>
@@ -347,6 +351,7 @@
 
     <main class="stage">
       <SceneCanvas />
+      <ProfilerOverlay />
       {#if editor.layout.leftOpen}
         <aside class="drawer left" aria-label={t('editor.hierarchy')}>
           <div class="drawer-head">
@@ -424,6 +429,8 @@
             <LocalisationPanel />
           {:else if editor.layout.rightTab === 'touch'}
             <TouchPanel />
+          {:else if editor.layout.rightTab === 'profiler'}
+            <ProfilerPanel />
           {:else if editor.layout.rightTab === 'agent'}
             <AgentPanel />
           {:else if editor.layout.rightTab === 'combat'}

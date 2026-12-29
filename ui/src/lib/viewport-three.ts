@@ -89,6 +89,7 @@ export interface DragReadout {
 
 export interface ViewportStats {
   fps: number;
+  frameMs: number;
   drawCalls: number;
   renderedTriangles: number;
   instances: number;
@@ -1835,8 +1836,10 @@ export class ViewportThree {
     this.renderer.render(this.scene, this.activeCamera);
     if (now - this.lastStatsAt > 300) {
       this.lastStatsAt = now;
+      const fpsRounded = Math.round(this.fpsSmoothed);
       this.callbacks.onStats({
-        fps: Math.round(this.fpsSmoothed),
+        fps: fpsRounded,
+        frameMs: Math.round((1000 / Math.max(this.fpsSmoothed, 1)) * 10) / 10,
         drawCalls: this.renderer.info.render.calls,
         renderedTriangles: this.renderer.info.render.triangles,
         instances: this.instanceBuckets.size

@@ -91,9 +91,12 @@ func _update_overlay(delta: float) -> void:
 	var fps_total: float = float(Performance.get_monitor(Performance.TIME_FPS))
 	var frame_ms: float = 1000.0 / maxf(fps_total, 1.0) if fps_total > 0.0 else _overlay_accum * 1000.0 / float(maxi(_overlay_frames, 1))
 	var draw_calls: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	var triangles: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	var texture_mb: float = Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0
+	var entities: int = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	var mem_mb: float = Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
-	_overlay_label.text = "FPS %d · %.1f ms · DC %d · %.1f MB" % [int(round(fps_total)), frame_ms, draw_calls, mem_mb]
-	print("TRIADIA_PERF:fps=%d:frame_ms=%.1f:draw_calls=%d:mem_mb=%.1f" % [int(round(fps_total)), frame_ms, draw_calls, mem_mb])
+	_overlay_label.text = "FPS %d · %.1f ms · DC %d · T %d · TX %.1f MB · E %d" % [int(round(fps_total)), frame_ms, draw_calls, triangles, texture_mb, entities]
+	print("TRIADIA_PERF:fps=%d:frame_ms=%.1f:draw_calls=%d:triangles=%d:texture_mb=%.1f:entities=%d:mem_mb=%.1f" % [int(round(fps_total)), frame_ms, draw_calls, triangles, texture_mb, entities, mem_mb])
 	_overlay_accum = 0.0
 	_overlay_frames = 0
 

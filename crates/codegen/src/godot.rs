@@ -1592,7 +1592,12 @@ pub fn build_scene(
                     props.push(("transform".into(), transform_expr(&transform)));
                 }
             }
-            if !node.visible || node.tags.iter().any(|t| t == "proc_instance") {
+            if !node.visible
+                || node
+                    .tags
+                    .iter()
+                    .any(|t| t == "proc_instance" || t.starts_with("instanced:"))
+            {
                 props.push(("visible".into(), "false".into()));
             }
             if let Some(role) = plan.script {

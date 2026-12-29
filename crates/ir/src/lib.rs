@@ -26,6 +26,7 @@ pub mod materials;
 pub mod migrate;
 pub mod platformer;
 pub mod procedural;
+pub mod profiler;
 pub mod racing;
 pub mod sentences;
 pub mod state_ui;
@@ -63,6 +64,7 @@ pub use migrate::{
 };
 pub use platformer::*;
 pub use procedural::*;
+pub use profiler::*;
 pub use racing::*;
 pub use sentences::*;
 pub use state_ui::*;

@@ -470,6 +470,16 @@ export const api = {
     `/api/registry/audio-preview?id=${encodeURIComponent(id)}`,
   registrySources: () => request<{ sources: RegistrySource[] }>('/api/registry/sources'),
   registryThumbUrl: (id: string) => `/api/registry/thumb?id=${encodeURIComponent(id)}`,
+  profiler: (id: string, query: Record<string, string | number> = {}) => {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(query)) qs.set(k, String(v));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<Record<string, any>>(`/api/projects/${id}/profiler${suffix}`);
+  },
+  profilerApplyFix: (
+    id: string,
+    payload: { sceneId?: string; targetPreset?: string; fixId: string; actor?: unknown }
+  ) => post<Record<string, any>>(`/api/projects/${id}/profiler/fix/apply`, payload),
   touch: (id: string) => request<Record<string, any>>(`/api/projects/${id}/touch`),
   touchPreview: (id: string, payload: Record<string, unknown>) =>
     post<Record<string, any>>(`/api/projects/${id}/touch/preview`, payload),

@@ -18,7 +18,7 @@ import type {
   ValidationIssue
 } from './types';
 
-export type RightTab = 'inspector' | 'assets' | 'characters' | 'behaviors' | 'terrain' | 'level' | 'materials' | 'lighting' | 'graphics' | 'play' | 'export' | 'sentences' | 'state' | 'ai' | 'combat' | 'anim' | 'fps' | 'racing' | 'adventure' | 'platformer' | 'vfx' | 'audio' | 'cutscene' | 'coop' | 'procgen' | 'localisation' | 'touch' | 'agent';
+export type RightTab = 'inspector' | 'assets' | 'characters' | 'behaviors' | 'terrain' | 'level' | 'materials' | 'lighting' | 'graphics' | 'play' | 'export' | 'sentences' | 'state' | 'ai' | 'combat' | 'anim' | 'fps' | 'racing' | 'adventure' | 'platformer' | 'vfx' | 'audio' | 'cutscene' | 'coop' | 'procgen' | 'localisation' | 'touch' | 'profiler' | 'agent';
 
 export interface TerrainBrushState {
   tool: 'select' | 'sculpt' | 'paint' | 'hole' | 'flatten';
@@ -240,6 +240,7 @@ export function loadLayout(): void {
           parsed.rightTab === 'procgen' ||
           parsed.rightTab === 'localisation' ||
           parsed.rightTab === 'touch' ||
+          parsed.rightTab === 'profiler' ||
           parsed.rightTab === 'agent'
             ? parsed.rightTab
             : 'inspector'

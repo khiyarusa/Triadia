@@ -159,6 +159,83 @@ fn gamepad_events(action: &str) -> Vec<String> {
     }
 }
 
+type InstancedMember = (ir::types::MeshShape, [f64; 3], String, ir::types::Transform);
+
+fn instanced_node_groups(project: &Project) -> Vec<serde_json::Value> {
+    use ir::types::{Component, MeshShape};
+    let mut groups: BTreeMap<String, Vec<InstancedMember>> = BTreeMap::new();
+    if let Some(scene) = project.scenes.first() {
+        for node in &scene.nodes {
+            if !node.visible {
+                continue;
+            }
+            let Some(tag) = node.tags.iter().find(|t| t.starts_with("instanced:")) else {
+                continue;
+            };
+            let Some(shape) = node.components.iter().find_map(|c| match c {
+                Component::Mesh { shape } => Some(shape.clone()),
+                _ => None,
+            }) else {
+                continue;
+            };
+            let color = node
+                .components
+                .iter()
+                .find_map(|c| match c {
+                    Component::Material { color, .. } => Some(color.clone()),
+                    _ => None,
+                })
+                .unwrap_or_else(|| "#cccccc".into());
+            groups.entry(tag.clone()).or_default().push((
+                shape,
+                node.transform.position,
+                color,
+                node.transform,
+            ));
+        }
+    }
+    let mut out = Vec::new();
+    for (tag, members) in groups {
+        if members.len() < 2 {
+            continue;
+        }
+        let first = &members[0].0;
+        let (shape_kind, size) = match first {
+            MeshShape::Box { size } => ("box", *size),
+            MeshShape::Sphere { radius } => ("sphere", [radius * 2.0, radius * 2.0, radius * 2.0]),
+            MeshShape::Cylinder { radius, height } => {
+                ("cylinder", [radius * 2.0, *height, radius * 2.0])
+            }
+            MeshShape::Capsule { radius, height } => {
+                ("cylinder", [radius * 2.0, *height, radius * 2.0])
+            }
+            MeshShape::Cone { radius, height } => ("cone", [radius * 2.0, *height, radius * 2.0]),
+            MeshShape::Plane { size } => ("box", [size[0], 0.05, size[2]]),
+            MeshShape::Ramp { size } => ("box", *size),
+        };
+        let transforms: Vec<[f64; 12]> = members
+            .iter()
+            .map(|(_, _, _, t)| godot::transform_array(t))
+            .collect();
+        out.push(serde_json::json!({
+            "id": tag,
+            "shape": shape_kind,
+            "size": size,
+            "color": members[0].2,
+            "transforms": transforms,
+        }));
+    }
+    out
+}
+
+fn has_instanced_nodes(project: &Project) -> bool {
+    project
+        .scenes
+        .iter()
+        .flat_map(|s| s.nodes.iter())
+        .any(|n| n.tags.iter().any(|t| t.starts_with("instanced:")))
+}
+
 fn build_project_godot(
     project: &Project,
     main_scene_res: &str,
@@ -221,7 +298,7 @@ fn build_project_godot(
     if project.coop.is_active() {
         out.push_str("CoopRuntime=\"*res://scripts/coop_runtime.gd\"\n");
     }
-    if project.procedural.is_active() {
+    if project.procedural.is_active() || has_instanced_nodes(project) {
         out.push_str("ProcGenRuntime=\"*res://scripts/procgen_runtime.gd\"\n");
     }
     if project.touch.is_active() {
@@ -771,7 +848,7 @@ pub fn generate_project(
             crate::coop_script::coop_runtime_script(project, &entity_paths).into_bytes(),
         );
     }
-    if project.procedural.is_active() {
+    if project.procedural.is_active() || has_instanced_nodes(project) {
         files.insert(
             "scripts/procgen_runtime.gd".into(),
             crate::procgen_script::procgen_runtime_script().into_bytes(),
@@ -1295,8 +1372,8 @@ pub fn generate_project(
             "boxMaxLines": ir::localisation::DEFAULT_BOX_LINES,
         });
     }
-    if project.procedural.is_active() {
-        let groups: Vec<serde_json::Value> = project
+    if project.procedural.is_active() || has_instanced_nodes(project) {
+        let mut groups: Vec<serde_json::Value> = project
             .procedural
             .batches
             .iter()
@@ -1316,12 +1393,17 @@ pub fn generate_project(
                 })
             })
             .collect();
+        groups.extend(instanced_node_groups(project));
         let total_instances: usize = project
             .procedural
             .batches
             .iter()
             .map(|b| b.stats.instanced)
-            .sum();
+            .sum::<usize>()
+            + groups
+                .iter()
+                .map(|g| g["transforms"].as_array().map(|a| a.len()).unwrap_or(0))
+                .sum::<usize>();
         mapping_json["procgen"] = serde_json::json!({
             "runtimeFile": "res://scripts/procgen_runtime.gd",
             "batchCount": project.procedural.batches.len(),

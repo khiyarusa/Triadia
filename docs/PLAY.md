@@ -106,7 +106,7 @@ capture → stop and asserts the IR hash is unchanged (Play never mutates IR).
 - `play/start` accepts `perfOverlay: true` (UI checkbox, default on): the
   generated `PlayTweaks` autoload draws a top-left label with fps, frame
   time, draw calls and static memory, refreshing every second and printing
-  `TRIADIA_PERF:fps=..:frame_ms=..:draw_calls=..:mem_mb=..` to the Play log.
+  `TRIADIA_PERF:fps=..:frame_ms=..:draw_calls=..:triangles=..:texture_mb=..:entities=..:mem_mb=..` to the Play log.
 - `play/start` accepts `recordReplay: true` (UI checkbox): the autoload writes
   JSONL input events (key / mouse button / joypad button / joypad motion with
   physics frame) to `.triadia/play/replay.jsonl`, flushed per event so crashes

@@ -20,6 +20,7 @@
     type ViewportStats
   } from '../lib/viewport-three';
   import { viewportBridge } from '../lib/viewport-bridge';
+  import { profiler } from '../lib/profiler.svelte';
   import {
     GRAPHICS_BUDGETS,
     type AxisLock,
@@ -41,7 +42,7 @@
   let aiNavGrid = $state<Record<string, unknown> | null>(null);
   let aiGridKey = '';
 
-  let stats = $state<ViewportStats>({ fps: 0, drawCalls: 0, renderedTriangles: 0, instances: 0 });
+  let stats = $state<ViewportStats>({ fps: 0, frameMs: 0, drawCalls: 0, renderedTriangles: 0, instances: 0 });
   let sceneStats = $state({ triangles: 0, lights: 0, meshes: 0, entities: 0 });
   let readout = $state<DragReadout | null>(null);
   let snapBadge = $state<SnapBadge | null>(null);
@@ -344,6 +345,12 @@
         },
         onStats: (s) => {
           stats = s;
+          profiler.runtime.fps = s.fps;
+          profiler.runtime.frameMs = s.frameMs;
+          profiler.runtime.drawCalls = s.drawCalls;
+          profiler.runtime.triangles = s.renderedTriangles;
+          profiler.runtime.entities = sceneStats.entities;
+          profiler.runtime.instances = s.instances;
         },
         onMarquee: (r) => {
           marquee = r;

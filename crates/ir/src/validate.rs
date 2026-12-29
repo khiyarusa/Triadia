@@ -827,6 +827,7 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
     issues.extend(crate::procedural::validate_procgen(project));
     issues.extend(crate::localisation::validate_localisation(project));
     issues.extend(crate::touch::validate_touch(project));
+    issues.extend(crate::profiler::validate_profiler(project));
 
     // Behaviors must target an existing node (or a prefab template node for
     // cards that propagate to prefab instances).
