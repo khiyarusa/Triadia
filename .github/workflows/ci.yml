@@ -133,6 +133,19 @@ jobs:
         run: cargo run -p app-shell --example export_slice -- windows dist/export-windows
       - name: Export Android test APK
         run: cargo run -p app-shell --example export_slice -- android dist/export-android
+      - name: Verify Android APK artifact (signature, manifest, ABI, hash)
+        run: |
+          set -e
+          APK=$(find dist/export-android -name '*.apk' | head -1)
+          test -n "$APK"
+          echo "APK=$APK"
+          ls -l "$APK"
+          sha256sum "$APK"
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          BT="$SDK/build-tools/36.1.0"
+          "$BT/apksigner" verify --verbose --print-certs "$APK"
+          "$BT/aapt2" dump badging "$APK" | head -n 14
+          unzip -l "$APK" | grep -E 'AndroidManifest.xml|classes.dex|lib/arm64-v8a' | head -n 12
       - name: Export FPS template Windows build
         run: cargo run -p app-shell --example export_slice -- fps-windows dist/export-fps-windows
       - name: Export FPS template Android APK

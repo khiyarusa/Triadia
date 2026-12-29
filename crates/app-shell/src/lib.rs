@@ -7,3 +7,4 @@ pub mod projects;
 pub mod server;
 
 pub mod agent_chat;
+pub mod android_wizard;

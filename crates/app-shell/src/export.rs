@@ -200,7 +200,7 @@ pub fn sanitize_file_name(name: &str) -> String {
     }
 }
 
-fn templates_dir() -> PathBuf {
+pub fn templates_dir() -> PathBuf {
     if let Ok(p) = std::env::var("TRIADIA_TEMPLATES_DIR") {
         return PathBuf::from(p);
     }
@@ -624,6 +624,7 @@ fn export_presets_cfg(
     project: &Project,
     icon_res: &str,
     _android_keystore: Option<&Path>,
+    export_format: &str,
 ) -> String {
     let win = &project.settings.export.windows;
     let android = &project.settings.export.android;
@@ -684,10 +685,16 @@ fn export_presets_cfg(
     out.push_str("[preset.1]\n\n");
     out.push_str("name=\"Android\"\nplatform=\"Android\"\nrunnable=true\nadvanced_options=false\ndedicated_server=false\ncustom_features=\"\"\nexport_filter=\"all_resources\"\ninclude_filter=\"\"\nexclude_filter=\"\"\nexport_path=\"\"\nencryption_include_filters=\"\"\nencryption_exclude_filters=\"\"\nencrypt_pck=false\nencrypt_directory=false\nscript_export_mode=2\n\n");
     out.push_str("[preset.1.options]\n\n");
-    out.push_str("custom_template/debug=\"\"\ncustom_template/release=\"\"\ngradle_build/use_gradle_build=false\n");
-    out.push_str(
-        "gradle_build/export_format=0\ngradle_build/min_sdk=\"\"\ngradle_build/target_sdk=\"\"\n",
-    );
+    let aab = export_format.eq_ignore_ascii_case("aab");
+    out.push_str("custom_template/debug=\"\"\ncustom_template/release=\"\"\n");
+    out.push_str(&format!(
+        "gradle_build/use_gradle_build={}\n",
+        if aab { "true" } else { "false" }
+    ));
+    out.push_str(&format!(
+        "gradle_build/export_format={}\ngradle_build/min_sdk=\"\"\ngradle_build/target_sdk=\"\"\n",
+        if aab { 1 } else { 0 }
+    ));
     out.push_str("architectures/armeabi-v7a=false\narchitectures/arm64-v8a=true\narchitectures/x86=false\narchitectures/x86_64=false\n");
     out.push_str(&format!(
         "version/code={}\n",
@@ -714,8 +721,22 @@ fn export_presets_cfg(
     out.push_str(&format!("screen/support_small=true\nscreen/support_normal=true\nscreen/support_large=true\nscreen/support_xlarge=true\nscreen/orientation={orientation}\n"));
     out.push_str("user_data_backup/allow=false\n");
     out.push_str("command_line/extra_args=\"\"\napk_expansion/use_pack=false\napk_expansion/license_key=\"\"\n");
-    out.push_str("permissions/internet=false\npermissions/access_network_state=false\npermissions/access_wifi_state=false\n");
-    out.push_str("permissions/record_audio=false\npermissions/camera=false\npermissions/read_external_storage=false\npermissions/write_external_storage=false\n");
+    let perms = ir::android::android_permission_flags(project);
+    for key in [
+        "internet",
+        "access_network_state",
+        "access_wifi_state",
+        "record_audio",
+        "camera",
+        "read_external_storage",
+        "write_external_storage",
+        "vibrate",
+    ] {
+        out.push_str(&format!(
+            "permissions/{key}={}\n",
+            perms.get(key).copied().unwrap_or(false)
+        ));
+    }
     out.push_str("input_devices/pointing/android/enable_long_press_as_right_click=false\ninput_devices/pointing/android/enable_pan_and_scale_gestures=true\n");
     out
 }
@@ -1086,6 +1107,59 @@ fn verify_windows_artifact(
     ))
 }
 
+fn verify_aab_artifact(
+    sdk: &Path,
+    jdk: &Path,
+    aab: &Path,
+    package_id: &str,
+    version: &str,
+) -> Result<(String, String), ExportError> {
+    let _ = (sdk, jdk);
+    let bytes = fs::read(aab).map_err(|e| {
+        ExportError::new(
+            "EXPORT_VERIFY_FAILED",
+            format!("خواندن AAB برای بررسی ممکن نشد: {e}"),
+            format!("Could not read the AAB for verification: {e}"),
+            "دوباره خروجی بگیر.",
+            "Export again.",
+        )
+    })?;
+    let files =
+        asset_pipeline::zip::extract_zip_files(&bytes, 400 * 1024 * 1024).map_err(|_| {
+            ExportError::new(
+                "APK_VERIFY_FAILED",
+                "فایل AAB یک آرشیو ZIP سالم نیست.",
+                "The AAB file is not a valid ZIP archive.",
+                "خروجی را دوباره بساز و مطمئن شو Gradle build کامل است.",
+                "Rebuild and make sure the Gradle build completed.",
+            )
+        })?;
+    let names: Vec<&str> = files.iter().map(|(n, _)| n.as_str()).collect();
+    let has_manifest = names.iter().any(|n| n.ends_with("AndroidManifest.xml"));
+    let has_bundle = names.iter().any(|n| n == &"BundleConfig.pb");
+    let has_signed = names.iter().any(|n| {
+        n.starts_with("META-INF/")
+            && (n.ends_with(".RSA") || n.ends_with(".DSA") || n.ends_with(".EC"))
+    });
+    if !has_manifest || !has_bundle || !has_signed {
+        return Err(ExportError::new(
+            "APK_VERIFY_FAILED",
+            format!("ساختار AAB کامل نیست (manifest={has_manifest}، bundle={has_bundle}، امضا={has_signed})."),
+            format!("AAB structure is incomplete (manifest={has_manifest}, bundle={has_bundle}, signed={has_signed})."),
+            "Gradle build و کلید امضا را بررسی کن و دوباره Export بگیر.",
+            "Check the Gradle build and signing key, then export again.",
+        ));
+    }
+    Ok((
+        format!(
+            "AAB تأیید شد (بستهٔ {package_id} نسخهٔ {version}، AndroidManifest و BundleConfig.pb و امضا داخل آرشیو موجوده)؛ AAB مستقیم نصب نمی‌شه و برای آپلود در فروشگاه (Play) است؛ خروجی AAB روی دستگاه/شبیه‌ساز تست نشده.",
+        ),
+        format!(
+            "AAB verified (package {package_id} version {version}; AndroidManifest, BundleConfig.pb and signature entries present); AAB is for Play store upload and is not directly installable; AAB was not device/emulator tested.",
+        ),
+    ))
+}
+
 fn verify_android_artifact(
     sdk: &Path,
     jdk: &Path,
@@ -1281,10 +1355,12 @@ fn read_log_tail(path: &Path, max_lines: usize) -> Vec<String> {
     lines[start..].to_vec()
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_export_job(
     project: &Project,
     project_dir: &Path,
     target: &str,
+    export_format: &str,
     job_id: &str,
     state: &Arc<Mutex<ExportState>>,
     cancel: &Arc<AtomicBool>,
@@ -1296,6 +1372,7 @@ fn run_export_job(
         project,
         project_dir,
         target,
+        export_format,
         job_id,
         &work_dir,
         state,
@@ -1313,6 +1390,7 @@ fn run_export_job_inner(
     project: &Project,
     project_dir: &Path,
     target: &str,
+    export_format: &str,
     job_id: &str,
     work_dir: &Path,
     state: &Arc<Mutex<ExportState>>,
@@ -1440,17 +1518,35 @@ fn run_export_job_inner(
             "PATH".into(),
             format!("{}/bin:{old_path}", jdk.to_string_lossy()),
         ));
-        artifact_path = dist_dir.join(format!("{build_name}-test.apk"));
-        godot_cmd
-            .args(["--headless", "--path"])
-            .arg(&project_copy)
-            .args(["--export-debug", "Android"])
-            .arg(&artifact_path);
+        let aab = export_format.eq_ignore_ascii_case("aab");
+        artifact_path = if aab {
+            dist_dir.join(format!("{build_name}.aab"))
+        } else {
+            dist_dir.join(format!("{build_name}-test.apk"))
+        };
+        godot_cmd.args(["--headless", "--path"]).arg(&project_copy);
+        if aab {
+            godot_cmd
+                .args(["--export-release", "Android"])
+                .arg(&artifact_path);
+        } else {
+            godot_cmd
+                .args(["--export-debug", "Android"])
+                .arg(&artifact_path);
+        }
         log_line(
             state,
             "info",
-            "SDK اندروید، JDK ۱۷ و کلید تست تأیید شدن؛ خروجی APK آزمایشی شروع شد.",
-            "Android SDK, JDK 17 and test keystore verified; building test APK…",
+            if aab {
+                "SDK اندروید، JDK ۱۷ و کلید تست تأیید شدن؛ خروجی AAB (برای فروشگاه، غیرقابل نصب مستقیم) شروع شد."
+            } else {
+                "SDK اندروید، JDK ۱۷ و کلید تست تأیید شدن؛ خروجی APK آزمایشی شروع شد."
+            },
+            if aab {
+                "Android SDK, JDK 17 and test keystore verified; building AAB (store upload, not directly installable)…"
+            } else {
+                "Android SDK, JDK 17 and test keystore verified; building test APK…"
+            },
         );
     } else {
         artifact_path = dist_dir.join(format!("{build_name}.exe"));
@@ -1469,7 +1565,12 @@ fn run_export_job_inner(
     for (k, v) in &extra_env {
         godot_cmd.env(k, v);
     }
-    let presets = export_presets_cfg(project, &icon_res, android_keystore.as_deref());
+    let presets = export_presets_cfg(
+        project,
+        &icon_res,
+        android_keystore.as_deref(),
+        export_format,
+    );
     write_text_if_changed(&project_copy.join("export_presets.cfg"), presets.as_bytes());
     write_export_docs(
         project,
@@ -1500,6 +1601,22 @@ fn run_export_job_inner(
         } else {
             "Check the 4.8 templates are installed and disk space is free."
         };
+        if target == "android" {
+            let raw = format!(
+                "{} {}",
+                tail.join(" "),
+                fs::read_to_string(&godot_log_path).unwrap_or_default()
+            );
+            if let Some(failure) = ir::android::classify_android_failure(&raw) {
+                return Err(ExportError::new(
+                    &failure.code,
+                    format!("{} (کد گودو {code})", failure.title_fa),
+                    format!("{} (Godot code {code})", failure.title_en),
+                    failure.fix_fa,
+                    failure.fix_en,
+                ));
+            }
+        }
         return Err(ExportError::new(
             "EXPORT_GODOT_FAILED",
             format!("خروجی گودو با کد {code} شکست خورد؛ لاگ خروجی رو ببین."),
@@ -1544,13 +1661,23 @@ fn run_export_job_inner(
                 "Try again.",
             )
         })?;
-        verify_android_artifact(
-            sdk,
-            jdk,
-            &artifact_path,
-            &preset.package_id,
-            &preset.version,
-        )?
+        if export_format.eq_ignore_ascii_case("aab") {
+            verify_aab_artifact(
+                sdk,
+                jdk,
+                &artifact_path,
+                &preset.package_id,
+                &preset.version,
+            )?
+        } else {
+            verify_android_artifact(
+                sdk,
+                jdk,
+                &artifact_path,
+                &preset.package_id,
+                &preset.version,
+            )?
+        }
     } else {
         verify_windows_artifact(&artifact_path, product_name, &preset.version)?
     };
@@ -1807,6 +1934,15 @@ fn build_export_result(
 }
 
 pub fn start_export_job(project: Project, project_dir: PathBuf, target: &str) -> ExportJob {
+    start_export_job_with_format(project, project_dir, target, "apk")
+}
+
+pub fn start_export_job_with_format(
+    project: Project,
+    project_dir: PathBuf,
+    target: &str,
+    format: &str,
+) -> ExportJob {
     let state = Arc::new(Mutex::new(ExportState {
         status: "running".into(),
         ..Default::default()
@@ -1824,11 +1960,18 @@ pub fn start_export_job(project: Project, project_dir: PathBuf, target: &str) ->
         pid: pid.clone(),
     };
     let target_owned = target.to_string();
+    let format_owned = if format.eq_ignore_ascii_case("aab") {
+        "aab"
+    } else {
+        "apk"
+    }
+    .to_string();
     thread::spawn(move || {
         let result = run_export_job(
             &project,
             &project_dir,
             &target_owned,
+            &format_owned,
             &job_id,
             &state,
             &cancel,
@@ -1940,7 +2083,7 @@ mod tests {
         project.settings.export.android.version = "1.2.3".into();
         project.settings.export.android.orientation = "portrait".into();
         let ks = Path::new("/tmp/debug.keystore");
-        let cfg = export_presets_cfg(&project, "res://icon.png", Some(ks));
+        let cfg = export_presets_cfg(&project, "res://icon.png", Some(ks), "apk");
         assert!(cfg.starts_with("; Generated by Triadia from IR"));
         assert!(cfg.contains("name=\"Windows Desktop\""));
         assert!(cfg.contains("binary_format/embed_pck=false"));
@@ -1956,7 +2099,7 @@ mod tests {
         assert!(cfg.contains("permissions/internet=false"));
         assert_eq!(
             cfg,
-            export_presets_cfg(&project, "res://icon.png", Some(ks))
+            export_presets_cfg(&project, "res://icon.png", Some(ks), "apk")
         );
     }
 
@@ -2060,8 +2203,8 @@ mod tests_extra {
     #[test]
     fn presets_cfg_is_deterministic_and_honest() {
         let p = test_project();
-        let a = export_presets_cfg(&p, "res://icon.png", None);
-        let b = export_presets_cfg(&p, "res://icon.png", None);
+        let a = export_presets_cfg(&p, "res://icon.png", None, "apk");
+        let b = export_presets_cfg(&p, "res://icon.png", None, "apk");
         assert_eq!(a, b);
         assert!(a.contains("name=\"Windows Desktop\""));
         assert!(a.contains("binary_format/embed_pck=false"));
@@ -2135,5 +2278,25 @@ mod tests_extra {
         assert_eq!(err.code, "EXPORT_VERIFY_FAILED");
         assert!(!err.message_fa.is_empty() && !err.message_en.is_empty());
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn android_presets_minimise_permissions_and_switch_apk_aab_format() {
+        let mut p = ir::slice_project("proj-s38-cfg", "اندروید", "Android");
+        p.touch = ir::touch::build_touch_preset(&p, "joystick_buttons", "auto", false);
+        let apk = export_presets_cfg(&p, "res://icon.png", None, "apk");
+        assert!(apk.contains("permissions/internet=false"));
+        assert!(apk.contains("permissions/camera=false"));
+        assert!(apk.contains("permissions/record_audio=false"));
+        assert!(apk.contains("permissions/vibrate=false"));
+        assert!(apk.contains("gradle_build/use_gradle_build=false"));
+        assert!(apk.contains("gradle_build/export_format=0"));
+        let aab = export_presets_cfg(&p, "res://icon.png", None, "aab");
+        assert!(aab.contains("gradle_build/use_gradle_build=true"));
+        assert!(aab.contains("gradle_build/export_format=1"));
+        p.touch.haptics = true;
+        let vib = export_presets_cfg(&p, "res://icon.png", None, "apk");
+        assert!(vib.contains("permissions/vibrate=true"));
+        assert!(vib.contains("permissions/internet=false"));
     }
 }

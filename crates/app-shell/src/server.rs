@@ -6513,6 +6513,45 @@ fn handle(mut request: Request, state: &AppState) {
             return;
         }
 
+        if method == Method::Get && action == "android/wizard" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let report = crate::android_wizard::wizard_report(&project);
+                    log_event("info", "android.wizard", &[("id", &id)]);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "wizard": report,
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "android/classify-log" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                    );
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let log = body.get("log").and_then(|v| v.as_str()).unwrap_or("");
+            respond_json(request, 200, &crate::android_wizard::classify_log(log));
+            return;
+        }
+
         if method == Method::Post && action == "export/start" {
             let raw = match read_body(&mut request) {
                 Ok(b) => b,
@@ -6532,6 +6571,19 @@ fn handle(mut request: Request, state: &AppState) {
                     request,
                     400,
                     &json!({"error": {"code": "EXPORT_BAD_TARGET", "messageFa": "هدف خروجی باید windows یا android باشه.", "messageEn": "Export target must be windows or android."}}),
+                );
+                return;
+            }
+            let export_format = body
+                .get("format")
+                .and_then(|v| v.as_str())
+                .unwrap_or(if target == "android" { "apk" } else { "" })
+                .to_ascii_lowercase();
+            if target == "android" && export_format != "apk" && export_format != "aab" {
+                respond_json(
+                    request,
+                    400,
+                    &json!({"error": {"code": "EXPORT_BAD_FORMAT", "messageFa": "فرمت خروجی اندروید باید apk یا aab باشه.", "messageEn": "Android export format must be apk or aab."}}),
                 );
                 return;
             }
@@ -6580,7 +6632,12 @@ fn handle(mut request: Request, state: &AppState) {
                 );
                 return;
             }
-            let job = crate::export::start_export_job(project, project_dir, &target);
+            let job = crate::export::start_export_job_with_format(
+                project,
+                project_dir,
+                &target,
+                &export_format,
+            );
             let snap = crate::export::snapshot(&job);
             {
                 let mut map = state.exports.lock().unwrap();

@@ -401,13 +401,19 @@ export const api = {
     id: string,
     target: 'windows' | 'android',
     actor?: unknown,
-    confirmed = false
+    confirmed = false,
+    format?: 'apk' | 'aab'
   ) =>
     post<{ job: ExportSnapshot }>(`/api/projects/${id}/export/start`, {
       target,
       actor,
-      confirmed
+      confirmed,
+      format
     }),
+  androidWizard: (id: string) =>
+    request<{ wizard: Record<string, any>; hash: string }>(`/api/projects/${id}/android/wizard`),
+  androidClassifyLog: (id: string, log: string) =>
+    post<Record<string, any>>(`/api/projects/${id}/android/classify-log`, { log }),
   exportStatus: (id: string) =>
     request<{ job: ExportSnapshot | null; last: Record<string, unknown> | null }>(
       `/api/projects/${id}/export/status`

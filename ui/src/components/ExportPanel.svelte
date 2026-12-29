@@ -47,7 +47,11 @@
   let job = $state<ExportSnapshot | null>(null);
   let lastWindows = $state<Record<string, unknown> | null>(null);
   let lastAndroid = $state<Record<string, unknown> | null>(null);
-  let pending = $state<{ target: 'windows' | 'android'; messageFa: string; messageEn: string } | null>(null);
+  let pending = $state<{ target: 'windows' | 'android'; format: 'apk' | 'aab'; messageFa: string; messageEn: string } | null>(null);
+  let wizard = $state<any>(null);
+  let wizardError = $state('');
+  let wizardLoading = $state(false);
+  let showCatalogue = $state(false);
   let busyStart = $state(false);
   let timer: ReturnType<typeof setInterval> | null = null;
 
@@ -133,11 +137,11 @@
     timer = setInterval(() => void pollOnce(), 700);
   }
 
-  async function startExport(target: 'windows' | 'android', confirmed = false) {
+  async function startExport(target: 'windows' | 'android', confirmed = false, format: 'apk' | 'aab' = 'apk') {
     if (!editor.projectId || busyStart) return;
     busyStart = true;
     try {
-      const res = await api.exportStart(editor.projectId, target, { kind: 'user' }, confirmed);
+      const res = await api.exportStart(editor.projectId, target, { kind: 'user' }, confirmed, target === 'android' ? format : undefined);
       job = res.job;
       pending = null;
       startPoll();
@@ -145,6 +149,7 @@
       if (e instanceof ApiError && e.busError?.code === 'CONFIRMATION_REQUIRED') {
         pending = {
           target,
+          format,
           messageFa: e.busError.messageFa,
           messageEn: e.busError.messageEn
         };
@@ -154,6 +159,24 @@
     } finally {
       busyStart = false;
     }
+  }
+
+  async function loadWizard() {
+    if (!editor.projectId || wizardLoading) return;
+    wizardLoading = true;
+    wizardError = '';
+    try {
+      const res = await api.androidWizard(editor.projectId);
+      wizard = res.wizard;
+    } catch (e) {
+      wizardError = errText(e);
+    } finally {
+      wizardLoading = false;
+    }
+  }
+
+  function wizFaLoc(): boolean {
+    return i18n.locale === 'fa';
   }
 
   async function cancelExport() {
@@ -174,7 +197,16 @@
 
   onMount(() => {
     void pollOnce();
+    void loadWizard();
     return () => stopPoll();
+  });
+
+  $effect(() => {
+    const h = editor.hash;
+    const pid = editor.projectId;
+    void h;
+    if (!pid) return;
+    void loadWizard();
   });
 </script>
 
@@ -249,6 +281,88 @@
     {/if}
   </section>
 
+  <section class="play-section" data-android-wizard>
+    <div class="row-actions">
+      <h4>{t('export.wizardTitle')}</h4>
+      <button class="mini" data-wizard-check disabled={wizardLoading} onclick={loadWizard}>{t('export.wizardCheck')}</button>
+    </div>
+    {#if wizardError}<p class="warn-line">{wizardError}</p>{/if}
+    {#if wizard}
+      <div class="wizard-overall" class:ok={wizard.readyForApk} data-wizard-ready={String(wizard.readyForApk)}>
+        <strong>{wizard.readyForApk ? t('export.wizardReady') : t('export.wizardNotReady')}</strong>
+        {#if !wizard.readyForApk}<span class="muted tiny">{t('export.wizardNotReadyHint')}</span>{/if}
+      </div>
+      <div class="wiz-checks">
+        {#each wizard.checks as check}
+          <div class="wiz-check" class:ok={check.ok} data-wizard-check-item={check.id}>
+            <span class="dot" class:ok={check.ok}></span>
+            <div>
+              <strong>{i18n.locale === 'fa' ? check.messageFa : check.messageEn}</strong>
+              <div class="muted tiny num" dir="ltr">{check.expected}{check.detected ? ' · ' + check.detected : ''}</div>
+              {#if !check.ok}
+                <p class="warn-line">{i18n.locale === 'fa' ? check.fixFa : check.fixEn}</p>
+              {/if}
+            </div>
+          </div>
+        {/each}
+      </div>
+      <div class="wiz-grid">
+        <div>
+          <strong>{t('export.wizardIdentity')}</strong>
+          <p class="small" class:bad={!wizard.identity.packageOk}>
+            <span dir="ltr">{wizard.identity.packageId}</span> — {wizard.identity.packageOk ? t('export.wizardPackageOk') : (i18n.locale === 'fa' ? wizard.identity.packageMessageFa : wizard.identity.packageMessageEn)}
+          </p>
+          {#if !wizard.identity.packageOk}
+            <p class="muted tiny">{t('export.wizardSuggested')}: <span dir="ltr">{wizard.identity.suggestedPackageId}</span></p>
+          {/if}
+          <p class="small">
+            {wizard.identity.versionName} · versionCode {wizard.identity.versionCode} · {wizard.identity.versionOk ? t('export.wizardPackageOk') : (i18n.locale === 'fa' ? wizard.identity.versionMessageFa : wizard.identity.versionMessageEn)}
+          </p>
+        </div>
+        <div>
+          <strong>{t('export.wizardRenderer')}</strong>
+          <p class="small">{wizard.identity.renderer.rendererLabel} · {wizard.identity.renderer.preset}</p>
+          <p class="muted tiny">{i18n.locale === 'fa' ? wizard.identity.renderer.reasonFa : wizard.identity.renderer.reasonEn}</p>
+        </div>
+        <div>
+          <strong>{t('export.wizardPermissions')}</strong>
+          {#if wizard.permissions.length === 0}
+            <p class="small">{t('export.wizardNoPermissions')}</p>
+          {:else}
+            {#each wizard.permissions as perm}
+              <p class="small"><span class="pill">{perm.id}</span> {i18n.locale === 'fa' ? perm.reasonFa : perm.reasonEn}</p>
+            {/each}
+          {/if}
+          <p class="muted tiny">{t('export.wizardPermissionsNote')}</p>
+        </div>
+        <div>
+          <strong>{t('export.wizardKeystore')}</strong>
+          <span class="pill" data-wizard-keystore-mode>{wizard.keystore.mode}</span>
+          <p class="warn-line">{i18n.locale === 'fa' ? wizard.keystore.backupWarningFa : wizard.keystore.backupWarningEn}</p>
+          <ol class="wiz-steps">
+            {#each (i18n.locale === 'fa' ? wizard.keystore.stepsFa : wizard.keystore.stepsEn) as step}
+              <li>{step}</li>
+            {/each}
+          </ol>
+        </div>
+      </div>
+      {#if wizard.budget}
+        <p class="small" data-wizard-budget={wizard.budget.overall}>
+          {t('export.wizardBudget')}: <span class="pill" class:bad={wizard.budget.overall === 'red'} class:warn={wizard.budget.overall === 'amber'}>{wizard.budget.overall}</span>
+          {#if wizard.budget.red > 0}<span class="warn-line">{t('export.wizardBudgetWarn')}</span>{/if}
+        </p>
+      {/if}
+      <button class="mini" data-wizard-catalogue onclick={() => (showCatalogue = !showCatalogue)}>{t('export.wizardCatalogue')}</button>
+      {#if showCatalogue}
+        <ul class="wiz-catalogue">
+          {#each wizard.failureCatalogue as failure}
+            <li><strong>{i18n.locale === 'fa' ? failure.titleFa : failure.titleEn}</strong> — {i18n.locale === 'fa' ? failure.fixFa : failure.fixEn}</li>
+          {/each}
+        </ul>
+      {/if}
+    {/if}
+  </section>
+
   <section class="play-section">
     <h4>{t('export.oneClick')}</h4>
     <div class="export-actions">
@@ -260,6 +374,10 @@
         ⬇ {t('export.android')}
       </button>
       <p class="muted tiny">{t('export.androidHint')}</p>
+      <button class="mini" data-export-aab disabled={busyStart || job?.status === 'running'} onclick={() => startExport('android', false, 'aab')}>
+        ⬇ {t('export.aab')}
+      </button>
+      <p class="muted tiny">{t('export.aabHint')}</p>
     </div>
     <p class="muted tiny">{t('export.templatesNote')}</p>
     {#if pending}
@@ -267,7 +385,7 @@
         <p class="small">{i18n.locale === 'fa' ? pending.messageFa : pending.messageEn}</p>
         <div class="row-actions">
           <button class="mini ghost" onclick={() => (pending = null)}>{t('common.cancel')}</button>
-          <button class="mini primary" data-export-confirm-yes onclick={() => startExport(pending!.target, true)}>
+          <button class="mini primary" data-export-confirm-yes onclick={() => startExport(pending!.target, true, pending!.format)}>
             {t('common.confirm')}
           </button>
         </div>
@@ -535,4 +653,15 @@
     font-size: 9.5px;
     margin: 2px 0;
   }
+  .wizard-overall { display: flex; flex-direction: column; gap: 3px; padding: 7px 8px; border-radius: 8px; border: 1px solid rgba(255,183,3,0.5); background: rgba(255,183,3,0.08); margin-bottom: 6px; }
+  .wizard-overall.ok { border-color: rgba(77,212,198,0.5); background: rgba(77,212,198,0.08); }
+  .wiz-checks { display: flex; flex-direction: column; gap: 5px; margin-bottom: 6px; }
+  .wiz-check { display: flex; gap: 6px; align-items: flex-start; }
+  .wiz-check .dot { width: 9px; height: 9px; border-radius: 50%; background: #ffb703; margin-top: 4px; }
+  .wiz-check .dot.ok { background: #4dd4c6; }
+  .wiz-grid { display: grid; grid-template-columns: 1fr; gap: 7px; }
+  .wiz-grid > div { border: 1px solid rgba(255,255,255,0.1); border-radius: 7px; padding: 6px 7px; }
+  .wiz-steps { margin: 4px 0 0; padding-inline-start: 16px; font-size: 10.5px; line-height: 1.5; }
+  .wiz-catalogue { margin: 5px 0 0; padding-inline-start: 16px; font-size: 10.5px; line-height: 1.5; }
+  .bad { color: #ff9c9c; }
 </style>

@@ -7,6 +7,7 @@ pub mod adventure;
 pub mod agent;
 pub mod agent_tools;
 pub mod ai;
+pub mod android;
 pub mod anim;
 pub mod audio;
 pub mod canonical;
@@ -41,6 +42,7 @@ pub use adventure::*;
 pub use agent::*;
 pub use agent_tools::*;
 pub use ai::*;
+pub use android::*;
 pub use audio::*;
 pub use canonical::{
     canonical_json, canonical_json_value, canonical_scene_json, canonicalize_project,
