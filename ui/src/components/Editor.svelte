@@ -49,6 +49,7 @@
   import CutscenePanel from './CutscenePanel.svelte';
   import CoopPanel from './CoopPanel.svelte';
   import ProcgenPanel from './ProcgenPanel.svelte';
+  import LocalisationPanel from './LocalisationPanel.svelte';
   import AgentPanel from './AgentPanel.svelte';
   import { togglePlay } from '../lib/play.svelte';
   import { viewportBridge } from '../lib/viewport-bridge';
@@ -247,6 +248,7 @@
     cutscene: 'cutscene.panel',
     coop: 'coop.panel',
     procgen: 'procedural.panel',
+    localisation: 'loc.panel',
     agent: 'agent.panel'
   };
   const railTabs = [
@@ -275,6 +277,7 @@
     { id: 'cutscene', glyph: '🎬', label: 'cutscene.panel' },
     { id: 'coop', glyph: '👥', label: 'coop.panel' },
     { id: 'procgen', glyph: '🏙', label: 'procedural.panel' },
+    { id: 'localisation', glyph: '🌐', label: 'loc.panel' },
     { id: 'agent', glyph: '✦', label: 'agent.panel' }
   ] as const;
 </script>
@@ -414,6 +417,8 @@
             <CoopPanel />
           {:else if editor.layout.rightTab === 'procgen'}
             <ProcgenPanel />
+          {:else if editor.layout.rightTab === 'localisation'}
+            <LocalisationPanel />
           {:else if editor.layout.rightTab === 'agent'}
             <AgentPanel />
           {:else if editor.layout.rightTab === 'combat'}

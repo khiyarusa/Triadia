@@ -470,6 +470,21 @@ export const api = {
     `/api/registry/audio-preview?id=${encodeURIComponent(id)}`,
   registrySources: () => request<{ sources: RegistrySource[] }>('/api/registry/sources'),
   registryThumbUrl: (id: string) => `/api/registry/thumb?id=${encodeURIComponent(id)}`,
+  localisation: (id: string) => request<Record<string, any>>(`/api/projects/${id}/localisation`),
+  localisationCheck: (
+    id: string,
+    payload: { text: string; locale: string; widthChars?: number; maxLines?: number; maxChars?: number }
+  ) =>
+    post<{ shaping: Record<string, any>; overflow: Record<string, any> }>(
+      `/api/projects/${id}/localisation/check`,
+      payload
+    ),
+  translationsExportUrl: (id: string, format: 'csv' | 'json' = 'csv') =>
+    `/api/projects/${id}/translations/export?format=${format}`,
+  importTranslations: (
+    id: string,
+    payload: { format?: 'csv' | 'json'; content?: string; entries?: unknown[]; actor?: unknown }
+  ) => post<Record<string, any>>(`/api/projects/${id}/translations/import`, payload),
   assetDetails: (id: string) => request<AssetDetails>(`/api/projects/${id}/assets`),
   assetThumbUrl: (id: string, assetId: string) =>
     `/api/projects/${id}/assets/${encodeURIComponent(assetId)}/thumb`,

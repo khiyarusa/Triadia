@@ -3041,6 +3041,243 @@ fn handle(mut request: Request, state: &AppState) {
             return;
         }
 
+        if method == Method::Get && action == "localisation" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let report = ir::localisation::missing_translations_report(&project);
+                    let graphs: Vec<Value> = project
+                        .adventure
+                        .dialogues
+                        .iter()
+                        .map(|t| {
+                            serde_json::to_value(ir::localisation::dialogue_graph_view(t))
+                                .unwrap_or(Value::Null)
+                        })
+                        .collect();
+                    let issues: Vec<_> = ir::validate_project(&project)
+                        .into_iter()
+                        .filter(|i| i.code.starts_with("LOC_"))
+                        .collect();
+                    let string_rows: Vec<Value> = ir::localisation::export_translations(&project)
+                        .into_iter()
+                        .filter(|e| e.source == "strings")
+                        .map(|e| {
+                            let key = e.key.trim_start_matches("strings.");
+                            let shaping_fa = ir::localisation::analyze_shaping(&e.fa, "fa");
+                            let shaping_en = ir::localisation::analyze_shaping(&e.en, "en");
+                            let box_spec = ir::localisation::BoxSpec {
+                                width_chars: 28,
+                                max_lines: 2,
+                                max_chars: 90,
+                            };
+                            json!({
+                                "key": key,
+                                "fa": e.fa,
+                                "en": e.en,
+                                "shapingFa": shaping_fa,
+                                "shapingEn": shaping_en,
+                                "overflowFa": ir::localisation::check_overflow(&e.fa, &box_spec),
+                                "overflowEn": ir::localisation::check_overflow(&e.en, &box_spec),
+                            })
+                        })
+                        .collect();
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "report": report,
+                            "dialogues": graphs,
+                            "adventure": project.adventure,
+                            "strings": project.strings,
+                            "stringRows": string_rows,
+                            "variables": project.state_ui.variables,
+                            "issues": issues,
+                            "box": ir::localisation::BoxSpec::default(),
+                            "choiceBox": {
+                                "widthChars": ir::localisation::DEFAULT_CHOICE_WIDTH_CHARS,
+                                "maxLines": ir::localisation::DEFAULT_CHOICE_LINES,
+                            },
+                            "formats": ["csv", "json"],
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "localisation/check" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                    );
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let text = body.get("text").and_then(|v| v.as_str()).unwrap_or("");
+            let locale = body.get("locale").and_then(|v| v.as_str()).unwrap_or("fa");
+            let width_chars = body
+                .get("widthChars")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(ir::localisation::DEFAULT_BOX_WIDTH_CHARS as u64)
+                .clamp(1, 200) as u32;
+            let max_lines = body
+                .get("maxLines")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(ir::localisation::DEFAULT_BOX_LINES as u64)
+                .clamp(1, 40) as u32;
+            let max_chars = body
+                .get("maxChars")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0)
+                .clamp(0, 10000) as u32;
+            let shaping = ir::localisation::analyze_shaping(text, locale);
+            let overflow = ir::localisation::check_overflow(
+                text,
+                &ir::localisation::BoxSpec {
+                    width_chars,
+                    max_lines,
+                    max_chars,
+                },
+            );
+            respond_json(
+                request,
+                200,
+                &json!({"shaping": shaping, "overflow": overflow}),
+            );
+            return;
+        }
+
+        if method == Method::Get && action == "translations/export" {
+            let q = parse_query(&url);
+            let format = q.get("format").map(|s| s.as_str()).unwrap_or("csv");
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    if format == "json" {
+                        let body = ir::localisation::export_translations_json(&project);
+                        respond_bytes(
+                            request,
+                            200,
+                            body.into_bytes(),
+                            "application/json; charset=utf-8",
+                            Some("translations.json"),
+                        );
+                    } else {
+                        let body = ir::localisation::export_translations_csv(&project);
+                        respond_bytes(
+                            request,
+                            200,
+                            body.into_bytes(),
+                            "text/csv; charset=utf-8",
+                            Some("translations.csv"),
+                        );
+                    }
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "translations/import" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                    );
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let entries: Vec<ir::localisation::TranslationEntry> = if let Some(content) =
+                body.get("content").and_then(|v| v.as_str())
+            {
+                let format = body.get("format").and_then(|v| v.as_str()).unwrap_or("csv");
+                match ir::localisation::parse_translations(format, content) {
+                    Ok(e) => e,
+                    Err(err) => {
+                        respond_json(
+                            request,
+                            422,
+                            &json!({"error": {"code": "LOC_PARSE", "messageFa": format!("فایل ترجمه خوانده نشد: {err}"), "messageEn": format!("Could not parse the translation file: {err}"), "suggestionFa": "ستون‌های key,fa,en را در CSV یا entries را در JSON چک کن.", "suggestionEn": "Check the CSV key,fa,en columns or JSON entries."}}),
+                        );
+                        return;
+                    }
+                }
+            } else if let Some(arr) = body.get("entries") {
+                match serde_json::from_value::<Vec<ir::localisation::TranslationEntry>>(arr.clone())
+                {
+                    Ok(e) => e,
+                    Err(err) => {
+                        respond_json(
+                            request,
+                            422,
+                            &json!({"error": {"code": "LOC_PARSE", "messageFa": format!("لیست ترجمه‌ها معتبر نیست: {err}"), "messageEn": format!("The translation entries are invalid: {err}")}}),
+                        );
+                        return;
+                    }
+                }
+            } else {
+                respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "LOC_PARSE", "messageFa": "محتوا یا لیست ترجمه‌ها لازمه.", "messageEn": "Translation content or entries are required."}}),
+                );
+                return;
+            };
+            let actor: Actor = body
+                .get("actor")
+                .cloned()
+                .and_then(|v| serde_json::from_value(v).ok())
+                .unwrap_or_else(Actor::user);
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => match bus.apply(actor, Command::ImportTranslations { entries }, true) {
+                    Ok(outcome) => {
+                        if let Err(e) = state.store.save(bus.project()) {
+                            respond_json(request, 500, &json!({"error": e}));
+                            return;
+                        }
+                        let report = ir::localisation::missing_translations_report(bus.project());
+                        log_event(
+                            "info",
+                            "translations.import",
+                            &[("id", &id), ("hash", &outcome.hash)],
+                        );
+                        respond_json(
+                            request,
+                            200,
+                            &json!({
+                                "outcome": outcome,
+                                "hash": outcome.hash,
+                                "report": report,
+                                "issues": ir::validate_project(bus.project())
+                                    .into_iter()
+                                    .filter(|i| i.code.starts_with("LOC_"))
+                                    .collect::<Vec<_>>(),
+                                "dialogueCount": bus.project().adventure.dialogues.len(),
+                            }),
+                        );
+                    }
+                    Err(err) => respond_bus_error(request, &err),
+                },
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
         if method == Method::Get && action == "adventure" {
             let mut buses = state.buses.lock().unwrap();
             match ensure_bus(state, &mut buses, &id) {

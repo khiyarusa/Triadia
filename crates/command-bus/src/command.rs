@@ -8,6 +8,7 @@ use ir::combat::CombatConfig;
 use ir::coop::CoopConfig;
 use ir::cutscene::CutsceneConfig;
 use ir::fps::FpsConfig;
+use ir::localisation::TranslationEntry;
 use ir::platformer::PlatformerConfig;
 use ir::procedural::{ProcGenConfig, ProcParams};
 use ir::racing::RacingConfig;
@@ -486,6 +487,14 @@ pub enum Command {
         scene_index: usize,
         scene: Scene,
         procedural: ProcGenConfig,
+    },
+    // ---- Stage 35 dialogue localisation, string table and translations ----
+    ImportTranslations {
+        entries: Vec<TranslationEntry>,
+    },
+    RestoreTranslationsSnapshot {
+        strings: BTreeMap<String, BTreeMap<String, String>>,
+        adventure: ir::adventure::AdventureConfig,
     },
     // ---- Stage 30 agent chat, plan and checklist ----
     SetAgentConfig {
@@ -1001,6 +1010,8 @@ impl Command {
             Command::SetProcBatchLocked { .. } => "setProcBatchLocked",
             Command::DeleteProcBatch { .. } => "deleteProcBatch",
             Command::RestoreProcGenSnapshot { .. } => "restoreProcGenSnapshot",
+            Command::ImportTranslations { .. } => "importTranslations",
+            Command::RestoreTranslationsSnapshot { .. } => "restoreTranslationsSnapshot",
             Command::SetAgentConfig { .. } => "setAgentConfig",
             Command::SaveAgentPlan { .. } => "saveAgentPlan",
             Command::UpdateAgentPlan { .. } => "updateAgentPlan",
@@ -1103,6 +1114,7 @@ impl Command {
                 | Command::RestoreCoopTemplateSnapshot { .. }
                 | Command::RestoreCoopConvertSnapshot { .. }
                 | Command::RestoreProcGenSnapshot { .. }
+                | Command::RestoreTranslationsSnapshot { .. }
         )
     }
 

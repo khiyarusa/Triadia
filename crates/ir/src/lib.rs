@@ -21,6 +21,7 @@ pub mod graphics;
 pub mod level;
 pub mod licence;
 pub mod lighting;
+pub mod localisation;
 pub mod materials;
 pub mod migrate;
 pub mod platformer;
@@ -53,6 +54,7 @@ pub use graphics::*;
 pub use level::*;
 pub use licence::{classify_licence, is_blocked_licence, LicenceVerdict};
 pub use lighting::*;
+pub use localisation::*;
 pub use materials::*;
 pub use migrate::{
     migrate_and_parse_value, migrate_value, parse_and_validate, parse_project_bytes,

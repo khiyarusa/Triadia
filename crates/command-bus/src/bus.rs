@@ -3258,6 +3258,28 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
             project.procedural = procedural.clone();
             Ok(Vec::new())
         }
+        Command::ImportTranslations { entries } => {
+            let old_strings = project.strings.clone();
+            let old_adventure = project.adventure.clone();
+            ir::localisation::apply_translations(project, entries).map_err(|e| {
+                BusError::new(
+                    "LOC_IMPORT_INVALID",
+                    format!("وارد کردن فایل ترجمه ممکن نشد: {e}"),
+                    format!("Translation import failed: {e}"),
+                    "کلیدها و ستون‌های fa/en فایل ترجمه را بررسی کن.",
+                    "Check the translation file keys and fa/en columns.",
+                )
+            })?;
+            Ok(vec![Command::RestoreTranslationsSnapshot {
+                strings: old_strings,
+                adventure: old_adventure,
+            }])
+        }
+        Command::RestoreTranslationsSnapshot { strings, adventure } => {
+            project.strings = strings.clone();
+            project.adventure = adventure.clone();
+            Ok(Vec::new())
+        }
         Command::SetCutsceneConfig { cutscene } => {
             let old = std::mem::replace(&mut project.cutscene, cutscene.clone());
             Ok(vec![Command::SetCutsceneConfig { cutscene: old }])

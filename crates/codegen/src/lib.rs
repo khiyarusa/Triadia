@@ -15,6 +15,7 @@ pub mod character_script;
 pub mod combat_script;
 pub mod coop_script;
 pub mod cutscene_script;
+pub mod dialogue_resource;
 pub mod fps_script;
 pub mod gdscript;
 pub mod godot;
@@ -772,6 +773,22 @@ pub fn generate_project(
             crate::procgen_script::procgen_runtime_script().into_bytes(),
         );
     }
+    if !project.adventure.dialogues.is_empty() {
+        files.insert(
+            "scripts/dialogue_graph.gd".into(),
+            crate::dialogue_resource::dialogue_graph_script().into_bytes(),
+        );
+        for tree in &project.adventure.dialogues {
+            let name = format!(
+                "dialogues/{}.tres",
+                crate::dialogue_resource::safe_dialogue_filename(&tree.id)
+            );
+            files.insert(
+                name,
+                crate::dialogue_resource::dialogue_resource_tres(tree).into_bytes(),
+            );
+        }
+    }
 
     // Clean stale scene/asset files so regenerating from scratch matches.
     let scenes_dir = out_dir.join("scenes");
@@ -1215,6 +1232,35 @@ pub fn generate_project(
             "onlineMultiplayer": project.coop.online_multiplayer,
             "stats": coop_stats,
             "dropoutPreservesRemaining": coop_drop_before == coop_drop_after,
+        });
+    }
+    if !project.adventure.dialogues.is_empty() {
+        let resources: Vec<serde_json::Value> = project
+            .adventure
+            .dialogues
+            .iter()
+            .map(|t| {
+                serde_json::json!({
+                    "treeId": t.id,
+                    "path": format!("res://dialogues/{}.tres", crate::dialogue_resource::safe_dialogue_filename(&t.id)),
+                    "lineCount": t.lines.len(),
+                    "nameFa": t.name_fa,
+                    "nameEn": t.name_en,
+                })
+            })
+            .collect();
+        let report = ir::localisation::missing_translations_report(project);
+        mapping_json["localisation"] = serde_json::json!({
+            "format": ir::localisation::TRANSLATION_FORMAT,
+            "defaultLocale": "fa",
+            "locales": ir::localisation::LOCALES,
+            "dialogueScript": "res://scripts/dialogue_graph.gd",
+            "dialogueResources": resources,
+            "stringCountFa": project.strings.get("fa").map(|m| m.len()).unwrap_or(0),
+            "stringCountEn": project.strings.get("en").map(|m| m.len()).unwrap_or(0),
+            "missingTranslations": report.missing.len(),
+            "boxWidthChars": ir::localisation::DEFAULT_BOX_WIDTH_CHARS,
+            "boxMaxLines": ir::localisation::DEFAULT_BOX_LINES,
         });
     }
     if project.procedural.is_active() {
