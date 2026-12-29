@@ -2072,7 +2072,23 @@ pub fn catalogue() -> Vec<ToolSpec> {
             caps_fa: "سقف گره/نمونه/مثلث پریست فعال رعایت می‌شه؛ دسته‌های قفل‌شده حفظ می‌شن.".into(),
             caps_en: "Active preset node/instance/triangle caps are enforced; locked batches are preserved.".into(),
         },
-
+        ToolSpec {
+            id: "install_plugin".into(),
+            name_fa: "نصب افزونهٔ امن".into(),
+            name_en: "Install sandboxed plugin".into(),
+            summary_fa: "افزونهٔ نمونه یا پیشنهادی رو با تأیید کاربر در فهرست پروژه نصب می‌کند؛ منبع، مجوز، هش SHA-256 و اجازه‌ها ثبت می‌شوند و افزونه فقط از راه Command Bus به صحنه دست می‌زند.".into(),
+            summary_en: "Installs a built-in or proposed plugin into the project registry after user confirmation, recording source, licence, SHA-256 hash and granted permissions; plugins reach the scene only through the Command Bus.".into(),
+            inputs: vec![
+                input("pluginId", "string", true, "شناسهٔ افزونه", "Plugin id"),
+                input("grantedPermissions", "string[]", false, "اجازه‌های داده‌شده (زیرمجموعهٔ مانیفست)", "Granted permissions (subset of manifest)"),
+            ],
+            outputs: vec!["plugin".into(), "sha256".into(), "permissions".into(), "diff".into(), "undo".into()],
+            cost_estimate_tokens: 24,
+            confirmation: ConfirmationClass::Download,
+            command_kinds: vec!["setPlugins".into()],
+            caps_fa: "فقط افزونه‌های اعلام‌شده با مجوز شناخته‌شده؛ بدون کد بومی، فایل یا شبکه؛ اجرای محدود به ۲٬۰۰۰ گام و ۱۲۰ میلی‌ثانیه.".into(),
+            caps_en: "Only declared plugins with a known licence; no native code, file or network access; runs capped at 2,000 steps and 120 ms.".into(),
+        },
     ]
 }
 

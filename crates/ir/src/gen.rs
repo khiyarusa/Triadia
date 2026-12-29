@@ -269,6 +269,7 @@ pub fn project_strategy() -> impl Strategy<Value = Project> {
                 agent: Default::default(),
                 procedural: Default::default(),
                 touch: Default::default(),
+                plugins: Default::default(),
             }
         })
 }

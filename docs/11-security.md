@@ -221,3 +221,13 @@ and bombs, malformed assets, prompt-injection fixtures, confirmation
 bypass and cap-splitting, secret leakage into logs/exports/agent context,
 template hash mismatch, permission creep in exports, and offline behaviour.
 A failing security test blocks release at any stage.
+
+## 14. Plugin sandbox (stage 41)
+
+Plugins are data-only programs interpreted by `crates/plugin-sandbox`; they
+cannot run native code or touch files/network and may only request
+allowlisted Command Bus scene tools with declared, user-granted permissions
+(revocable per plugin), SHA-256 content verification and step/time/memory/
+kill-switch limits. Threat model and mitigations are documented in
+`docs/PLUGINS.md`; fuzzed permission-escape and runaway/kill-switch tests
+live in `crates/plugin-sandbox/tests/sandbox_tests.rs` and run in CI.

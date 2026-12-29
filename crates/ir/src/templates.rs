@@ -562,6 +562,7 @@ pub fn slice_project(id: &str, name_fa: &str, name_en: &str) -> Project {
         agent: Default::default(),
         procedural: Default::default(),
         touch: Default::default(),
+        plugins: Default::default(),
     }
 }
 
@@ -608,6 +609,7 @@ pub fn blank_project(id: &str, name_fa: &str, name_en: &str) -> Project {
         agent: Default::default(),
         procedural: Default::default(),
         touch: Default::default(),
+        plugins: Default::default(),
     }
 }
 

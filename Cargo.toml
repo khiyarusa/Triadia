@@ -6,6 +6,7 @@ members = [
   "crates/codegen",
   "crates/asset-pipeline",
   "crates/agent-tools",
+  "crates/plugin-sandbox",
   "crates/app-shell",
 ]
 exclude = ["fuzz"]

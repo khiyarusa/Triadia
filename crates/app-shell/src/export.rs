@@ -1060,6 +1060,35 @@ fn write_export_docs(
         ir::PRODUCT_NAME, env!("CARGO_PKG_VERSION"), target, build_name, version
     );
     let licence_text = format!("{}{}", licence_report_text(&report), engine_note);
+    let plugin_tweaks = plugin_sandbox::collect_export_tweaks(project);
+    let plugin_credit_line = plugin_tweaks
+        .get("creditsLine")
+        .cloned()
+        .unwrap_or_default();
+    let plugin_note_fa = plugin_tweaks
+        .get("shareNoteFa")
+        .cloned()
+        .unwrap_or_default();
+    let plugin_note_en = plugin_tweaks
+        .get("shareNoteEn")
+        .cloned()
+        .unwrap_or_default();
+    let plugin_block_fa = if plugin_credit_line.is_empty() && plugin_note_fa.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "\n\n## Plugin tweaks\n{}\n{}",
+            plugin_note_fa, plugin_credit_line
+        )
+    };
+    let plugin_block_en = if plugin_credit_line.is_empty() && plugin_note_en.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "\n\n## Plugin tweaks\n{}\n{}",
+            plugin_note_en, plugin_credit_line
+        )
+    };
     fs::write(&txt_path, &licence_text).map_err(|e| {
         ExportError::new(
             "EXPORT_LICENCE_WRITE",
@@ -1121,7 +1150,7 @@ fn write_export_docs(
     let controls_fa = "کنترل‌ها: WASD یا کلیدهای جهت‌دار برای حرکت، Space برای پرش، Shift برای دویدن، R برای شروع دوباره. لمس: دکمه‌های روی صفحه.";
     let controls_en = "Controls: WASD or arrow keys to move, Space to jump, Shift to run, R to restart. Touch: on-screen buttons.";
     let header_fa = format!(
-        "{} — خروجی {} نسخهٔ {} (ساخت {})\n{}\n\n{}\n\n{}\n\n{}",
+        "{} — خروجی {} نسخهٔ {} (ساخت {})\n{}\n\n{}\n\n{}\n\n{}{}",
         project.name_fa,
         target,
         version,
@@ -1129,10 +1158,11 @@ fn write_export_docs(
         honesty_fa,
         save_fa,
         controls_fa,
-        licence_text
+        licence_text,
+        plugin_block_fa
     );
     let header_en = format!(
-        "{} — {} build version {} (build {})\n{}\n\n{}\n\n{}\n\n{}",
+        "{} — {} build version {} (build {})\n{}\n\n{}\n\n{}\n\n{}{}",
         project.name_en,
         target,
         version,
@@ -1140,14 +1170,16 @@ fn write_export_docs(
         honesty_en,
         save_en,
         controls_en,
-        licence_text
+        licence_text,
+        plugin_block_en
     );
     let _ = fs::write(out_dir.join("README-fa.txt"), header_fa);
     let _ = fs::write(out_dir.join("README-en.txt"), header_en);
     let _ = fs::write(out_dir.join("CREDITS.txt"), format!(
-        "{} {}\nGodot Engine 4.8-stable (MIT)\nVazirmatn font (OFL-1.1)\nCreator corner: {}\n\n{}\n",
+        "{} {}\nGodot Engine 4.8-stable (MIT)\nVazirmatn font (OFL-1.1)\nCreator corner: {}\n{}\n\n{}\n",
         build_name, version,
         project.meta.creator_corner.get("name").map(|s| s.as_str()).unwrap_or("Amin"),
+        if plugin_credit_line.is_empty() { String::new() } else { format!("Plugin tweak: {plugin_credit_line}") },
         licence_report_text(&report)
     ));
     log_line(
@@ -2028,6 +2060,7 @@ fn build_export_result(
     verification_en: &str,
     state: &Arc<Mutex<ExportState>>,
 ) -> Result<ExportResult, ExportError> {
+    let plugin_tweaks = plugin_sandbox::collect_export_tweaks(project);
     let preset = if target == "android" {
         &project.settings.export.android
     } else {
@@ -2131,6 +2164,7 @@ fn build_export_result(
         "packageFormat": package_format,
         "rendererGuidance": ir::pc::pc_renderer_guidance(project.settings.preset),
         "saveLocations": ir::pc::save_locations(build_name),
+        "pluginTweaks": plugin_tweaks.clone(),
         "files": files.iter().map(|f| serde_json::json!({"name": f.name, "bytes": f.bytes, "sha256": f.sha256})).collect::<Vec<_>>(),
     });
     let _ = fs::write(
@@ -2252,6 +2286,7 @@ fn build_export_result(
         "packageFormat": result.package_format,
         "shareFa": result.share_fa,
         "shareEn": result.share_en,
+        "pluginTweaks": plugin_tweaks,
     });
     let _ = fs::write(
         &report_json_path,

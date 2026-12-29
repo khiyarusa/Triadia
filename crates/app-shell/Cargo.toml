@@ -10,6 +10,7 @@ command-bus = { path = "../command-bus" }
 codegen = { path = "../codegen" }
 asset-pipeline = { path = "../asset-pipeline" }
 agent-tools = { path = "../agent-tools" }
+plugin-sandbox = { path = "../plugin-sandbox" }
 serde.workspace = true
 serde_json.workspace = true
 base64.workspace = true

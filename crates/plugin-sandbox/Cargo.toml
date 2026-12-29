@@ -1,0 +1,15 @@
+[package]
+name = "plugin-sandbox"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ir = { path = "../ir" }
+command-bus = { path = "../command-bus" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true

@@ -252,6 +252,132 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
         ));
     }
 
+    if old.plugins != new.plugins {
+        let old_records: BTreeMap<&str, &ir::plugin::PluginRecord> = old
+            .plugins
+            .installed
+            .iter()
+            .map(|p| (p.manifest.id.as_str(), p))
+            .collect();
+        let new_records: BTreeMap<&str, &ir::plugin::PluginRecord> = new
+            .plugins
+            .installed
+            .iter()
+            .map(|p| (p.manifest.id.as_str(), p))
+            .collect();
+        let mut installed: Vec<&ir::plugin::PluginRecord> = Vec::new();
+        let mut removed: Vec<&ir::plugin::PluginRecord> = Vec::new();
+        let mut changed: Vec<&ir::plugin::PluginRecord> = Vec::new();
+        for (id, rec) in &new_records {
+            match old_records.get(id) {
+                None => installed.push(rec),
+                Some(prev) if prev != rec => changed.push(rec),
+                _ => {}
+            }
+        }
+        for (id, rec) in &old_records {
+            if !new_records.contains_key(id) {
+                removed.push(rec);
+            }
+        }
+        if !installed.is_empty() {
+            human_fa.push(format!(
+                "{} افزونه نصب می‌شه: {}",
+                fa_number(installed.len()),
+                installed
+                    .iter()
+                    .map(|p| p.manifest.name_fa.clone())
+                    .collect::<Vec<_>>()
+                    .join("، ")
+            ));
+            human_en.push(format!(
+                "{} plugin(s) installed: {}",
+                installed.len(),
+                installed
+                    .iter()
+                    .map(|p| p.manifest.name_en.clone())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
+        if !removed.is_empty() {
+            human_fa.push(format!(
+                "{} افزونه حذف می‌شه: {}",
+                fa_number(removed.len()),
+                removed
+                    .iter()
+                    .map(|p| p.manifest.name_fa.clone())
+                    .collect::<Vec<_>>()
+                    .join("، ")
+            ));
+            human_en.push(format!(
+                "{} plugin(s) removed: {}",
+                removed.len(),
+                removed
+                    .iter()
+                    .map(|p| p.manifest.name_en.clone())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
+        if !changed.is_empty() {
+            let revoked = changed.iter().filter(|p| !p.enabled).count();
+            human_fa.push(if revoked == changed.len() {
+                format!(
+                    "اجازهٔ {} افزونه لغو و غیرفعال می‌شه: {}",
+                    fa_number(revoked),
+                    changed
+                        .iter()
+                        .map(|p| p.manifest.name_fa.clone())
+                        .collect::<Vec<_>>()
+                        .join("، ")
+                )
+            } else {
+                format!(
+                    "{} افزونه به‌روز یا تنظیم می‌شه: {}",
+                    fa_number(changed.len()),
+                    changed
+                        .iter()
+                        .map(|p| p.manifest.name_fa.clone())
+                        .collect::<Vec<_>>()
+                        .join("، ")
+                )
+            });
+            human_en.push(if revoked == changed.len() {
+                format!(
+                    "Permissions revoked and {} plugin(s) disabled: {}",
+                    revoked,
+                    changed
+                        .iter()
+                        .map(|p| p.manifest.name_en.clone())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
+            } else {
+                format!(
+                    "{} plugin(s) updated or reconfigured: {}",
+                    changed.len(),
+                    changed
+                        .iter()
+                        .map(|p| p.manifest.name_en.clone())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
+            });
+            for rec in changed {
+                changed_fields.push(FieldChange {
+                    target_id: rec.manifest.id.clone(),
+                    target_name: rec.manifest.name_en.clone(),
+                    field: "plugin".into(),
+                    old: json_val(&old_records.get(rec.manifest.id.as_str()).map(|p| p.enabled)),
+                    new: json_val(&Some(rec.enabled)),
+                    label_fa: "وضعیت افزونه".into(),
+                    label_en: "Plugin state".into(),
+                });
+            }
+        }
+    }
+
     for (id, new_node) in &new_nodes {
         let Some(old_node) = old_nodes.get(id) else {
             continue;

@@ -493,6 +493,13 @@ export const api = {
     post<Record<string, any>>('/api/bundles/import', { contentBase64 }),
   storageReport: () => request<Record<string, any>>('/api/storage/report'),
   cleanupStorage: () => post<Record<string, any>>('/api/storage/cleanup', {}),
+  plugins: (id: string) => request<Record<string, any>>(`/api/projects/${id}/plugins`),
+  pluginPreview: (id: string, payload: Record<string, unknown>) =>
+    post<Record<string, any>>(`/api/projects/${id}/plugins/preview`, payload),
+  pluginApply: (id: string, payload: Record<string, unknown>) =>
+    post<Record<string, any>>(`/api/projects/${id}/plugins/apply`, payload),
+  pluginRun: (id: string, payload: { pluginId: string; entryId: string; preview?: boolean }) =>
+    post<Record<string, any>>(`/api/projects/${id}/plugins/run`, payload),
   profiler: (id: string, query: Record<string, string | number> = {}) => {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(query)) qs.set(k, String(v));

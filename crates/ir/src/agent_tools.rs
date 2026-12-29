@@ -1388,7 +1388,7 @@ pub fn commands_tier(command_kinds: &[String]) -> &'static str {
         {
             tier = "destructive";
         }
-        if kind == "installAsset" {
+        if kind == "installAsset" || kind == "setPlugins" {
             tier = "download_install";
         }
     }

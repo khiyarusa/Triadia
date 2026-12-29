@@ -27,6 +27,7 @@ pub mod materials;
 pub mod migrate;
 pub mod pc;
 pub mod platformer;
+pub mod plugin;
 pub mod procedural;
 pub mod profiler;
 pub mod racing;
@@ -67,6 +68,7 @@ pub use migrate::{
 };
 pub use pc::*;
 pub use platformer::*;
+pub use plugin::*;
 pub use procedural::*;
 pub use profiler::*;
 pub use racing::*;

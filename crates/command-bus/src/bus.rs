@@ -460,12 +460,25 @@ impl Transaction {
             licence_summary: self
                 .commands
                 .iter()
-                .filter_map(|c| match c {
-                    Command::InstallAsset { asset } => Some(format!(
+                .flat_map(|c| match c {
+                    Command::InstallAsset { asset } => vec![format!(
                         "{} · {} · {} · {}",
                         asset.id, asset.source_url, asset.licence, asset.hash
-                    )),
-                    _ => None,
+                    )],
+                    Command::SetPlugins { plugins } => plugins
+                        .installed
+                        .iter()
+                        .map(|p| {
+                            format!(
+                                "{} · {} · {} · {}",
+                                p.manifest.id,
+                                p.manifest.source_url,
+                                p.manifest.licence,
+                                p.sha256
+                            )
+                        })
+                        .collect(),
+                    _ => Vec::new(),
                 })
                 .collect(),
             source: self
@@ -473,6 +486,11 @@ impl Transaction {
                 .iter()
                 .find_map(|c| match c {
                     Command::InstallAsset { asset } => Some(asset.source_url.clone()),
+                    Command::SetPlugins { plugins } => plugins
+                        .installed
+                        .iter()
+                        .find(|p| p.installed_by != "revoke")
+                        .map(|p| p.manifest.source_url.clone()),
                     _ => None,
                 })
                 .unwrap_or_default(),
@@ -481,6 +499,11 @@ impl Transaction {
                 .iter()
                 .find_map(|c| match c {
                     Command::InstallAsset { asset } => Some(asset.licence.clone()),
+                    Command::SetPlugins { plugins } => plugins
+                        .installed
+                        .iter()
+                        .find(|p| p.installed_by != "revoke")
+                        .map(|p| p.manifest.licence.clone()),
                     _ => None,
                 })
                 .unwrap_or_default(),
@@ -489,6 +512,11 @@ impl Transaction {
                 .iter()
                 .find_map(|c| match c {
                     Command::InstallAsset { asset } => Some(asset.hash.clone()),
+                    Command::SetPlugins { plugins } => plugins
+                        .installed
+                        .iter()
+                        .find(|p| p.installed_by != "revoke")
+                        .map(|p| p.sha256.clone()),
                     _ => None,
                 })
                 .unwrap_or_default(),
@@ -2905,6 +2933,13 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
                 project.agent.vision_runs.push(run.clone());
             }
             Ok(vec![Command::SetAgentConfig { agent: old }])
+        }
+        Command::SetPlugins { plugins } => {
+            if let Some(err) = plugins.validate().into_iter().next() {
+                return Err(character_cmd_error(&err.code, &err.message_fa, &err.message_en));
+            }
+            let old = std::mem::replace(&mut project.plugins, plugins.clone());
+            Ok(vec![Command::SetPlugins { plugins: old }])
         }
         Command::RetryAgentStep { plan_id, step_id } => {
             let old = project.agent.clone();

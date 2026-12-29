@@ -538,6 +538,11 @@ pub enum Command {
     SaveVisionRun {
         run: VisionRun,
     },
+    // ---- Stage 41 plugin registry ----
+    /// Install, revoke or update the plugin registry in one undoable transaction.
+    SetPlugins {
+        plugins: ir::plugin::PluginRegistry,
+    },
     InstallAsset {
         asset: AssetRef,
     },
@@ -1026,6 +1031,7 @@ impl Command {
             Command::UpdateAgentProgress { .. } => "updateAgentProgress",
             Command::RetryAgentStep { .. } => "retryAgentStep",
             Command::SaveVisionRun { .. } => "saveVisionRun",
+            Command::SetPlugins { .. } => "setPlugins",
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",
@@ -1154,6 +1160,7 @@ impl Command {
                 subtree >= 3
             }
             Command::GenerateProc { .. } | Command::DeleteProcBatch { .. } => true,
+            Command::SetPlugins { .. } => true,
             Command::ReplaceScene { .. }
             | Command::BulkRematerial { .. }
             | Command::DeleteTerrain { .. }
@@ -1542,6 +1549,10 @@ impl Command {
             Command::SetAgentConfig { .. } => Some((
                 "قراره همهٔ برنامه‌ها و چک‌لیست‌های دستیار یک‌جا عوض بشن. مطمئنی؟".into(),
                 "This replaces all assistant plans and checklist state at once. Are you sure?".into(),
+            )),
+            Command::SetPlugins { .. } => Some((
+                "قراره فهرست افزونه‌ها و اجازه‌هاشون عوض بشه؛ افزونه‌ها فقط از راه Command Bus به صحنه دست می‌زنن. مطمئنی؟".into(),
+                "This changes installed plugins and their permissions; plugins act on the scene only through the Command Bus. Are you sure?".into(),
             )),
             Command::UpdateAgentPlan { .. } => Some((
                 "قراره مراحل برنامهٔ دستیار ویرایش بشن و قبل از اجرا دوباره تأیید لازم دارن. مطمئنی؟".into(),

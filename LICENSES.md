@@ -98,6 +98,7 @@ Android toolchain pins: JDK 17 (Eclipse Temurin 17 LTS); Android SDK platform AP
 | num-traits | 0.2.19 | MIT OR Apache-2.0 | crates.io |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 | crates.io |
 | pin-project-lite | 0.2.19 | Apache-2.0 OR MIT | crates.io |
+| plugin-sandbox | 0.1.0 | MIT | workspace |
 | png | 0.18.1 | MIT OR Apache-2.0 | crates.io |
 | proc-macro-crate | 3.5.0 | MIT OR Apache-2.0 | crates.io |
 | proc-macro2 | 1.0.109 | MIT OR Apache-2.0 | crates.io |

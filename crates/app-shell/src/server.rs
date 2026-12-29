@@ -3433,6 +3433,469 @@ fn handle(mut request: Request, state: &AppState) {
             return;
         }
 
+        if method == Method::Get && action == "plugins" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let registry = project.plugins.clone();
+                    let issues = registry.validate();
+                    let limits = plugin_sandbox::SandboxLimits::default();
+                    let catalog: Vec<Value> = plugin_sandbox::builtin_definitions()
+                        .into_iter()
+                        .map(|(manifest, programs)| {
+                            let sha = plugin_sandbox::definition_sha256(&manifest, &programs);
+                            let mut entry = json!({
+                                "id": manifest.id,
+                                "version": manifest.version,
+                                "nameFa": manifest.name_fa,
+                                "nameEn": manifest.name_en,
+                                "descriptionFa": manifest.description_fa,
+                                "descriptionEn": manifest.description_en,
+                                "author": manifest.author,
+                                "source": manifest.source,
+                                "sourceUrl": manifest.source_url,
+                                "licence": manifest.licence,
+                                "licenceUrl": manifest.licence_url,
+                                "sha256": sha,
+                                "signature": "unsigned",
+                                "permissions": manifest.permissions.iter().map(|p| {
+                                    let (fa, en) = ir::plugin::permission_info(p).unwrap_or(("", ""));
+                                    json!({"id": p, "descriptionFa": fa, "descriptionEn": en})
+                                }).collect::<Vec<_>>(),
+                                "entryPoints": manifest.entry_points,
+                                "installed": registry.record(&manifest.id).is_some(),
+                            });
+                            if let Some(rec) = registry.record(&manifest.id) {
+                                entry["installedHashMatches"] = json!(rec.sha256 == sha);
+                                entry["enabled"] = json!(rec.enabled);
+                                entry["grantedPermissions"] = json!(rec.granted_permissions);
+                            }
+                            entry
+                        })
+                        .collect();
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "schemaVersion": ir::plugin::PLUGIN_SCHEMA_VERSION,
+                            "installed": registry.installed.iter().map(plugin_sandbox::installed_metadata).collect::<Vec<_>>(),
+                            "catalog": catalog,
+                            "permissions": ir::plugin::PLUGIN_PERMISSIONS.iter().map(|p| {
+                                let (fa, en) = ir::plugin::permission_info(p).unwrap_or(("", ""));
+                                json!({"id": p, "descriptionFa": fa, "descriptionEn": en})
+                            }).collect::<Vec<_>>(),
+                            "knownLicences": ir::plugin::PLUGIN_KNOWN_LICENCES,
+                            "entryKinds": ir::plugin::PLUGIN_ENTRY_KINDS,
+                            "missing": registry.missing_notices(&project),
+                            "issues": issues,
+                            "limits": {
+                                "maxSteps": limits.max_steps,
+                                "maxWallMs": limits.max_wall_ms,
+                                "maxMemoryBytes": limits.max_memory_bytes,
+                                "maxOutputs": limits.max_outputs,
+                                "maxOps": ir::plugin::PLUGIN_MAX_OPS,
+                                "maxNesting": ir::plugin::PLUGIN_MAX_NESTING,
+                                "maxEntryPoints": ir::plugin::PLUGIN_MAX_ENTRY_POINTS,
+                            },
+                            "sandbox": {
+                                "runtime": "rust-declarative-interpreter",
+                                "nativeCode": false,
+                                "fileAccess": false,
+                                "networkAccess": false,
+                                "sceneAccess": "command-bus-only",
+                                "signatureNoteFa": "امضای افزونه‌ها فعلاً ثبت نمی‌شه و همه امضای‌نشده (unsigned) علامت می‌خورن؛ هش SHA-256 محتوا قبل از هر اجرا بررسی می‌شه.",
+                                "signatureNoteEn": "Plugin signatures are not issued yet and every plugin is labelled unsigned; the content SHA-256 is verified before every run.",
+                            },
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && (action == "plugins/preview" || action == "plugins/apply") {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                    );
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let op = body
+                .get("action")
+                .and_then(|v| v.as_str())
+                .unwrap_or("install");
+            let plugin_id = body
+                .get("pluginId")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let mut next = project.plugins.clone();
+                    let mut prompt = Value::Null;
+                    let result: Result<(), (u16, Value)> = match op {
+                        "install" => {
+                            let Some((manifest, programs)) = plugin_sandbox::builtin_definitions()
+                                .into_iter()
+                                .find(|(m, _)| m.id == plugin_id)
+                            else {
+                                respond_json(
+                                    request,
+                                    404,
+                                    &json!({"error": {"code": "PLUGIN_UNKNOWN", "messageFa": "این افزونه در فهرست نمونه‌ها نیست.", "messageEn": "This plugin is not in the built-in example catalogue."}}),
+                                );
+                                return;
+                            };
+                            let granted: Vec<String> = body
+                                .get("grantedPermissions")
+                                .and_then(|v| serde_json::from_value::<Vec<String>>(v.clone()).ok())
+                                .unwrap_or_else(|| manifest.permissions.clone());
+                            let record = match plugin_sandbox::install_record(
+                                &manifest,
+                                &programs,
+                                granted,
+                                if body.get("actor").and_then(|a| a.get("kind")).and_then(|v| v.as_str()) == Some("agent") { "agent" } else { "user" },
+                            ) {
+                                Ok(r) => r,
+                                Err(err) => {
+                                    respond_json(
+                                        request,
+                                        422,
+                                        &json!({"error": {"code": err.code, "messageFa": err.message_fa, "messageEn": err.message_en}}),
+                                    );
+                                    return;
+                                }
+                            };
+                            prompt = json!({
+                                "pluginId": record.manifest.id,
+                                "nameFa": record.manifest.name_fa,
+                                "nameEn": record.manifest.name_en,
+                                "version": record.manifest.version,
+                                "licence": record.manifest.licence,
+                                "source": record.manifest.source,
+                                "sourceUrl": record.manifest.source_url,
+                                "sha256": record.sha256,
+                                "signature": record.signature,
+                                "requestedPermissions": record.manifest.permissions.iter().map(|p| {
+                                    let (fa, en) = ir::plugin::permission_info(p).unwrap_or(("", ""));
+                                    json!({"id": p, "descriptionFa": fa, "descriptionEn": en})
+                                }).collect::<Vec<_>>(),
+                                "grantedPermissions": record.granted_permissions,
+                                "entryPoints": record.manifest.entry_points,
+                                "bilingualPromptFa": format!("افزونهٔ «{}» اجازه‌های زیر رو می‌خواد؛ فقط از راه Command Bus با Diff و Undo به صحنه دست می‌زنه.", record.manifest.name_fa),
+                                "bilingualPromptEn": format!("Plugin \"{}\" asks for the permissions below; it reaches the scene only through the Command Bus with Diff and Undo.", record.manifest.name_en),
+                            });
+                            next
+                                .installed
+                                .retain(|r| r.manifest.id != manifest.id);
+                            next.installed.push(record);
+                            Ok(())
+                        }
+                        "enable" | "update_permissions" => {
+                            let Some(rec) = next.record_mut(plugin_id) else {
+                                respond_json(
+                                    request,
+                                    404,
+                                    &json!({"error": {"code": "PLUGIN_NOT_INSTALLED", "messageFa": "این افزونه نصب نیست.", "messageEn": "This plugin is not installed."}}),
+                                );
+                                return;
+                            };
+                            let granted: Vec<String> = body
+                                .get("grantedPermissions")
+                                .and_then(|v| serde_json::from_value::<Vec<String>>(v.clone()).ok())
+                                .unwrap_or_else(|| rec.granted_permissions.clone());
+                            if let Some(bad) = granted.iter().find(|p| !rec.manifest.permissions.contains(p)) {
+                                respond_json(
+                                    request,
+                                    422,
+                                    &json!({"error": {"code": "PLUGIN_PERMISSION_UNDECLARED", "messageFa": format!("اجازهٔ «{bad}» در مانیفست این افزونه اعلام نشده."), "messageEn": format!("Permission \"{bad}\" is not declared in this plugin manifest.")}}),
+                                );
+                                return;
+                            }
+                            rec.granted_permissions = granted;
+                            if op == "enable" {
+                                rec.enabled = true;
+                            }
+                            prompt = json!({
+                                "pluginId": rec.manifest.id,
+                                "nameFa": rec.manifest.name_fa,
+                                "nameEn": rec.manifest.name_en,
+                                "licence": rec.manifest.licence,
+                                "sourceUrl": rec.manifest.source_url,
+                                "sha256": rec.sha256,
+                                "signature": rec.signature,
+                                "grantedPermissions": rec.granted_permissions,
+                                "bilingualPromptFa": format!("اجازه‌های افزونهٔ «{}» به‌روز می‌شه.", rec.manifest.name_fa),
+                                "bilingualPromptEn": format!("Permissions for plugin \"{}\" will be updated.", rec.manifest.name_en),
+                            });
+                            Ok(())
+                        }
+                        "revoke" => {
+                            let Some(rec) = next.record_mut(plugin_id) else {
+                                respond_json(
+                                    request,
+                                    404,
+                                    &json!({"error": {"code": "PLUGIN_NOT_INSTALLED", "messageFa": "این افزونه نصب نیست.", "messageEn": "This plugin is not installed."}}),
+                                );
+                                return;
+                            };
+                            rec.enabled = false;
+                            rec.granted_permissions.clear();
+                            prompt = json!({
+                                "pluginId": rec.manifest.id,
+                                "nameFa": rec.manifest.name_fa,
+                                "nameEn": rec.manifest.name_en,
+                                "sha256": rec.sha256,
+                                "bilingualPromptFa": format!("اجازه‌های افزونهٔ «{}» لغو و غیرفعال می‌شه؛ جسم‌های ساخته‌شدهٔ قبلی سر جاشون می‌مونن.", rec.manifest.name_fa),
+                                "bilingualPromptEn": format!("Permissions for plugin \"{}\" will be revoked and it will be disabled; entities it already created stay in the scene.", rec.manifest.name_en),
+                            });
+                            Ok(())
+                        }
+                        "uninstall" => {
+                            if next.record(plugin_id).is_none() {
+                                respond_json(
+                                    request,
+                                    404,
+                                    &json!({"error": {"code": "PLUGIN_NOT_INSTALLED", "messageFa": "این افزونه نصب نیست.", "messageEn": "This plugin is not installed."}}),
+                                );
+                                return;
+                            }
+                            next.installed.retain(|r| r.manifest.id != plugin_id);
+                            prompt = json!({
+                                "pluginId": plugin_id,
+                                "bilingualPromptFa": "افزونه از فهرست پروژه حذف می‌شه؛ جسم‌های قبلی در صحنه می‌مونن و پروژه سالم باز می‌شه.",
+                                "bilingualPromptEn": "The plugin is removed from the project registry; existing entities stay in the scene and the project still opens safely.",
+                            });
+                            Ok(())
+                        }
+                        other => Err((
+                            422u16,
+                            json!({"error": {"code": "PLUGIN_ACTION", "messageFa": format!("عملیات افزونهٔ «{other}» شناخته نشد."), "messageEn": format!("Plugin action \"{other}\" is not recognised.")}}),
+                        )),
+                    };
+                    if let Err((status, err)) = result {
+                        respond_json(request, status, &err);
+                        return;
+                    }
+                    let cmd = Command::SetPlugins { plugins: next.clone() };
+                    if action == "plugins/preview" {
+                        match bus.preview_transaction(&[cmd]) {
+                            Ok(preview) => respond_json(
+                                request,
+                                200,
+                                &json!({"prompt": prompt, "preview": preview, "hash": bus.project_hash()}),
+                            ),
+                            Err(err) => respond_bus_error(request, &err),
+                        }
+                        return;
+                    }
+                    let confirmed = body.get("confirmed").and_then(|v| v.as_bool()).unwrap_or(false);
+                    let actor: Actor = body
+                        .get("actor")
+                        .cloned()
+                        .and_then(|v| serde_json::from_value(v).ok())
+                        .unwrap_or_else(Actor::user);
+                    if actor.kind == "agent" {
+                        let dir = state.store.project_dir(&id);
+                        if let Err((code, err)) = agent_gate(&dir, bus.project(), "download_install", 24) {
+                            respond_json(request, code, &err);
+                            return;
+                        }
+                        if !confirmed {
+                            log_event("warn", "plugin.agent.confirm", &[("id", &id), ("plugin", plugin_id)]);
+                            respond_json(
+                                request,
+                                409,
+                                &json!({"error": {
+                                    "code": "CONFIRMATION_REQUIRED",
+                                    "tier": "download_install",
+                                    "tool": "install_plugin",
+                                    "cost": 24,
+                                    "messageFa": "نصب یا تغییر افزونه توسط دستیار حتماً باید با تأیید تو باشه. اول مشخصات و اجازه‌های افزونه رو ببین، بعد تأیید کن.",
+                                    "messageEn": "Assistant plugin installs or changes always need your confirmation. Review the manifest and permissions first, then confirm.",
+                                    "prompt": prompt,
+                                }}),
+                            );
+                            return;
+                        }
+                    }
+                    let cmd = Command::SetPlugins { plugins: next };
+                    match bus.apply_batch(actor, vec![cmd], confirmed, None) {
+                        Ok(outcome) => {
+                            if let Err(e) = state.store.save(bus.project()) {
+                                log_event("error", "project.save", &[("id", &id), ("error", &e)]);
+                                respond_json(request, 500, &json!({"error": e}));
+                                return;
+                            }
+                            log_event("info", "plugin.apply", &[("id", &id), ("op", op), ("plugin", plugin_id), ("hash", &outcome.hash)]);
+                            respond_json(
+                                request,
+                                200,
+                                &json!({
+                                    "ok": true,
+                                    "outcome": outcome,
+                                    "prompt": prompt,
+                                    "hash": bus.project_hash(),
+                                    "missing": bus.project().plugins.missing_notices(bus.project()),
+                                }),
+                            );
+                        }
+                        Err(err) => respond_bus_error(request, &err),
+                    }
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "plugins/run" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                    );
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let plugin_id = body.get("pluginId").and_then(|v| v.as_str()).unwrap_or("");
+            let entry_id = body.get("entryId").and_then(|v| v.as_str()).unwrap_or("");
+            let preview_only = body.get("preview").and_then(|v| v.as_bool()).unwrap_or(false);
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let Some(record) = project.plugins.record(plugin_id).cloned() else {
+                        respond_json(
+                            request,
+                            404,
+                            &json!({"error": {"code": "PLUGIN_NOT_INSTALLED", "messageFa": "این افزونه در این پروژه نصب نیست.", "messageEn": "This plugin is not installed in this project."}}),
+                        );
+                        return;
+                    };
+                    if let Some(granted) = body
+                        .get("limits")
+                        .and_then(|v| v.get("maxWallMs"))
+                        .and_then(|v| v.as_u64())
+                    {
+                        let _ = granted;
+                    }
+                    let limits = plugin_sandbox::SandboxLimits::default();
+                    let control = plugin_sandbox::SandboxControl::new();
+                    let res = plugin_sandbox::run_plugin(&record, entry_id, &project, limits, &control);
+                    if res.status != "ok" {
+                        log_event("warn", "plugin.run.failed", &[("id", &id), ("plugin", plugin_id), ("status", &res.status)]);
+                        respond_json(
+                            request,
+                            200,
+                            &json!({
+                                "status": res.status,
+                                "messageFa": res.message_fa,
+                                "messageEn": res.message_en,
+                                "steps": res.steps,
+                                "elapsedMs": res.elapsed_ms,
+                                "memoryBytes": res.memory_bytes,
+                                "outputs": res.outputs,
+                                "panelRows": res.panel_rows,
+                                "exportTweaks": res.export_tweaks,
+                                "hash": bus.project_hash(),
+                                "sceneChanged": false,
+                            }),
+                        );
+                        return;
+                    }
+                    if res.commands.is_empty() {
+                        respond_json(
+                            request,
+                            200,
+                            &json!({
+                                "status": "ok",
+                                "messageFa": res.message_fa,
+                                "messageEn": res.message_en,
+                                "steps": res.steps,
+                                "elapsedMs": res.elapsed_ms,
+                                "memoryBytes": res.memory_bytes,
+                                "outputs": res.outputs,
+                                "panelRows": res.panel_rows,
+                                "exportTweaks": res.export_tweaks,
+                                "hash": bus.project_hash(),
+                                "sceneChanged": false,
+                            }),
+                        );
+                        return;
+                    }
+                    if preview_only {
+                        match bus.preview_transaction(&res.commands) {
+                            Ok(preview) => respond_json(
+                                request,
+                                200,
+                                &json!({
+                                    "status": "ok",
+                                    "preview": preview,
+                                    "panelRows": res.panel_rows,
+                                    "exportTweaks": res.export_tweaks,
+                                    "hash": bus.project_hash(),
+                                    "sceneChanged": false,
+                                }),
+                            ),
+                            Err(err) => respond_bus_error(request, &err),
+                        }
+                        return;
+                    }
+                    let actor = Actor {
+                        kind: "plugin".into(),
+                        tool: Some(format!("{plugin_id}:{entry_id}")),
+                        token_cost: None,
+                    };
+                    match bus.apply_batch(actor, res.commands.clone(), true, None) {
+                        Ok(outcome) => {
+                            if let Err(e) = state.store.save(bus.project()) {
+                                log_event("error", "project.save", &[("id", &id), ("error", &e)]);
+                                respond_json(request, 500, &json!({"error": e}));
+                                return;
+                            }
+                            log_event("info", "plugin.run", &[("id", &id), ("plugin", plugin_id), ("entry", entry_id), ("hash", &outcome.hash)]);
+                            respond_json(
+                                request,
+                                200,
+                                &json!({
+                                    "status": "ok",
+                                    "messageFa": res.message_fa,
+                                    "messageEn": res.message_en,
+                                    "steps": res.steps,
+                                    "elapsedMs": res.elapsed_ms,
+                                    "memoryBytes": res.memory_bytes,
+                                    "outputs": res.outputs,
+                                    "commands": res.commands.len(),
+                                    "panelRows": res.panel_rows,
+                                    "exportTweaks": res.export_tweaks,
+                                    "outcome": outcome,
+                                    "hash": bus.project_hash(),
+                                    "sceneChanged": true,
+                                }),
+                            );
+                        }
+                        Err(err) => respond_bus_error(request, &err),
+                    }
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
         if method == Method::Get && action == "localisation" {
             let mut buses = state.buses.lock().unwrap();
             match ensure_bus(state, &mut buses, &id) {

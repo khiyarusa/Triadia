@@ -99,6 +99,12 @@ pub struct Project {
     /// Stage 36 mobile touch controls preset, layout, safe area and haptics.
     #[serde(default, skip_serializing_if = "TouchConfig::is_default")]
     pub touch: TouchConfig,
+    /// Stage 41 installed plugin registry (manifests, hashes, granted permissions).
+    #[serde(
+        default,
+        skip_serializing_if = "crate::plugin::PluginRegistry::is_default"
+    )]
+    pub plugins: crate::plugin::PluginRegistry,
 }
 
 fn default_created_with() -> String {
@@ -138,6 +144,7 @@ impl Default for Project {
             agent: crate::agent::AgentConfig::default(),
             procedural: ProcGenConfig::default(),
             touch: TouchConfig::default(),
+            plugins: crate::plugin::PluginRegistry::default(),
         }
     }
 }

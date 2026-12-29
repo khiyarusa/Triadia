@@ -1210,3 +1210,19 @@ Locked batches are preserved on regeneration; active preset caps
 (weak 70/45/60k, balanced 180/120/180k, ultra 450/320/500k nodes/instances/
 triangles) are enforced with bilingual warnings; invalid args are rejected
 with `AGENT_TOOL_ARGS` / `AGENT_TOOL_RANGE`, never clamped.
+
+## Stage 41 amendment — sandboxed plugin tool
+
+- `install_plugin` (download tier, confirmation class Download, 24 tokens,
+  `setPlugins` command): input `pluginId` (required) and optional
+  `grantedPermissions` subset of the manifest; installs a built-in example
+  or proposed plugin into the project registry after user confirmation,
+  recording source, licence, SHA-256 content hash and `signature: unsigned`.
+  Agent calls go through `/api/projects/{id}/plugins/apply` and are gated by
+  the stage-32 `download_install` permission tier (off by default); an
+  unconfirmed agent request returns `409 CONFIRMATION_REQUIRED` with the
+  bilingual permission prompt. Plugins themselves are declarative programs
+  run in the Rust sandbox (`crates/plugin-sandbox`): allowlisted scene tools
+  only, no native code/file/network access, step/time/memory/output caps and
+  kill switch; all scene changes go through the Command Bus with Diff, audit
+  and Undo. See `docs/PLUGINS.md`.
