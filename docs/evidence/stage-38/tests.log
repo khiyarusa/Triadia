@@ -1,0 +1,1213 @@
+   Compiling ir v0.1.0 (/home/doppel/Triadia/crates/ir)
+   Compiling command-bus v0.1.0 (/home/doppel/Triadia/crates/command-bus)
+   Compiling codegen v0.1.0 (/home/doppel/Triadia/crates/codegen)
+   Compiling asset-pipeline v0.1.0 (/home/doppel/Triadia/crates/asset-pipeline)
+   Compiling agent-tools v0.1.0 (/home/doppel/Triadia/crates/agent-tools)
+   Compiling app-shell v0.1.0 (/home/doppel/Triadia/crates/app-shell)
+    Finished `test` profile [unoptimized] target(s) in 5m 33s
+     Running unittests src/lib.rs (target/debug/deps/agent_tools-d0d3ad5d8353633e)
+
+running 3 tests
+test tests::catalogue_has_bilingual_names_cost_and_valid_confirmation ... ok
+test tests::install_and_optimize_args_validate_ranges ... ok
+test tests::search_tool_enforces_filters_and_treats_text_as_data ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running unittests src/lib.rs (target/debug/deps/app_shell-4e72e7d192bfc4df)
+
+running 24 tests
+test export::tests::export_presets_carry_ir_settings_and_signing_honesty ... ok
+test export::tests::licence_gate_blocks_missing_provenance_before_export ... ok
+test export::tests::size_reports_explain_dominant_categories ... ok
+test export::tests::templates_check_rejects_missing_and_mismatched_versions ... ok
+test export::tests::version_code_and_sanitize_are_stable ... ok
+test export::tests_extra::android_presets_minimise_permissions_and_switch_apk_aab_format ... ok
+test export::tests_extra::patch_project_godot_applies_target_settings ... ok
+test export::tests_extra::presets_cfg_is_deterministic_and_honest ... ok
+test export::tests_extra::sanitize_and_version_code_are_stable ... ok
+test export::tests_extra::sha256_known_vector ... ok
+test export::tests_extra::windows_artifact_verification_rejects_garbage ... ok
+test export::tests_extra::write_icon_is_deterministic_and_valid_png ... ok
+test logging::tests::redacts_tokens_and_secret_named_fields ... ok
+test parity::tests::bad_or_corrupt_png_is_clean_error ... ok
+test parity::tests::identical_images_have_zero_difference ... ok
+test parity::tests::resized_inputs_are_compared_on_common_grid ... ok
+test parity::tests::very_different_images_need_review ... ok
+test play::tests::crash_messages_are_bilingual ... ok
+test play::tests::log_mapping_maps_script_and_node_paths_to_entities ... ok
+test play::tests::tweak_validation_and_file_roundtrip ... ok
+test projects::tests::blank_project_save_reopen_is_identical ... ok
+test projects::tests::invalid_project_ids_are_rejected ... ok
+test projects::tests::layout_version_written_once ... ok
+test server::tests::health_payload_shape ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.06s
+
+     Running unittests src/main.rs (target/debug/deps/app_shell-2e15f7e6ec8bb6a5)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/smoke.rs (target/debug/deps/smoke-ff7d98a2cba5dd38)
+
+running 1 test
+test app_boots_creates_saves_reopens_and_exits_zero ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.55s
+
+     Running tests/stage08_tests.rs (target/debug/deps/stage08_tests-5025af78f6bf22ee)
+
+running 1 test
+test play_tweak_is_non_persistent_and_parity_errors_are_bilingual ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/stage09_tests.rs (target/debug/deps/stage09_tests-ad6ef690bbe1e5bf)
+
+running 1 test
+test export_gates_confirmation_missing_templates_and_never_mutates_ir ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+
+     Running tests/stage10_tests.rs (target/debug/deps/stage10_tests-584f7905b752d2f3)
+
+running 1 test
+test terrain_http_route_commands_diff_agent_and_undo_exact_hash ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+     Running tests/stage11_tests.rs (target/debug/deps/stage11_tests-55fb4aa43f4a5129)
+
+running 1 test
+test snap_endpoint_and_prefab_agent_flow_through_http ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s
+
+     Running tests/stage12_tests.rs (target/debug/deps/stage12_tests-f86afb6b6c730676)
+
+running 1 test
+test material_presets_library_extract_and_downscale_http ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.38s
+
+     Running tests/stage13_tests.rs (target/debug/deps/stage13_tests-587392a717a12157)
+
+running 1 test
+test lighting_endpoints_and_commands_through_http ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+     Running tests/stage14_tests.rs (target/debug/deps/stage14_tests-a19b35ac81ddaa79)
+
+running 1 test
+test graphics_presets_audit_optimize_agent_and_undo_through_http ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.84s
+
+     Running tests/stage15_tests.rs (target/debug/deps/stage15_tests-2bceae4b30b2ebc5)
+
+running 1 test
+test cards_library_http_cards_rebuild_agent_and_log_mapping ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s
+
+     Running tests/stage16_tests.rs (target/debug/deps/stage16_tests-39edc4bdf59d5095)
+
+running 1 test
+test sentences_catalogue_http_insert_edit_agent_and_errors ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.64s
+
+     Running tests/stage17_tests.rs (target/debug/deps/stage17_tests-6ab8976f6f5c390a)
+
+running 1 test
+test state_ui_http_variables_hud_menus_save_agent_and_codegen ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.93s
+
+     Running tests/stage18_tests.rs (target/debug/deps/stage18_tests-2b3b5d0ec81d38d1)
+
+running 1 test
+test enemy_ai_http_commands_reachability_agent_and_codegen ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.00s
+
+     Running tests/stage19_tests.rs (target/debug/deps/stage19_tests-ed06becf064b110b)
+
+running 1 test
+test combat_http_library_balance_commands_agent_and_codegen ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.70s
+
+     Running tests/stage20_tests.rs (target/debug/deps/stage20_tests-0e8d7d0b95a1d18d)
+
+running 1 test
+test animation_library_retarget_and_agent_config_through_http ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+     Running tests/stage21_tests.rs (target/debug/deps/stage21_tests-a987999550217b28)
+
+running 1 test
+test character_library_import_wizard_and_agent_config_through_http ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.67s
+
+     Running tests/stage22_tests.rs (target/debug/deps/stage22_tests-9cfb207a9cde5d50)
+
+running 1 test
+test fps_template_http_library_apply_agent_and_versioning ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.05s
+
+     Running tests/stage23_tests.rs (target/debug/deps/stage23_tests-6a7524b12824bcbc)
+
+running 1 test
+test racing_template_http_library_apply_agent_laps_and_undo ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.22s
+
+     Running tests/stage24_tests.rs (target/debug/deps/stage24_tests-636b7521da6ac675)
+
+running 1 test
+test adventure_template_http_library_apply_agent_story_and_undo ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.82s
+
+     Running tests/stage25_tests.rs (target/debug/deps/stage25_tests-67a8c5e34145ebdf)
+
+running 1 test
+test platformer_http_library_apply_agent_reachability_and_undo ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.04s
+
+     Running tests/stage26_tests.rs (target/debug/deps/stage26_tests-92314b5feb6bc31a)
+
+running 1 test
+test vfx_http_library_apply_agent_budget_and_undo ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s
+
+     Running tests/stage27_tests.rs (target/debug/deps/stage27_tests-b1a7b16b1cdbb842)
+
+running 1 test
+test audio_http_library_process_apply_agent_loudness_and_undo ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.74s
+
+     Running tests/stage28_tests.rs (target/debug/deps/stage28_tests-1cc445eee3885a79)
+
+running 1 test
+test cutscene_http_library_template_agent_build_validate_sample_and_undo ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.24s
+
+     Running tests/stage29_tests.rs (target/debug/deps/stage29_tests-32a3aa43041b8358)
+
+running 1 test
+test coop_http_library_template_validate_save_agent_convert_and_undo ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.54s
+
+     Running tests/stage30_tests.rs (target/debug/deps/stage30_tests-2055295588ae8558)
+
+running 2 tests
+test agent_chat_plan_approve_run_pause_cancel_undo_chat_and_restart_persistence ... ok
+test agent_empty_no_key_offline_rate_limited_states_are_bilingual_and_recoverable ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.63s
+
+     Running tests/stage31_tests.rs (target/debug/deps/stage31_tests-0096a7be0cc28294)
+
+running 2 tests
+test scene_tools_http_registry_strict_validation_preview_execute_and_undo ... ok
+test vision_capture_preview_and_golden_room_loop_with_caps ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 56.89s
+
+     Running tests/stage32_tests.rs (target/debug/deps/stage32_tests-5396a220fe2f184c)
+
+running 1 test
+test safety_tiers_budgets_hard_stops_kill_switch_audit_chain_rollback_and_preview_cost ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s
+
+     Running tests/stage33_tests.rs (target/debug/deps/stage33_tests-5faa97671fe80e1d)
+
+running 1 test
+test stage33_library_browse_preview_licence_block_and_agent_tools ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/stage34_tests.rs (target/debug/deps/stage34_tests-9db730820f291056)
+
+running 1 test
+test stage34_procgen_agent_tools_caps_confirmation_determinism_and_undo ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.48s
+
+     Running tests/stage35_tests.rs (target/debug/deps/stage35_tests-f7acd071f514bda6)
+
+running 1 test
+test stage35_localisation_reports_shaping_overflow_export_import_and_undo ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.23s
+
+     Running tests/stage36_tests.rs (target/debug/deps/stage36_tests-dbf1ff11a380dff5)
+
+running 1 test
+test stage36_touch_preview_presets_matrix_warnings_and_command_bus_undo ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/stage37_tests.rs (target/debug/deps/stage37_tests-52650c49d5275d60)
+
+running 1 test
+test stage37_profiler_report_runtime_tolerance_one_click_fix_and_undo ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.54s
+
+     Running tests/stage38_tests.rs (target/debug/deps/stage38_tests-255f228fd8b46b15)
+
+running 1 test
+test stage38_android_wizard_environment_identity_permissions_errors_and_format_gate ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running unittests examples/export_slice.rs (target/debug/examples/export_slice-02177dc7f4b122bd)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/asset_pipeline-cced77baf256516f)
+
+running 1 test
+test audio::stage27_tests::process_audio_normalize_trim_loop_convert_and_clipping ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/pipeline_tests.rs (target/debug/deps/pipeline_tests-603a0774bf0dd907)
+
+running 16 tests
+test audio_and_model_prepare_paths_record_real_metadata ... ok
+test audio_inspection_and_normalisation ... ok
+test budgets_report_and_export_gate_flag_missing_or_oversized_assets ... ok
+test content_addressed_store_dedupes_and_thumbnails_are_deterministic ... ok
+test fuzzed_bytes_error_cleanly_never_panic ... ok
+test glb_binary_round_trip_inspection ... ok
+test gltf_inspects_meshes_materials_rig_animation_and_morphs ... ok
+test gltf_missing_texture_is_flagged_and_broken_files_fail_cleanly ... ok
+test licence_policy_blocks_unknown_and_restrictive_licences ... ok
+test manifest_round_trip_is_byte_identical ... ok
+test prepare_and_store_writes_provenance_manifest_and_cleanup ... ok
+test random_licence_strings_classify_without_panicking ... ok
+test registry_searches_multiple_cc0_sources_and_validates_urls ... ok
+test stage33_registry_filters_synonyms_obligations_checksum_and_bundle_embed ... ok
+test texture_inspection_colour_space_and_resize ... ok
+test zip_extraction_safe_primary_map_and_traversal_rejected ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.70s
+
+     Running unittests src/lib.rs (target/debug/deps/codegen-b61be1b9e7ecab9e)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/codegen_tests.rs (target/debug/deps/codegen_tests-e09e49127fffdc0f)
+
+running 9 tests
+test codegen_is_invariant_to_node_array_order ... ok
+test float_formatting_and_yxz_transform_are_stable ... ok
+test godot_headless_import_and_run_have_zero_errors ... ok
+test golden_rerun_produces_empty_diff ... ok
+test golden_slice_matches_committed_files_byte_for_byte ... ok
+test incremental_cache_regenerates_only_changed_scene ... ok
+test invalid_ir_returns_entity_pathed_bilingual_error ... ok
+test presets_map_to_renderers_and_assets_are_referenced ... ok
+test slice_codegen_is_deterministic_complete_and_disposable ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.64s
+
+     Running tests/stage07_tests.rs (target/debug/deps/stage07_tests-01aeb183377f432b)
+
+running 2 tests
+test headless_playthrough_reaches_goal_with_measured_controller_params ... ok
+test input_map_rebinding_gamepad_layers_and_slice_scripts ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.62s
+
+     Running tests/stage08_tests.rs (target/debug/deps/stage08_tests-694abecee160f2f8)
+
+running 1 test
+test generated_play_scripts_are_sandboxed_and_support_overlay_and_replay ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/stage10_tests.rs (target/debug/deps/stage10_tests-984b8893fb8ee636)
+
+running 2 tests
+test generated_terrain_runs_in_godot_headless_with_mesh_collision_nav_and_scatter ... ok
+test terrain_codegen_is_deterministic_and_maps_presets ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.74s
+
+     Running tests/stage11_tests.rs (target/debug/deps/stage11_tests-7f87b67220ed95d6)
+
+running 2 tests
+test prefab_codegen_is_deterministic_and_equals_expanded_entities ... ok
+test prefab_scene_instantiates_in_godot_headless ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.87s
+
+     Running tests/stage12_tests.rs (target/debug/deps/stage12_tests-65d8cb65f3db966c)
+
+running 2 tests
+test material_scene_imports_and_loads_in_godot_headless ... ok
+test pbr_material_codegen_maps_properties_and_is_deterministic ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.89s
+
+     Running tests/stage13_tests.rs (target/debug/deps/stage13_tests-0334482bfc1950d6)
+
+running 2 tests
+test lighting_codegen_is_deterministic_and_maps_environment ... ok
+test lighting_script_matches_rust_sun_math_in_godot_headless ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.55s
+
+     Running tests/stage14_tests.rs (target/debug/deps/stage14_tests-d524641c91a19681)
+
+running 2 tests
+test generated_settings_menu_loads_and_opens_in_godot_headless_fa_en ... ok
+test presets_emit_distinct_project_settings_and_bilingual_menu_codegen ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.14s
+
+     Running tests/stage15_tests.rs (target/debug/deps/stage15_tests-5ca815d1f91f1999)
+
+running 2 tests
+test card_stack_codegen_is_deterministic_mapped_and_disabled_removes_code ... ok
+test rebuilt_slice_cards_win_headless_godot_playthrough ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.73s
+
+     Running tests/stage16_tests.rs (target/debug/deps/stage16_tests-de63355b2ba1820e)
+
+running 2 tests
+test all_sentence_templates_emit_deterministic_godot_projects ... ok
+test sentence_and_card_edits_compile_to_identical_gdscript_hash ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.85s
+
+     Running tests/stage17_tests.rs (target/debug/deps/stage17_tests-170d3aaba0580ae2)
+
+running 2 tests
+test generated_save_settings_menu_and_hud_work_in_headless_godot ... ok
+test state_ui_codegen_generates_autoloads_and_is_deterministic ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.56s
+
+     Running tests/stage18_tests.rs (target/debug/deps/stage18_tests-46bec6da6b667c7b)
+
+running 4 tests
+test ai_codegen_is_deterministic_and_emits_nav_and_enemy_scripts ... ok
+test ai_difficulty_vars_and_sentence_cards_tune_scene_props ... ok
+test headless_godot_bakes_navmesh_paths_and_enemy_state_cycle ... ok
+test headless_godot_twenty_enemy_soak_and_demo_sequence ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 31.20s
+
+     Running tests/stage19_tests.rs (target/debug/deps/stage19_tests-df5636ac45f33f77)
+
+running 4 tests
+test balance_sheet_matches_combat_pipeline_formula ... ok
+test combat_codegen_is_deterministic_and_emits_runtime_state_cards_and_props ... ok
+test headless_godot_combat_bench_reports_weak_budget_and_accessibility_off ... ok
+test headless_godot_combat_runtime_selftest_matches_rust_math_and_controls ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.95s
+
+     Running tests/stage20_tests.rs (target/debug/deps/stage20_tests-05810283b240ec9c)
+
+running 3 tests
+test anim_codegen_is_deterministic_and_emits_state_machine_runtime ... ok
+test headless_godot_anim_selftest_transitions_events_and_retarget ... ok
+test retro_target_pose_maps_both_rigs_and_reports_missing ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.09s
+
+     Running tests/stage21_tests.rs (target/debug/deps/stage21_tests-ca825856e360a6d8)
+
+running 2 tests
+test character_codegen_is_deterministic_and_instances_imported_model ... ok
+test headless_godot_character_runtime_markers_and_expression_stub ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.23s
+
+     Running tests/stage22_tests.rs (target/debug/deps/stage22_tests-ce0c715979053998)
+
+running 2 tests
+test fps_codegen_is_deterministic_and_emits_runtime_and_mapping ... ok
+test headless_godot_fps_runtime_selftest ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.96s
+
+     Running tests/stage23_tests.rs (target/debug/deps/stage23_tests-0309668571ba8814)
+
+running 2 tests
+test headless_godot_racing_selftest_laps_wrong_way_reset_ai ... ok
+test racing_codegen_is_deterministic_and_emits_vehicle_runtime_mapping ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.72s
+
+     Running tests/stage24_tests.rs (target/debug/deps/stage24_tests-46e22e28726515b6)
+
+running 3 tests
+test adventure_codegen_is_deterministic_and_emits_runtime_mapping ... ok
+test headless_godot_adventure_dialogue_quest_inventory_save_and_rtl ... ok
+test headless_godot_adventure_english_locale_rtl_false_and_markers ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.46s
+
+     Running tests/stage25_tests.rs (target/debug/deps/stage25_tests-74b6ae9af1dcd4c1)
+
+running 3 tests
+test headless_godot_platformer_english_locale_rtl_false_and_markers ... ok
+test headless_godot_platformer_selftest_speedrun_carry_touch_save ... ok
+test platformer_codegen_is_deterministic_and_emits_runtime_mapping ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.25s
+
+     Running tests/stage26_tests.rs (target/debug/deps/stage26_tests-9454004c7320f719)
+
+running 3 tests
+test headless_godot_vfx_ultra_en_full_counts_and_budget ... ok
+test headless_godot_vfx_weak_fa_budget_weather_flash_selftest ... ok
+test vfx_codegen_is_deterministic_and_emits_runtime_mapping ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.43s
+
+     Running tests/stage27_tests.rs (target/debug/deps/stage27_tests-074bd797635e0700)
+
+running 3 tests
+test audio_codegen_is_deterministic_and_emits_runtime_mapping ... ok
+test headless_godot_audio_en_locale_ltr_and_selftest ... ok
+test headless_godot_audio_fa_mixer_spatial_music_duck_footsteps_selftest ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.82s
+
+     Running tests/stage28_tests.rs (target/debug/deps/stage28_tests-0878aa08da985e92)
+
+running 4 tests
+test card_and_sentence_start_cutscene_compiles_to_runtime_call ... ok
+test cutscene_codegen_is_deterministic_and_emits_runtime_mapping ... ok
+test headless_godot_cutscene_en_locale_ltr_selftest ... ok
+test headless_godot_cutscene_fa_timeline_skip_effects_and_accessibility ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.87s
+
+     Running tests/stage29_tests.rs (target/debug/deps/stage29_tests-51c91d8d3350f99f)
+
+running 3 tests
+test coop_codegen_is_deterministic_and_emits_runtime_mapping ... ok
+test headless_godot_coop_en_split_viewports_selftest ... ok
+test headless_godot_coop_fa_shared_rules_dropout_gamepads_and_save ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.29s
+
+     Running tests/stage34_tests.rs (target/debug/deps/stage34_tests-30d17dbee081a0c0)
+
+running 2 tests
+test stage34_codegen_deterministic_multimesh_mapping_and_hidden_instance_nodes ... ok
+test stage34_headless_godot_procgen_builds_multimesh_instances ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.83s
+
+     Running tests/stage35_tests.rs (target/debug/deps/stage35_tests-d7f6930716ee17b9)
+
+running 2 tests
+test stage35_codegen_compiles_dialogue_resources_and_mapping ... ok
+test stage35_headless_godot_loads_dialogue_resources_with_fa_en_and_conditions ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.54s
+
+     Running tests/stage36_tests.rs (target/debug/deps/stage36_tests-a20c1711f74f9d71)
+
+running 2 tests
+test stage36_codegen_deterministic_touch_mapping_and_runtime_script ... ok
+test stage36_headless_godot_touch_multitouch_release_interrupt_and_safe_area ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.55s
+
+     Running tests/stage37_tests.rs (target/debug/deps/stage37_tests-9240db279bba67ff)
+
+running 1 test
+test stage37_instancing_fix_tags_compile_to_multimesh_mapping ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running unittests src/lib.rs (target/debug/deps/command_bus-39dac8e6b7d6094a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/bus_tests.rs (target/debug/deps/bus_tests-4917aecca50ea7c5)
+
+running 20 tests
+test agent_audit_record_persists_with_cost_and_tool ... ok
+test agent_transaction_cancel_is_instant_stop_and_does_not_persist_audit ... ok
+test audit_write_failure_rejects_commit_without_changing_hash ... ok
+test broad_commands_require_confirmation_and_leave_hash_on_reject ... ok
+test broad_delete_requires_confirmation_and_undo_restores_hash ... ok
+test components_and_fields_apply_inverse_exact_hash ... ok
+test continuous_gesture_coalesces_to_one_undo_step ... ok
+test corrupt_command_json_errors_without_panicking ... ok
+test delete_nodes_inverse_restores_exact_hash ... ok
+test diff_matches_actual_changes_with_fa_en_labels ... ok
+test duplicate_reparent_behavior_asset_apply_inverse_exact_hash ... ok
+test every_public_command_apply_inverse_restores_exact_hash ... ok
+test failed_stage_rolls_back_atomically_and_keeps_prior_stage ... ok
+test internal_inverse_commands_are_rejected_from_outside ... ok
+test random_command_sequences_undo_and_redo_exact ... ok
+test rename_apply_inverse_restores_exact_hash ... ok
+test stale_transaction_is_rejected ... ok
+test ten_thousand_commands_apply_and_undo_hash ... ok
+test transaction_cancel_leaves_hash_untouched ... ok
+test undo_depth_cap_bounds_history_and_redo_clears_on_new_commit ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.42s
+
+     Running tests/stage10_tests.rs (target/debug/deps/stage10_tests-06efb13b539421f6)
+
+running 8 tests
+test broad_terrain_commands_need_confirmation_with_bilingual_copy ... ok
+test coalesced_sculpt_strokes_are_one_undo_step ... ok
+test corrupt_terrain_tiles_fail_atomically_with_bilingual_error ... ok
+test internal_terrain_inverse_commands_are_rejected ... ok
+test random_terrain_command_sequences_undo_redo_exact ... ok
+test sculpt_inverse_uses_tile_deltas_not_full_copies ... ok
+test terrain_commands_inverse_restore_exact_hash ... ok
+test terrain_diff_and_budget_delta_are_reported ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.38s
+
+     Running tests/stage11_tests.rs (target/debug/deps/stage11_tests-a0c8b58955c6273a)
+
+running 9 tests
+test align_distribute_exact_and_inverses ... ok
+test array_path_mirror_inverse_exact ... ok
+test delete_prefab_broad_confirmation_and_in_use_error ... ok
+test internal_prefab_commands_rejected_from_outside ... ok
+test prefab_commands_inverse_restore_exact_hash ... ok
+test prefab_update_updates_instances_except_overrides_and_diff_shows_override ... ok
+test random_level_operations_undo_redo_exact ... ok
+test scatter_seeded_reroll_one_undo_and_surface_placement ... ok
+test twenty_thousand_scatter_instances_apply_and_revert_within_budget ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.49s
+
+     Running tests/stage12_tests.rs (target/debug/deps/stage12_tests-95caec61ed741d30)
+
+running 4 tests
+test internal_material_commands_rejected_and_corrupt_override_errors ... ok
+test material_commands_inverse_restore_exact_hash ... ok
+test random_material_ops_undo_redo_exact ... ok
+test update_library_material_updates_linked_except_overrides_and_diff_reports ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.05s
+
+     Running tests/stage13_tests.rs (target/debug/deps/stage13_tests-eca54eba0fbcf967)
+
+running 3 tests
+test lighting_command_errors_are_bilingual ... ok
+test lighting_commands_invert_exactly_and_set_sun ... ok
+test random_lighting_ops_undo_redo_exact ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.05s
+
+     Running tests/stage14_tests.rs (target/debug/deps/stage14_tests-41ce004922c69762)
+
+running 4 tests
+test agent_preset_change_needs_confirmation_and_audits ... ok
+test graphics_commands_invert_exactly_and_keep_scene_hash ... ok
+test preset_switch_diff_and_invalid_advanced_are_bilingual ... ok
+test random_graphics_ops_undo_redo_exact_with_scene_invariant ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.26s
+
+     Running tests/stage15_tests.rs (target/debug/deps/stage15_tests-8aecba4cc7b42aa8)
+
+running 4 tests
+test agent_card_actions_need_confirmation_and_audit ... ok
+test card_commands_invert_exactly_and_keep_scene_nodes_untouched ... ok
+test invalid_card_stacks_rejected_with_bilingual_validation_and_preview_diff ... ok
+test random_card_ops_undo_redo_exact ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.23s
+
+     Running tests/stage16_tests.rs (target/debug/deps/stage16_tests-7af714e00d7f2702)
+
+running 4 tests
+test agent_sentence_compose_needs_confirmation_and_audits ... ok
+test invalid_sentence_slots_are_bilingual_and_atomic ... ok
+test random_sentence_edits_undo_redo_exact ... ok
+test sentence_commands_invert_exactly_and_sync_cards_and_text ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.30s
+
+     Running tests/stage17_tests.rs (target/debug/deps/stage17_tests-cd49bd815b81e337)
+
+running 5 tests
+test agent_state_config_needs_confirmation_and_audits ... ok
+test invalid_state_commands_rejected_atomically_bilingual ... ok
+test random_state_ops_undo_redo_exact ... ok
+test removing_bound_variable_is_rejected_and_removal_confirms ... ok
+test state_commands_invert_exactly ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.51s
+
+     Running tests/stage18_tests.rs (target/debug/deps/stage18_tests-212a78203eb07f04)
+
+running 4 tests
+test agent_ai_actions_confirm_audit_undo_and_cancel_restores_hash ... ok
+test ai_commands_invert_exactly_and_validate_reachability ... ok
+test invalid_ai_commands_are_rejected_atomically_with_bilingual_errors ... ok
+test random_ai_ops_undo_redo_exact ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.60s
+
+     Running tests/stage19_tests.rs (target/debug/deps/stage19_tests-908158c12e0e806f)
+
+running 5 tests
+test agent_combat_actions_confirm_audit_undo_and_cancel_restores_hash ... ok
+test invalid_combat_commands_rejected_atomically_bilingual ... ok
+test on_damaged_card_stack_validates_and_undoes_exact ... ok
+test random_combat_config_ops_undo_redo_exact ... ok
+test set_combat_config_inverts_exactly_and_validates ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.44s
+
+     Running tests/stage20_tests.rs (target/debug/deps/stage20_tests-456b79ad0afdc7a9)
+
+running 3 tests
+test invalid_anim_is_atomic_bilingual_and_agent_needs_confirmation ... ok
+test random_anim_ops_undo_redo_exact ... ok
+test set_anim_config_inverts_exactly_and_preserves_scene ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.40s
+
+     Running tests/stage21_tests.rs (target/debug/deps/stage21_tests-7247c280e24d5375)
+
+running 7 tests
+test agent_character_commands_need_confirmation_and_are_audited ... ok
+test create_character_builds_real_outfit_prefab_and_undo_restores_exact_hash ... ok
+test delete_character_removes_nodes_prefabs_and_inverse_restores_exact ... ok
+test random_character_ops_undo_redo_exact ... ok
+test set_character_config_saves_reusable_rig_profile_exact_inverse ... ok
+test update_character_swaps_outfit_prefab_applies_colours_and_inverse_is_exact ... ok
+test validation_rejects_bad_colour_atomically_and_bilingual ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.24s
+
+     Running tests/stage22_tests.rs (target/debug/deps/stage22_tests-296e17d4e9ec809e)
+
+running 6 tests
+test apply_fps_template_one_transaction_and_undo_exact_inverse ... ok
+test invalid_variant_atomic_and_validation_gates_bad_config ... ok
+test random_fps_ops_undo_redo_exact ... ok
+test set_fps_config_inverse_exact_and_broad_agent_confirmation ... ok
+test template_agent_create_requires_confirmation_and_audits ... ok
+test update_fps_template_preserves_edits_and_undo_exact ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.55s
+
+     Running tests/stage23_tests.rs (target/debug/deps/stage23_tests-39459c8903a2dfec)
+
+running 5 tests
+test apply_racing_template_single_transaction_undo_exact_inverse ... ok
+test invalid_racing_config_and_agent_template_confirmations_are_atomic ... ok
+test racing_template_version_update_preserves_edits_and_undo_exact ... ok
+test random_racing_ops_undo_redo_exact ... ok
+test set_racing_config_inverse_exact_and_agent_broad_confirmation ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.75s
+
+     Running tests/stage24_tests.rs (target/debug/deps/stage24_tests-f9c409dc318b6bfb)
+
+running 5 tests
+test adventure_template_version_update_preserves_edits_and_undo_exact ... ok
+test apply_adventure_template_single_transaction_undo_exact_inverse ... ok
+test invalid_adventure_config_and_agent_template_confirmations_are_atomic ... ok
+test random_adventure_ops_undo_redo_exact ... ok
+test set_adventure_config_inverse_exact_and_agent_broad_confirmation ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.04s
+
+     Running tests/stage25_tests.rs (target/debug/deps/stage25_tests-3038b564ecd4cee4)
+
+running 5 tests
+test apply_platformer_template_single_transaction_undo_exact_inverse ... ok
+test invalid_platformer_config_and_agent_template_confirmations_are_atomic ... ok
+test platformer_template_version_update_preserves_edits_and_undo_exact ... ok
+test random_platformer_ops_undo_redo_exact ... ok
+test set_platformer_config_inverse_exact_and_agent_broad_confirmation ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.24s
+
+     Running tests/stage26_tests.rs (target/debug/deps/stage26_tests-c7ebf7e10dd558d7)
+
+running 5 tests
+test apply_vfx_template_single_transaction_undo_exact_inverse ... ok
+test invalid_vfx_config_and_agent_template_confirmations_are_atomic ... ok
+test random_vfx_ops_undo_redo_exact ... ok
+test set_vfx_config_inverse_exact_and_agent_broad_confirmation ... ok
+test vfx_template_version_update_preserves_edits_and_undo_exact ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.50s
+
+     Running tests/stage27_tests.rs (target/debug/deps/stage27_tests-aaaf5f091fe66ed5)
+
+running 5 tests
+test apply_audio_template_single_transaction_undo_exact_inverse ... ok
+test audio_template_version_update_preserves_edits_and_undo_exact ... ok
+test invalid_audio_config_and_agent_template_confirmations_are_atomic ... ok
+test random_audio_ops_undo_redo_exact ... ok
+test set_audio_config_inverse_exact_and_agent_confirmation ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.90s
+
+     Running tests/stage28_tests.rs (target/debug/deps/stage28_tests-54026a9a03096f09)
+
+running 5 tests
+test apply_cutscene_template_single_transaction_undo_exact_inverse ... ok
+test build_from_description_place_shot_and_errors_are_atomic_bilingual ... ok
+test property_random_cutscene_commands_undo_redo_exact ... ok
+test set_cutscene_config_preview_diff_agent_confirmation_and_undo ... ok
+test template_update_preserves_edits_and_invalid_variant_rejected ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.02s
+
+     Running tests/stage29_tests.rs (target/debug/deps/stage29_tests-9588f58703531495)
+
+running 5 tests
+test apply_coop_template_single_transaction_undo_exact_inverse ... ok
+test convert_scene_to_coop_command_undo_and_bilingual_errors ... ok
+test property_random_coop_commands_undo_redo_exact ... ok
+test set_coop_config_preview_agent_confirmation_and_undo ... ok
+test template_update_preserves_edits ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.70s
+
+     Running tests/stage30_tests.rs (target/debug/deps/stage30_tests-42ddb4cd17be3590)
+
+running 3 tests
+test property_random_agent_commands_undo_redo_exact ... ok
+test retry_failed_step_and_bilingual_errors ... ok
+test save_approve_progress_reject_and_undo_exact_inverses ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.27s
+
+     Running tests/stage31_tests.rs (target/debug/deps/stage31_tests-28485657d50319c7)
+
+running 2 tests
+test property_random_tool_sequences_undo_restores_exact_hash ... ok
+test scene_tool_commands_go_through_bus_with_undo_and_confirm ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.66s
+
+     Running tests/stage32_tests.rs (target/debug/deps/stage32_tests-af443376e2edbbdb)
+
+running 3 tests
+test audit_chain_verifies_and_detects_tampering ... ok
+test property_audit_chain_any_tamper_detected_and_agent_commands_undo_exact ... ok
+test tool_tier_classification_and_safety_validation ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.95s
+
+     Running tests/stage33_tests.rs (target/debug/deps/stage33_tests-9ff66b648903245d)
+
+running 3 tests
+test property_install_remove_sequences_undo_exact ... ok
+test stage33_install_remove_returns_to_prior_hash_and_undo_all_restores ... ok
+test stage33_save_load_round_trip_identity_with_assets ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.94s
+
+     Running tests/stage34_tests.rs (target/debug/deps/stage34_tests-bada80fb033b0725)
+
+running 3 tests
+test property_procgen_sequences_undo_exact ... ok
+test stage34_generate_undo_same_seed_hash_lock_and_delete ... ok
+test stage34_repeat_same_seed_after_other_generators_keeps_hash ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.64s
+
+     Running tests/stage35_tests.rs (target/debug/deps/stage35_tests-df28551911f3f446)
+
+running 2 tests
+test property_string_and_dialogue_edits_undo_exact ... ok
+test stage35_translation_import_roundtrip_undo_and_unknown_key_rejection ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.63s
+
+     Running tests/stage36_tests.rs (target/debug/deps/stage36_tests-d2c7262c3aee7a0e)
+
+running 2 tests
+test property_touch_layouts_undo_exact ... ok
+test stage36_set_touch_config_undo_redo_and_save_load_identity ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.74s
+
+     Running unittests src/lib.rs (target/debug/deps/ir-b06b030fab510909)
+
+running 2 tests
+test characters::tests::capsule_fit_derives_from_measured_height ... ok
+test characters::tests::outfit_prefabs_are_ir_nodes_with_parts ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/adventure_tests.rs (target/debug/deps/adventure_tests-4dd8b5cb43f02844)
+
+running 5 tests
+test accessibility_and_inventory_edits_validate_or_flag ... ok
+test adventure_round_trip_canonical_save_load_is_byte_identical ... ok
+test dialogue_cycle_softlocks_and_upgrade_preserves_edits ... ok
+test validation_flags_softlock_missing_targets_unreachable_and_translation ... ok
+test village_template_is_deterministic_valid_and_bilingual_complete ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+     Running tests/agent_tests.rs (target/debug/deps/agent_tests-10a0738f395cd28e)
+
+running 4 tests
+test planner_deterministic_fa_en_parity_and_no_scene_mutation ... ok
+test property_plan_serialize_restore_identity_and_approval ... ok
+test provider_states_and_chat_helpers_are_bilingual ... ok
+test state_machine_approval_reject_pause_cancel_retry_and_validation ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/agent_tools_tests.rs (target/debug/deps/agent_tools_tests-31d74093bfebba9b)
+
+running 4 tests
+test property_tool_args_roundtrip_and_out_of_range_rejected ... ok
+test registry_has_schemas_units_ranges_bilingual_examples_and_errors ... ok
+test tool_argument_validation_is_strict_never_clamps_and_bilingual ... ok
+test vision_brief_fa_en_parity_critique_and_run_roundtrip ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/ai_tests.rs (target/debug/deps/ai_tests-6c06f40165f98078)
+
+running 8 tests
+test ai_slice_golden_contract_matches_committed_fixture ... ok
+test arbitrary_ai_parameters_never_panic ... ok
+test corrupt_and_random_ai_configs_never_panic_and_keep_bilingual_errors ... ok
+test difficulty_defaults_are_exposed_as_game_variables_and_can_bind_hud ... ok
+test enemy_tuning_cards_and_sentences_resolve_onto_ai_config ... ok
+test nav_grid_is_deterministic_reachable_and_blocks_off_nav_and_unreachable ... ok
+test patrol_behaviour_is_deterministic_for_same_inputs_and_roundtrips ... ok
+test validation_covers_kind_patrol_required_ranges_stale_bake_difficulty_and_budget ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+
+     Running tests/android_tests.rs (target/debug/deps/android_tests-cee99a4ce6dec6d1)
+
+running 3 tests
+test property_random_project_metadata_yields_valid_package_id ... ok
+test property_validate_package_id_never_panics_and_accepts_output ... ok
+test stage38_package_identity_renderer_permissions_and_keystore_guidance ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/anim_tests.rs (target/debug/deps/anim_tests-b54cae95125d2cbe)
+
+running 5 tests
+test anim_canonical_roundtrip_preserves_hash_without_changing_legacy_fixture ... ok
+test random_animation_configs_roundtrip_and_never_panic ... ok
+test retarget_pose_roundtrips_both_rigs_and_reports_missing_fa_en ... ok
+test starter_anim_validates_and_covers_all_graph_semantics ... ok
+test validation_flags_missing_clip_bad_retarget_and_budget ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/audio_tests.rs (target/debug/deps/audio_tests-2d4b6b4f892ab248)
+
+running 4 tests
+test audio_roundtrip_and_upgrade_preserves_edits ... ok
+test template_deterministic_valid_mixer_music_footsteps_hooks ... ok
+test validation_flags_bad_buses_clips_emitters_music_hooks_clipping_silent ... ok
+test weak_audio_budget_always_limits_voices_and_spatial ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests/cards_tests.rs (target/debug/deps/cards_tests-dbc018e412a84dfa)
+
+running 4 tests
+test card_count_budget_warns_and_recipe_errors_are_bilingual ... ok
+test card_validation_reports_typed_human_errors_and_loop_guards ... ok
+test library_and_recipes_cover_required_actions_roles_and_types ... ok
+test rebuilt_slice_cards_validate_and_legacy_hash_shape_is_preserved ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/characters_tests.rs (target/debug/deps/characters_tests-2e1758651d495d04)
+
+running 6 tests
+test character_configuration_roundtrips_canonically ... ok
+test presets_derive_capsule_and_outfit_parts ... ok
+test procedural_character_validates_and_has_outfit_prefab_entities ... ok
+test random_character_proportions_always_validate ... ok
+test rig_check_reports_weights_scale_facing_and_capsule ... ok
+test validation_flags_missing_asset_unnormalized_weights_and_budgets ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/combat_tests.rs (target/debug/deps/combat_tests-d092088863cccd88)
+
+running 6 tests
+test arbitrary_combat_numbers_never_panic ... ok
+test combat_roundtrips_canonically_and_legacy_slice_omits_combat ... ok
+test combat_slice_golden_contract_matches_committed_fixture ... ok
+test combat_validation_rejects_bad_inputs_with_bilingual_errors ... ok
+test damage_math_handles_crit_resistance_armor_and_zero ... ok
+test starter_weapons_and_balance_sheet_are_valid_and_match_pipeline ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+     Running tests/coop_tests.rs (target/debug/deps/coop_tests-a2e8a500ef936208)
+
+running 5 tests
+test convert_scene_to_coop_adds_second_player_and_validates_bilingual_errors ... ok
+test property_dropout_preserves_remaining_and_save_roundtrips ... ok
+test session_rules_dropout_revive_inventory_score_and_save_roundtrip ... ok
+test template_deterministic_valid_slots_devices_hud_and_budget ... ok
+test validation_flags_device_conflict_spawn_actor_leash_hud_accessibility_rules ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/cutscene_tests.rs (target/debug/deps/cutscene_tests-1a05b72bb0a00f74)
+
+running 7 tests
+test card_and_sentence_trigger_surface_exists_for_cutscenes ... ok
+test description_builder_deterministic_targets_validated_and_bilingual_errors ... ok
+test deterministic_sampling_presets_parity_and_motion_sickness ... ok
+test property_sampling_is_deterministic_and_bounded ... ok
+test property_watch_and_skip_apply_effects_once ... ok
+test template_deterministic_valid_all_track_kinds_and_skip_safe ... ok
+test validation_flags_missing_actor_clip_dialogue_collision_effect_and_budget_fa_en ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.48s
+
+     Running tests/fps_tests.rs (target/debug/deps/fps_tests-0bc42b6a723302cf)
+
+running 6 tests
+test fps_config_roundtrips_canonically_and_old_projects_unchanged ... ok
+test fps_waves_and_range_templates_build_valid_ir ... ok
+test random_valid_fps_settings_validate ... ok
+test template_recipe_is_deterministic_and_weak_budget_safe ... ok
+test template_version_update_never_overwrites_user_edits ... ok
+test validation_flags_bad_controller_crosshair_and_waves ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
+
+     Running tests/graphics_tests.rs (target/debug/deps/graphics_tests-0ae5eed1cf581557)
+
+running 6 tests
+test advanced_graphics_validation_and_messages ... ok
+test budget_audit_is_deterministic_and_proposes_concrete_fixes ... ok
+test device_detection_rules_cover_weak_balanced_ultra_and_battery_note ... ok
+test presets_are_distinct_and_advanced_defaults_match_balanced_hash ... ok
+test random_presets_and_advanced_values_never_panic ... ok
+test switching_preset_changes_only_rendering_not_scene_hash ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.40s
+
+     Running tests/ir_tests.rs (target/debug/deps/ir_tests-c26a865333a5c39f)
+
+running 12 tests
+test arbitrary_bytes_never_panic_and_error_cleanly ... ok
+test arbitrary_component_round_trips ... ok
+test arbitrary_valid_project_round_trips ... ok
+test asset_licence_gate_blocks_restrictive_licences_and_warns_non_cc0 ... ok
+test canonical_serialization_is_order_independent ... ok
+test fixture_covers_every_component ... ok
+test full_fixture_round_trip_and_golden ... ok
+test migration_v0_to_v1_matches_golden ... ok
+test newer_schema_is_rejected_with_human_messages ... ok
+test slice_template_is_valid_and_deterministic ... ok
+test validation_catches_dangling_parent_and_root_mismatch ... ok
+test validation_reports_all_failure_modes_without_panicking ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s
+
+     Running tests/level_tests.rs (target/debug/deps/level_tests-94f4ca3979b8ea91)
+
+running 8 tests
+test layout_validation_warns_overlap_floating_and_out_of_bounds ... ok
+test override_paths_apply_get_and_reject_bad_values ... ok
+test prefab_cycle_and_validation_errors_have_bilingual_messages ... ok
+test prefab_instances_expand_with_parenting_overrides_and_nesting ... ok
+test random_scatter_and_snap_are_deterministic ... ok
+test scatter_positions_seeded_min_spaced_and_surface_scatter_bounds ... ok
+test snap_engine_grid_angle_vertex_surface_deterministic ... ok
+test transform_compose_bounds_and_spatial_grid ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/lighting_tests.rs (target/debug/deps/lighting_tests-bd525811ad7ad3b4)
+
+running 4 tests
+test legacy_environment_codegen_trigger_and_validation_warnings ... ok
+test lighting_core_round_trips_canonically_and_keeps_legacy_hash ... ok
+test moods_are_complete_distinct_and_night_is_readable_on_weak ... ok
+test sun_math_is_deterministic_and_preview_play_sharable ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/localisation_tests.rs (target/debug/deps/localisation_tests-5b7d6b76b572ce1b)
+
+running 3 tests
+test property_random_dialogue_graphs_unreachable_detected_and_locale_switch_no_state_change ... ok
+test stage35_export_import_roundtrip_is_identity_csv_and_json ... ok
+test stage35_missing_report_shaping_and_overflow_detection ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/material_tests.rs (target/debug/deps/material_tests-d52c822d6afc5558)
+
+running 5 tests
+test library_variants_resolve_and_validate ... ok
+test override_merge_is_deterministic_and_preserves_other_fields ... ok
+test params_roundtrip_onto_node_and_ext_preserves_library_link ... ok
+test presets_are_real_distinct_parameter_sets ... ok
+test validation_checks_material_defs_ext_and_budget ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/platformer_tests.rs (target/debug/deps/platformer_tests-c8a06c38c20de1f0)
+
+running 5 tests
+test carry_zero_drift_for_random_paths ... ok
+test economy_grades_and_feel_presets_are_ordered ... ok
+test platformer_roundtrip_canonical_and_upgrade_preserves_edits ... ok
+test template_is_deterministic_valid_three_levels_and_all_kinds ... ok
+test validation_flags_unreachable_gaps_missing_nodes_and_ranges ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+     Running tests/procedural_tests.rs (target/debug/deps/procedural_tests-38b1f6489b299927)
+
+running 3 tests
+test property_random_procgen_stays_in_preset_caps_and_deterministic ... ok
+test stage34_generators_are_deterministic_editable_and_within_caps ... ok
+test stage34_validation_rejects_bad_params_and_missing_nodes ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.79s
+
+     Running tests/profiler_tests.rs (target/debug/deps/profiler_tests-83b2f97d20ca0068)
+
+running 4 tests
+test stage37_benchmark_regression_scenes_stay_under_ci_thresholds ... ok
+test stage37_budget_rows_match_independent_recount_and_traffic_lights ... ok
+test stage37_one_click_fixes_for_light_limits_lod_texture_and_instancing ... ok
+test stage37_runtime_tolerance_and_authoring_warnings_and_benchmark_signature ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/racing_tests.rs (target/debug/deps/racing_tests-55546a6d75a4d3f8)
+
+running 7 tests
+test lap_simulation_timing_checkpoint_order_wrong_way_and_shortcuts ... ok
+test racing_config_roundtrips_and_version_update_preserves_edits ... ok
+test racing_template_builds_valid_ir_with_spline_checkpoints_ai_and_hud ... ok
+test random_vehicle_presets_validate ... ok
+test same_seed_always_same_track_hash ... ok
+test seeded_track_generation_is_deterministic_and_changes_with_seed ... ok
+test validation_flags_bad_handling_camera_checkpoints_and_ai ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.66s
+
+     Running tests/sentences_tests.rs (target/debug/deps/sentences_tests-33dc94344d039243)
+
+running 7 tests
+test every_template_roundtrips_sentence_cards_sentence_identically ... ok
+test fuzzy_persian_search_is_zwnj_insensitive_and_ranked ... ok
+test random_slot_values_never_panic ... ok
+test rendering_localizes_numbers_units_and_fa_digits ... ok
+test slot_types_ranges_and_entities_are_enforced_with_bilingual_errors ... ok
+test template_default_cards_mirror_starter_recipes ... ok
+test templates_cover_recipes_slots_and_roles_with_human_fa_en ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.35s
+
+     Running tests/stage10_tests.rs (target/debug/deps/stage10_tests-48a8680f63ad441f)
+
+running 6 tests
+test check_scratch_zero_wall_stop ... ok
+test flatten_pad_holes_resample_layers_and_budget_are_sane ... ok
+test generators_are_seeded_bounded_and_auto_paint_marks_slopes ... ok
+test paint_keeps_weights_normalised_and_scatter_follows_paint ... ok
+test sculpt_brushes_are_deterministic_and_apply_falloff_symmetry ... ok
+test terrain_grids_are_compressed_hashed_and_corruption_is_rejected ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
+     Running tests/state_ui_tests.rs (target/debug/deps/state_ui_tests-6b956825a4678d5b)
+
+running 3 tests
+test defaults_are_valid_and_legacy_canonical_has_no_state_ui ... ok
+test random_state_config_never_panics ... ok
+test variables_hud_menus_and_save_validation_are_bilingual ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.54s
+
+     Running tests/terrain_tests.rs (target/debug/deps/terrain_tests-5c10f2597e3cb193)
+
+running 9 tests
+test compressed_grid_roundtrip_hash_and_corruption ... ok
+test flatten_pad_and_auto_paint_and_scatter_hook ... ok
+test generators_seeded_deterministic_and_erosion ... ok
+test layers_max_eight_and_weights_preserved_by_id ... ok
+test paint_blends_layers_and_normalises_and_erases ... ok
+test preset_budget_caps_weak_and_warns_specifics ... ok
+test random_sculpt_and_paint_strokes_roundtrip_deterministically ... ok
+test resample_is_deterministic_and_preserves_shape ... ok
+test sculpt_brushes_are_deterministic_and_respect_falloff ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.24s
+
+     Running tests/touch_tests.rs (target/debug/deps/touch_tests-63d6894ad9a1167b)
+
+running 5 tests
+test property_random_layouts_clamp_safe_and_random_action_sets_covered ... ok
+test property_stuck_input_release_and_cancel_always_clear ... ok
+test stage36_haptics_are_opt_in_per_control ... ok
+test stage36_presets_cover_actions_and_matrix_is_safe ... ok
+test stage36_touch_state_releases_and_interrupts_without_stuck_actions ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/vfx_tests.rs (target/debug/deps/vfx_tests-d96a6d92138c7af7)
+
+running 5 tests
+test board_template_deterministic_valid_and_budget_caps_weak_vs_ultra ... ok
+test preset_catalogue_curves_flash_cap_and_weather_hooks ... ok
+test validation_flags_bad_emitter_weather_access_decal_and_node_refs ... ok
+test vfx_roundtrip_canonical_and_upgrade_preserves_edits ... ok
+test weak_budget_always_caps_particles ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running unittests examples/gen_fixtures.rs (target/debug/examples/gen_fixtures-8b216d0e30bbe33e)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+EXIT 0

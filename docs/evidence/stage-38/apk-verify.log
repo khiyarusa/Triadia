@@ -1,0 +1,52 @@
+artifactPath=/tmp/opencode/triadia-s38/projects/proj-c41382c9.triadia/exports/android/android-demo/android-demo-test.apk
+artifactSha256=498e424dd5ef7f92ce8db84bb18fd0b87fc1bce7e26e159c78da1c99e5647ecc
+version=1.0.0 packageId=com.triadia.androiddemo target=android
+--- sha256sum exit=0 ---
+498e424dd5ef7f92ce8db84bb18fd0b87fc1bce7e26e159c78da1c99e5647ecc  /tmp/opencode/triadia-s38/projects/proj-c41382c9.triadia/exports/android/android-demo/android-demo-test.apk
+--- apksigner exit=0 ---
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=Android Debug, O=Android, C=US
+Signer #1 certificate SHA-256 digest: d628d62bd462b88f0fbf5232dc5aa18bc440c9af200cfbcb82f52246fd51ad8d
+Signer #1 certificate SHA-1 digest: 08036e7da0b5561aa32f8ac62bc1286a5cbd1a88
+Signer #1 certificate MD5 digest: fe48ca7af01e445898b1b93ba9b71d43
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 2048
+Signer #1 public key SHA-256 digest: 063c4dcf3ef307e067cbdfa7d7d4e50e3136078a5a73f334f17a8a3ac2d7c486
+Signer #1 public key SHA-1 digest: 1577ec13ba895c7fd8c879f4c8f44f83dbe919cf
+Signer #1 public key MD5 digest: f98ca7228fae3244db4c07dcf0c1eea5
+--- aapt2 exit=0 ---
+package: name='com.triadia.androiddemo' versionCode='1000000' versionName='1.0.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+install-location:'auto'
+minSdkVersion:'24'
+targetSdkVersion:'36'
+application-label:'Android Game'
+application-label-af:'Android Game'
+application-label-am:'Android Game'
+application-label-ar:'Android Game'
+application-label-as:'Android Game'
+application-label-az:'Android Game'
+application-label-be:'Android Game'
+application-label-bg:'Android Game'
+application-label-bn:'Android Game'
+application-label-bs:'Android Game'
+application-label-ca:'Android Game'
+application-label-cs:'Android Game'
+--- zip exit=0 ---
+5715924  2026-12-29 13:37   classes.dex
+  1374336  2026-12-29 13:37   lib/arm64-v8a/libc++_shared.so
+ 69939200  2026-12-29 13:37   lib/arm64-v8a/libgodot_android.so
+     8300  2026-12-29 13:37   AndroidManifest.xml
+    14700  2026-12-29 13:37   META-INF/ANDROIDD.SF
+     1221  2026-12-29 13:37   META-INF/ANDROIDD.RSA
+    14573  2026-12-29 13:37   META-INF/MANIFEST.MF
+--- aapt2 dump permissions ---
+warn: resource com.godot.game:mipmap/themed_icon for config 'anydpi-v26' is a file reference to 'res/mipmap-anydpi-v26/themed_icon.xml' but no such path exists.
+package: com.triadia.androiddemo
+uses-permission: name='android.permission.VIBRATE'

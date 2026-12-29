@@ -1,0 +1,12 @@
+Export Windows build and Android test APK	Verify Android APK artifact (signature, manifest, ABI, hash)	2026-12-29T13:51:32.1622819Z ^[[36;1mAPK=$(find dist/export-android -name '*.apk' | head -1)^[[0m
+Export Windows build and Android test APK	Verify Android APK artifact (signature, manifest, ABI, hash)	2026-12-29T13:51:32.1623547Z ^[[36;1mecho "APK=$APK"^[[0m
+Export Windows build and Android test APK	Verify Android APK artifact (signature, manifest, ABI, hash)	2026-12-29T13:51:32.1625436Z ^[[36;1munzip -l "$APK" | grep -E 'AndroidManifest.xml|classes.dex|lib/arm64-v8a' | head -n 12^[[0m
+Export Windows build and Android test APK	Verify Android APK artifact (signature, manifest, ABI, hash)	2026-12-29T13:51:32.1789223Z APK=dist/export-android/slice-test.apk
+Export Windows build and Android test APK	Verify Android APK artifact (signature, manifest, ABI, hash)	2026-12-29T13:51:32.6005473Z Verified using v2 scheme (APK Signature Scheme v2): true
+Export Windows build and Android test APK	Verify Android APK artifact (signature, manifest, ABI, hash)	2026-12-29T13:51:32.6006153Z Verified using v3 scheme (APK Signature Scheme v3): true
+Export Windows build and Android test APK	Verify Android APK artifact (signature, manifest, ABI, hash)	2026-12-29T13:51:32.6007061Z Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Export Windows build and Android test APK	Verify Android APK artifact (signature, manifest, ABI, hash)	2026-12-29T13:51:32.6008545Z Number of signers: 1
+Export Windows build and Android test APK	Verify Android APK artifact (signature, manifest, ABI, hash)	2026-12-29T13:51:32.6023452Z Signer #1 certificate DN: CN=Android Debug, O=Android, C=US
+Export Windows build and Android test APK	Verify Android APK artifact (signature, manifest, ABI, hash)	2026-12-29T13:51:32.9337459Z package: name='com.triadia.slice' versionCode='1000' versionName='0.1.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+Export Windows build and Android test APK	Verify Android APK artifact (signature, manifest, ABI, hash)	2026-12-29T13:51:32.9415029Z   5715924  2026-12-29 13:51   classes.dex
+Export Windows build and Android test APK	Verify Android APK artifact (signature, manifest, ABI, hash)	2026-12-29T13:51:32.9416022Z  69939200  2026-12-29 13:51   lib/arm64-v8a/libgodot_android.so

@@ -1,0 +1,14 @@
+created project proj-c41382c9; touch haptics=true; hash=f6181b7e7357
+API wizard: readyForApk=true aabAvailable=true jdk=true (17.0.21.1) sdk=true (platform36=true,bt=true,apksigner=true) templates=true freeGB=2.73 permissions=android.permission.VIBRATE keystore=test_debug budget=green
+UI wizard ready=true checks=3 perms=android.permission.VIBRATE
+captured wizard-ready-fa.png
+captured wizard-ready-en.png
+UI wizard invalid package: ready=false text="ویزارد APK / AAB اندروید بررسی محیط ابزار اندروید هنوز آماده نیست — موارد زیر رو درست کن. این بررسی‌ها فقط خواندنی‌ان و هیچ رمزی نشون نمی‌ده; ابزارهای جاافتاده با راه‌حل فارسی توضیح داده شدن. JDK 17 پیدا شد. JDK 17 · 17.0.21.1 Android SDK با API 36 و build-tools 36.1.0 آماده‌ست. Android SDK API 36 +"
+captured wizard-error-fa.png
+captured wizard-error-en.png
+UI Android export: status=done error=null
+APK artifact=/tmp/opencode/triadia-s38/projects/proj-c41382c9.triadia/exports/android/android-demo/android-demo-test.apk bytes=27885517 sha256=498e424dd5ef7f92ce8db84bb18fd0b87fc1bce7e26e159c78da1c99e5647ecc
+APK verification: APK verified by apksigner (test signature CN=Android Debug); package/version verified in AndroidManifest; not device/emulator tested.
+captured export-done-fa.png
+captured export-done-en.png
+console errors=0 expected409/400/422=0
