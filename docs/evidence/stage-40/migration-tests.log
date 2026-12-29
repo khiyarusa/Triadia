@@ -1,0 +1,10 @@
+    Finished `test` profile [unoptimized] target(s) in 0.76s
+     Running tests/migration_tests.rs (target/debug/deps/migration_tests-f92008b43804510f)
+
+running 2 tests
+proptest: FileFailurePersistence::SourceParallel set, but failed to find lib.rs or main.rs
+test stage40_migration_chain_golden_versions_and_idempotence ... ok
+test stage40_fuzz_legacy_migration_and_save_load_identity ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+

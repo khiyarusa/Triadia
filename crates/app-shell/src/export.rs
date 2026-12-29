@@ -642,7 +642,68 @@ fn crc32(data: &[u8]) -> u32 {
 
 /// Minimal deterministic stored-ZIP writer (no compression) for shareable PC
 /// packages; avoids extra dependencies and produces standard ZIP32 archives.
-fn write_zip_store(path: &Path, entries: &[(String, Vec<u8>)]) -> Result<(), String> {
+pub fn write_zip_store_to_vec(out: &mut Vec<u8>, entries: &[(String, Vec<u8>)]) {
+    let mut central: Vec<u8> = Vec::new();
+    for (name, data) in entries {
+        let name_b = name.as_bytes();
+        let crc = crc32(data);
+        let offset = out.len() as u32;
+        let len = data.len() as u32;
+        out.extend_from_slice(&0x04034b50u32.to_le_bytes());
+        out.extend_from_slice(&20u16.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(&crc.to_le_bytes());
+        out.extend_from_slice(&len.to_le_bytes());
+        out.extend_from_slice(&len.to_le_bytes());
+        out.extend_from_slice(&(name_b.len() as u16).to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(name_b);
+        out.extend_from_slice(data);
+        central.extend_from_slice(&0x02014b50u32.to_le_bytes());
+        central.extend_from_slice(&20u16.to_le_bytes());
+        central.extend_from_slice(&20u16.to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&crc.to_le_bytes());
+        central.extend_from_slice(&len.to_le_bytes());
+        central.extend_from_slice(&len.to_le_bytes());
+        central.extend_from_slice(&(name_b.len() as u16).to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&0u32.to_le_bytes());
+        central.extend_from_slice(&offset.to_le_bytes());
+        central.extend_from_slice(name_b);
+    }
+    let central_offset = out.len() as u32;
+    let central_len = central.len() as u32;
+    out.extend_from_slice(&central);
+    out.extend_from_slice(&0x06054b50u32.to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes());
+    out.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+    out.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+    out.extend_from_slice(&central_len.to_le_bytes());
+    out.extend_from_slice(&central_offset.to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes());
+}
+
+pub fn write_zip_store(path: &Path, entries: &[(String, Vec<u8>)]) -> Result<(), String> {
+    use std::io::Write;
+    let mut out: Vec<u8> = Vec::new();
+    write_zip_store_to_vec(&mut out, entries);
+    let mut f = File::create(path).map_err(|e| e.to_string())?;
+    f.write_all(&out).map_err(|e| e.to_string())
+}
+
+#[allow(dead_code)]
+fn _old_write_zip_store(path: &Path, entries: &[(String, Vec<u8>)]) -> Result<(), String> {
     use std::io::Write;
     let mut out: Vec<u8> = Vec::new();
     let mut central: Vec<u8> = Vec::new();

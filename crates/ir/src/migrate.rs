@@ -5,12 +5,22 @@ use crate::types::{
 use crate::validate::{validate_project, IssueSeverity, ValidationIssue};
 use serde_json::Value;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Migration {
     pub from: u32,
     pub to: u32,
     pub note_fa: String,
     pub note_en: String,
+}
+
+/// Known migration chain (oldest to newest) for UI/reporting and tests.
+pub fn migration_chain() -> Vec<Migration> {
+    vec![Migration {
+        from: 0,
+        to: 1,
+        note_fa: "پروژه از قالب قدیمی نسخهٔ ۰ به نسخهٔ ۱ منتقل شد.".into(),
+        note_en: "Project migrated from legacy schema v0 to v1.".into(),
+    }]
 }
 
 /// Normalise raw JSON to the current IR version. Every bump must add a

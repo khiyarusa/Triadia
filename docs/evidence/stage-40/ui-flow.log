@@ -1,0 +1,18 @@
+created project proj-ab96fbc6; imported CC0 asset status=200; hash=8e56ac849ec0 assets=1
+UI project panel fa: integrity=true backups=0 storageProjects=۰.۲۱ MB cleanable=۰ MB
+captured project-panel-fa.png
+captured project-panel-en.png
+UI backup created: manual-1798567427686.json
+integrity error state: "بررسی سلامت بررسی سلامت تعمیر مشکل‌های امن ۱ مشکل پیدا شد. · IR v— · assets ۰/۰ فایل پروژه خراب یا ناخواناست: فایل پروژهٔ Triadia خوانده نشد؛ ممکنه خراب یا ناقص باشه."
+captured integrity-error-fa.png
+captured integrity-error-en.png
+repair UI: سلامت بعد از تعمیر: true restore_backup integrityNow=true
+captured repaired-fa.png
+UI bundle import: hashBefore=8e56ac849ec0 hashAfter=8e56ac849ec0 identical=true
+captured bundle-imported-fa.png
+storage cleanup: cleanableBefore=۰.۰۱ MB cleanableAfter=۰ MB projectFileStillThere=true
+captured storage-clean-fa.png
+captured storage-clean-en.png
+captured project-panel-weak-fa.png
+captured project-panel-weak-en.png
+console errors=0 expected409/400/422=0

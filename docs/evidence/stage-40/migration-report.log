@@ -1,0 +1,16 @@
+migrations API: supportedIrVersion=1 chain=0->1 downgradeFa="این پروژه با نسخهٔ جدیدتر تریادیا ساخته شده؛ این نسخه نمی‌تونه بازش کنه و چیزی رو خراب نمی‌کنه. برنامه رو به‌روز کن." downgradeEn="This project was made by a newer Triadia version; this version cannot open it and will not modify it. Update the app."
+backup policy: A backup of the old project file is written automatically before any migration.
+bundle export status=200 bytes=204974 containsSecretKey=false
+bundle zip entries:
+Archive:  /home/doppel/Triadia/docs/evidence/stage-40/bundle.zip
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+     1246  1980-00-00 00:00   bundle.json
+    16509  1980-00-00 00:00   project.ir.json
+     1954  1980-00-00 00:00   assets.manifest.json
+     1005  1980-00-00 00:00   licence-report.json
+      799  1980-00-00 00:00   LICENCE-REPORT.txt
+   182667  1980-00-00 00:00   assets/73946cb4d17c9ce3b8074278bd9aa2e800805b55b08b72f377ace668c237988a.png
+---------                     -------
+   204180                     6 files
+

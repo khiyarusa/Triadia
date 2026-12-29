@@ -607,6 +607,111 @@ fn handle(mut request: Request, state: &AppState) {
         return;
     }
 
+    if method == Method::Get && path == "/api/migrations" {
+        respond_json(
+            request,
+            200,
+            &json!({
+                "supportedIrVersion": ir::IR_SCHEMA_VERSION,
+                "chain": ir::migrate::migration_chain(),
+                "downgradeMessageFa": "این پروژه با نسخهٔ جدیدتر تریادیا ساخته شده؛ این نسخه نمی‌تونه بازش کنه و چیزی رو خراب نمی‌کنه. برنامه رو به‌روز کن.",
+                "downgradeMessageEn": "This project was made by a newer Triadia version; this version cannot open it and will not modify it. Update the app.",
+                "backupPolicyFa": "قبل از هر مهاجرت خودکار، از فایل پروژهٔ قدیمی پشتیبان گرفته می‌شه.",
+                "backupPolicyEn": "A backup of the old project file is written automatically before any migration.",
+            }),
+        );
+        return;
+    }
+
+    if method == Method::Get && path == "/api/storage/report" {
+        respond_json(request, 200, &crate::storage::storage_report(&state.paths));
+        return;
+    }
+
+    if method == Method::Post && path == "/api/storage/cleanup" {
+        match crate::storage::cleanup_cache(&state.paths) {
+            Ok((freed, removed)) => {
+                log_event(
+                    "info",
+                    "storage.cleanup",
+                    &[("freed", &freed.to_string()), ("dirs", &removed.join(","))],
+                );
+                respond_json(
+                    request,
+                    200,
+                    &json!({
+                        "freedBytes": freed,
+                        "removed": removed,
+                        "report": crate::storage::storage_report(&state.paths),
+                    }),
+                );
+            }
+            Err(e) => respond_json(
+                request,
+                500,
+                &json!({"error": {"code": "STORAGE_CLEANUP", "messageFa": e.clone(), "messageEn": e}}),
+            ),
+        }
+        return;
+    }
+
+    if method == Method::Post && path == "/api/bundles/import" {
+        let raw = match read_body(&mut request) {
+            Ok(b) => b,
+            Err(e) => {
+                respond_json(
+                    request,
+                    400,
+                    &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                );
+                return;
+            }
+        };
+        let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+        let b64 = body
+            .get("contentBase64")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        if b64.is_empty() {
+            respond_json(
+                request,
+                422,
+                &json!({"error": {"code": "BUNDLE_EMPTY", "messageFa": "فایل بسته خالیه.", "messageEn": "The bundle file is empty."}}),
+            );
+            return;
+        }
+        let bytes = match base64::Engine::decode(&base64::engine::general_purpose::STANDARD, b64) {
+            Ok(b) => b,
+            Err(e) => {
+                respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "BUNDLE_BASE64", "messageFa": format!("کدگذاری فایل بسته معتبر نیست: {e}"), "messageEn": format!("Bundle file encoding is invalid: {e}")}}),
+                );
+                return;
+            }
+        };
+        match crate::bundle::import_bundle(&state.store, &bytes) {
+            Ok((project, actions, hash)) => {
+                let id = project.id.clone();
+                state.buses.lock().unwrap().remove(&id);
+                let _ = state.paths;
+                log_event("info", "bundle.import", &[("id", &id), ("hash", &hash)]);
+                respond_json(
+                    request,
+                    200,
+                    &json!({"ok": true, "projectId": id, "project": project, "actions": actions, "hash": hash}),
+                );
+            }
+            Err(e) => respond_json(
+                request,
+                422,
+                &json!({"error": {"code": "BUNDLE_INVALID", "messageFa": format!("وارد کردن بسته ممکن نشد: {e}"), "messageEn": format!("Bundle import failed: {e}")}}),
+            ),
+        }
+        return;
+    }
+
     if path.starts_with("/api/projects/") {
         let rest = path.trim_start_matches("/api/projects/");
         let mut parts = rest.split('/');
@@ -3037,6 +3142,134 @@ fn handle(mut request: Request, state: &AppState) {
                     );
                 }
                 Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Get && action == "integrity" {
+            respond_json(request, 200, &state.store.integrity_report(&id));
+            return;
+        }
+
+        if method == Method::Post && action == "repair" {
+            let result = state.store.repair_project(&id);
+            state.buses.lock().unwrap().remove(&id);
+            log_event("info", "project.repair", &[("id", &id)]);
+            respond_json(request, 200, &json!({"ok": true, "repair": result}));
+            return;
+        }
+
+        if method == Method::Get && action == "backups" {
+            let list: Vec<Value> = state
+                .store
+                .list_backups(&id)
+                .into_iter()
+                .map(|(name, bytes)| json!({"name": name, "bytes": bytes}))
+                .collect();
+            respond_json(request, 200, &json!({"backups": list}));
+            return;
+        }
+
+        if method == Method::Post && action == "backups" {
+            let raw = read_body(&mut request).unwrap_or_default();
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let reason = body
+                .get("reason")
+                .and_then(|v| v.as_str())
+                .unwrap_or("manual");
+            match state.store.create_backup(&id, reason) {
+                Ok(name) => {
+                    let list: Vec<Value> = state
+                        .store
+                        .list_backups(&id)
+                        .into_iter()
+                        .map(|(n, b)| json!({"name": n, "bytes": b}))
+                        .collect();
+                    log_event("info", "project.backup", &[("id", &id), ("name", &name)]);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({"ok": true, "name": name, "backups": list}),
+                    );
+                }
+                Err(e) => respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "BACKUP_FAILED", "messageFa": e.clone(), "messageEn": e}}),
+                ),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "backups/restore" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                    );
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let name = body.get("name").and_then(|v| v.as_str()).unwrap_or("");
+            if name.is_empty() {
+                respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "BACKUP_REQUIRED", "messageFa": "نام پشتیبان لازمه.", "messageEn": "Backup name is required."}}),
+                );
+                return;
+            }
+            match state.store.restore_backup(&id, name) {
+                Ok(project) => {
+                    state.buses.lock().unwrap().remove(&id);
+                    let hash = ir::content_hash(&project).unwrap_or_default();
+                    let issues = ir::validate_project(&project);
+                    log_event(
+                        "info",
+                        "project.restore",
+                        &[("id", &id), ("backup", name), ("hash", &hash)],
+                    );
+                    respond_json(
+                        request,
+                        200,
+                        &json!({"ok": true, "project": project, "hash": hash, "issues": issues, "backups": state.store.list_backups(&id).into_iter().map(|(n, b)| json!({"name": n, "bytes": b})).collect::<Vec<_>>()}),
+                    );
+                }
+                Err(e) => respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "BACKUP_RESTORE", "messageFa": e.clone(), "messageEn": e}}),
+                ),
+            }
+            return;
+        }
+
+        if method == Method::Get && action == "bundle" {
+            match crate::bundle::export_bundle(&state.store, &id) {
+                Ok(bytes) => {
+                    let size = bytes.len();
+                    log_event(
+                        "info",
+                        "bundle.export",
+                        &[("id", &id), ("bytes", &size.to_string())],
+                    );
+                    respond_bytes(
+                        request,
+                        200,
+                        bytes,
+                        "application/zip",
+                        Some(&format!("{id}.triadia.zip")),
+                    );
+                }
+                Err(e) => respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "BUNDLE_EXPORT", "messageFa": format!("ساخت بسته ممکن نشد: {e}"), "messageEn": format!("Could not export bundle: {e}")}}),
+                ),
             }
             return;
         }

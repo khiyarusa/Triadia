@@ -479,6 +479,20 @@ export const api = {
     `/api/registry/audio-preview?id=${encodeURIComponent(id)}`,
   registrySources: () => request<{ sources: RegistrySource[] }>('/api/registry/sources'),
   registryThumbUrl: (id: string) => `/api/registry/thumb?id=${encodeURIComponent(id)}`,
+  migrations: () => request<Record<string, any>>('/api/migrations'),
+  projectIntegrity: (id: string) => request<Record<string, any>>(`/api/projects/${id}/integrity`),
+  repairProject: (id: string) => post<Record<string, any>>(`/api/projects/${id}/repair`, {}),
+  projectBackups: (id: string) =>
+    request<{ backups: { name: string; bytes: number }[] }>(`/api/projects/${id}/backups`),
+  createBackup: (id: string, reason = 'manual') =>
+    post<Record<string, any>>(`/api/projects/${id}/backups`, { reason }),
+  restoreBackup: (id: string, name: string) =>
+    post<Record<string, any>>(`/api/projects/${id}/backups/restore`, { name }),
+  bundleUrl: (id: string) => `/api/projects/${id}/bundle`,
+  importBundle: (contentBase64: string) =>
+    post<Record<string, any>>('/api/bundles/import', { contentBase64 }),
+  storageReport: () => request<Record<string, any>>('/api/storage/report'),
+  cleanupStorage: () => post<Record<string, any>>('/api/storage/cleanup', {}),
   profiler: (id: string, query: Record<string, string | number> = {}) => {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(query)) qs.set(k, String(v));
