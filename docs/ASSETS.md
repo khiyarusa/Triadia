@@ -131,3 +131,45 @@ provenance record is written before the Command Bus commit. If the commit
 fails, the record is restored/removed and only files created by this call are
 deleted, leaving the project hash and manifest unchanged. Failed imports
 return bilingual guidance (e.g. `GLTF_BAD_ACCESSOR`) and never touch IR.
+
+## Stage 33 — asset library and CC0 browser
+
+- **Catalogue**: `crates/asset-pipeline/fixtures/registry_snapshot.json`
+  (verified 2026-12-29) now holds 24 real entries: the 8 Poly Haven textures,
+  8 ambientCG material bundles, 6 Poly Haven 1K glTF models (ArmChair_01,
+  barrel_03, stone_fire_pit, shrub_sorrel_01, painted_wooden_table,
+  CheeseBox_01 with per-file URLs/sizes/SHA-256) and 2 OpenGameArt audio
+  clips (`coin_drop.wav` CC0, `Distant tolling bell_3.mp3` CC BY 3.0 with
+  credit obligation). Every new entry has a real page URL, licence evidence
+  date and SHA-256; no invented assets.
+- **Sources**: `/api/registry/sources` returns 6 curated sources with
+  `obligationsFa/En`, `nonCc0` and `browseOnly` flags (Poly Haven, ambientCG,
+  OpenGameArt; Kenney, Quaternius and Sketchfab as browse-and-link only).
+- **Search**: `RegistryClient::search_filtered` filters by query/source/kind/
+  style/licence/size; Persian synonyms (چوب، صندلی، سکه، صدا، سنگ، آجر، …)
+  match the English catalogue. UI exposes source/kind/style/licence/size
+  selects and Persian hint text.
+- **Preview**: `GET /api/registry/preview?id=` returns asset metadata,
+  licence class, fa/en obligations, attribution, source obligations and
+  offline availability, cached as JSON in `cache/previews/`; thumbnails are
+  cached in `cache/registry_thumbs/`; audio previews stream from
+  `GET /api/registry/audio-preview?id=` and are cached once with checksum
+  verification in `cache/registry_audio/`. UI preview modal shows a large
+  image or audio player, obligations, attribution, tags, checksum, source
+  link and offline note.
+- **Install**: `POST /api/projects/:id/assets/install` requires confirmation
+  (409 `CONFIRMATION_REQUIRED` with source/licence/obligations/attribution/
+  size/expected SHA-256/companion file count). `download_registry_payload`
+  downloads with curl `-C -` resumable `.part` files, enforces the 100 MB
+  per-asset / 200 MB request cap, verifies SHA-256 (mismatch returns
+  `DOWNLOAD_HASH_MISMATCH` and deletes the corrupted file), embeds glTF
+  bundles into one self-contained glTF via data URIs, then runs the normal
+  import/normalise/provenance pipeline and Command Bus `installAsset`.
+  Unknown licences are blocked with `REGISTRY_LICENCE_BLOCKED`. The installed
+  card offers “Place texture in scene” (Command Bus `createNode` with material
+  texture reference) and the licence report lists the installed set.
+- **Agent tools**: `search_assets` (read-only, source/kind/style/licence/size
+  filters), `preview_asset` (read-only, obligations/attribution/offline),
+  `install_asset` and `download_install_asset` (Download confirmation class,
+  tier `download_install`, unknown licence blocked). Catalogue docs updated
+  in docs/14 and docs/15.

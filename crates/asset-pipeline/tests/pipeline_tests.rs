@@ -309,15 +309,15 @@ fn licence_policy_blocks_unknown_and_restrictive_licences() {
 #[test]
 fn registry_searches_multiple_cc0_sources_and_validates_urls() {
     let snapshot = bundled_snapshot().unwrap();
-    assert_eq!(snapshot.items.len(), 16);
+    assert_eq!(snapshot.items.len(), 24);
     assert!(snapshot.items.iter().any(|a| a.source == "polyhaven"));
     assert!(snapshot.items.iter().any(|a| a.source == "ambientcg"));
-    assert_eq!(sources().len(), 3);
+    assert_eq!(sources().len(), 6);
 
     let cache = temp_project("registry");
     let client = RegistryClient::new(&cache);
     let all = client.search("", None, None);
-    assert_eq!(all.len(), 16);
+    assert_eq!(all.len(), 24);
     let asphalt = client.search("asphalt", Some("polyhaven"), None);
     assert_eq!(asphalt.len(), 1);
     assert_eq!(
@@ -352,6 +352,9 @@ fn registry_searches_multiple_cc0_sources_and_validates_urls() {
         polycount: None,
         downloadable: true,
         map_type: None,
+        style: String::new(),
+        sha256: String::new(),
+        include_files: vec![],
     });
     client
         .cache_snapshot(&RegistrySnapshot {
@@ -392,6 +395,91 @@ fn registry_searches_multiple_cc0_sources_and_validates_urls() {
         validate_registry_asset(&browse).unwrap_err().code,
         "REGISTRY_BROWSE_ONLY"
     );
+}
+
+#[test]
+fn stage33_registry_filters_synonyms_obligations_checksum_and_bundle_embed() {
+    use asset_pipeline::registry::{
+        audio_preview_path, embed_gltf_bundle, obligations_for, verify_file_sha256_and_cleanup,
+        RegistryQuery,
+    };
+    use ir::licence::LicenceVerdict;
+    let snapshot = bundled_snapshot().unwrap();
+    assert!(snapshot.items.iter().any(|a| a.kind == "model"));
+    assert!(snapshot.items.iter().any(|a| a.kind == "audio"));
+    let cache = temp_project("registry33");
+    let client = RegistryClient::new(&cache);
+    // Persian synonyms find wood/chair/coin assets.
+    let wood = client.search("چوب", None, None);
+    assert!(!wood.is_empty(), "Persian synonym for wood must match");
+    let chair = client.search("صندلی", None, None);
+    assert!(chair.iter().any(|a| a.id.contains("ArmChair")));
+    let coin = client.search("سکه", Some("opengameart"), Some("audio"));
+    assert_eq!(coin.len(), 1);
+    // Filters: kind, style, licence, size.
+    let q = RegistryQuery {
+        query: String::new(),
+        kind: Some("model".into()),
+        style: Some("realistic".into()),
+        licence: Some("cc0".into()),
+        size: Some("small".into()),
+        ..Default::default()
+    };
+    let models = client.search_filtered(&q);
+    assert!(!models.is_empty());
+    assert!(models
+        .iter()
+        .all(|a| a.kind == "model" && a.download_size <= 2 * 1024 * 1024));
+    let ccby = client.search_filtered(&RegistryQuery {
+        query: String::new(),
+        licence: Some("attribution".into()),
+        ..Default::default()
+    });
+    assert_eq!(ccby.len(), 1);
+    assert_eq!(ccby[0].id, "opengameart:distant_tolling_bell");
+    // Non-CC0 obligations mention credit; CC0 says no credit needed.
+    let (fa, en) = obligations_for(&ccby[0]);
+    assert!(fa.contains("اعتبار") && en.to_lowercase().contains("credit"));
+    let cc0_item = snapshot
+        .items
+        .iter()
+        .find(|a| a.id == "opengameart:coin_drop")
+        .unwrap();
+    assert_eq!(
+        ir::licence::classify_licence(&cc0_item.licence),
+        LicenceVerdict::Cc0
+    );
+    let (_, en_cc0) = obligations_for(cc0_item);
+    assert!(en_cc0.to_lowercase().contains("no credit"));
+    // Checksum mismatch rejects and removes the corrupted file.
+    let tmp = temp_project("badhash").join("bad.bin");
+    std::fs::write(&tmp, b"corrupted bytes").unwrap();
+    let err = verify_file_sha256_and_cleanup(&tmp, &"0".repeat(64), "bad").unwrap_err();
+    assert_eq!(err.code, "DOWNLOAD_HASH_MISMATCH");
+    assert!(!tmp.exists(), "corrupted download must be cleaned");
+    // Embedding glTF bundle turns relative URIs into data URIs.
+    let gltf = br#"{"asset":{"version":"2.0"},"buffers":[{"uri":"data.bin","byteLength":4}],"images":[{"uri":"tex.png"}]}"#;
+    let mut files = BTreeMap::new();
+    files.insert("data.bin".to_string(), vec![1u8, 2, 3, 4]);
+    files.insert("tex.png".to_string(), vec![0x89, b'P', b'N', b'G']);
+    let embedded = embed_gltf_bundle(gltf, &files).unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&embedded).unwrap();
+    assert!(json["buffers"][0]["uri"]
+        .as_str()
+        .unwrap()
+        .starts_with("data:application/octet-stream;base64,"));
+    assert!(json["images"][0]["uri"]
+        .as_str()
+        .unwrap()
+        .starts_with("data:image/png;base64,"));
+    // Offline cached audio preview works with no network.
+    let audio_path = audio_preview_path(&cache, "opengameart:coin_drop", "wav");
+    std::fs::create_dir_all(audio_path.parent().unwrap()).unwrap();
+    std::fs::write(&audio_path, include_bytes!("../fixtures/audio/tone.wav")).unwrap();
+    let (bytes, mime) =
+        asset_pipeline::registry::cached_audio_preview(&client, "opengameart:coin_drop").unwrap();
+    assert_eq!(mime, "audio/wav");
+    assert!(!bytes.is_empty());
 }
 
 #[test]

@@ -1,13 +1,19 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
+    activeScene,
     editor,
     refreshProject,
     runCommands,
     toast
   } from '../lib/editor.svelte';
   import { ApiError, api } from '../lib/api';
-  import type { AssetDetails, ProvenanceRecord, RegistryAsset } from '../lib/api';
+  import type {
+    AssetDetails,
+    ProvenanceRecord,
+    RegistryAsset,
+    RegistryPreview
+  } from '../lib/api';
   import type { Project } from '../lib/types';
   import { i18n, localizedNumber, type TextKey } from '../lib/i18n.svelte';
 
@@ -22,12 +28,22 @@
   let regQuery = $state('');
   let regSource = $state('all');
   let regKind = $state('all');
+  let regStyle = $state('all');
+  let regLicence = $state('all');
+  let regSize = $state('all');
   let regItems = $state<RegistryAsset[]>([]);
   let regLoading = $state(false);
   let regError = $state('');
   let regVerifiedAt = $state('');
 
+  let previewItem = $state<RegistryAsset | null>(null);
+  let previewData = $state<RegistryPreview | null>(null);
+  let previewLoading = $state(false);
+  let previewError = $state('');
+
   let confirmInstall = $state<RegistryAsset | null>(null);
+  let confirmPreview = $state<RegistryPreview | null>(null);
+  let regSources = $state<import('../lib/api').RegistrySource[]>([]);
   let installMaxTexture = $state(0);
   let installing = $state(false);
   let confirmRemove = $state<Project['assets'][number] | null>(null);
@@ -94,7 +110,13 @@
     regLoading = true;
     regError = '';
     try {
-      const res = await api.registrySearch(regQuery, regSource, regKind);
+      const res = await api.registrySearch(regQuery, {
+        source: regSource,
+        kind: regKind,
+        style: regStyle,
+        licence: regLicence,
+        size: regSize
+      });
       regItems = res.items;
       regVerifiedAt = res.verifiedAt;
     } catch (e) {
@@ -106,11 +128,75 @@
 
   onMount(() => {
     void runSearch();
+    api
+      .registrySources()
+      .then((r) => (regSources = r.sources))
+      .catch(() => {});
   });
 
   function openInstall(item: RegistryAsset) {
     confirmInstall = item;
+    confirmPreview = null;
     installMaxTexture = 0;
+    api
+      .registryPreview(item.id)
+      .then((d) => {
+        if (confirmInstall?.id === item.id) confirmPreview = d;
+      })
+      .catch(() => {});
+  }
+
+  async function openPreview(item: RegistryAsset) {
+    previewItem = item;
+    previewData = null;
+    previewError = '';
+    previewLoading = true;
+    try {
+      previewData = await api.registryPreview(item.id);
+    } catch (e) {
+      previewError = t('assets.previewFailed', { reason: errText(e) });
+    } finally {
+      previewLoading = false;
+    }
+  }
+
+  async function placeTextureInScene(assetId: string, name: string) {
+    const scene = activeScene();
+    if (!scene) return;
+    const node = {
+      id: `asset-tex-${Date.now().toString(36)}`,
+      parentId: null,
+      name,
+      transform: { position: [0, 0.6, 0], rotationEulerDeg: [0, 0, 0], scale: [1, 1, 1] },
+      kind: 'prop',
+      components: [
+        { type: 'mesh', shape: { kind: 'box', size: [2, 1.2, 2] } },
+        {
+          type: 'material',
+          color: '#ffffff',
+          roughness: 0.7,
+          metalness: 0,
+          emissive: '#000000',
+          emissiveStrength: 0,
+          textureAssetId: assetId,
+          transparency: 0,
+          uvScale: 1
+        }
+      ],
+      visible: true,
+      locked: false,
+      tags: ['asset-preview']
+    };
+    const ok = await runCommands([{ type: 'createNode', sceneId: scene.id, node }]);
+    if (ok) {
+      await refreshProject();
+      toast(t('assets.placedToast', { name }), 'ok');
+    }
+  }
+
+  function obligationsText(p: RegistryPreview | null): string {
+    if (!p) return '';
+    return i18n.locale === 'fa' ? p.obligationsFa : p.obligationsEn;
   }
 
   async function doInstall() {
@@ -351,7 +437,18 @@
           {/each}
           <div class="asset-foot">
             <span class="muted small num">{rec?.retrievedAt ?? asset.retrievedAt}</span>
-            <button class="mini danger" onclick={() => (confirmRemove = asset)}>{t('assets.remove')}</button>
+            <span class="foot-actions">
+              {#if rec && (rec.kind === 'texture' || rec.kind === 'material')}
+                <button
+                  class="mini"
+                  data-place-asset={asset.id}
+                  onclick={() => placeTextureInScene(asset.id, rec.displayName || asset.originalName || asset.id)}
+                >
+                  {t('assets.placeInScene')}
+                </button>
+              {/if}
+              <button class="mini danger" onclick={() => (confirmRemove = asset)}>{t('assets.remove')}</button>
+            </span>
           </div>
         </article>
       {/each}
@@ -378,13 +475,35 @@
         <option value="all">{t('assets.allSources')}</option>
         <option value="polyhaven">Poly Haven</option>
         <option value="ambientcg">ambientCG</option>
+        <option value="opengameart">OpenGameArt</option>
       </select>
       <select bind:value={regKind} onchange={() => runSearch()} aria-label={t('assets.allKinds')}>
         <option value="all">{t('assets.allKinds')}</option>
         <option value="texture">{t('assets.kindTexture')}</option>
         <option value="material">{t('assets.kindMaterial')}</option>
+        <option value="model">{t('assets.kindModel')}</option>
+        <option value="audio">{t('assets.kindAudio')}</option>
+      </select>
+      <select bind:value={regStyle} onchange={() => runSearch()} aria-label={t('assets.allStyles')}>
+        <option value="all">{t('assets.allStyles')}</option>
+        <option value="realistic">{t('assets.styleRealistic')}</option>
+        <option value="stylized">{t('assets.styleStylized')}</option>
+        <option value="retro">{t('assets.styleRetro')}</option>
+        <option value="orchestral">{t('assets.styleOrchestral')}</option>
+      </select>
+      <select bind:value={regLicence} onchange={() => runSearch()} aria-label={t('assets.allLicences')}>
+        <option value="all">{t('assets.allLicences')}</option>
+        <option value="cc0">{t('assets.licenceCc0Filter')}</option>
+        <option value="attribution">{t('assets.licenceAttribution')}</option>
+      </select>
+      <select bind:value={regSize} onchange={() => runSearch()} aria-label={t('assets.allSizes')}>
+        <option value="all">{t('assets.allSizes')}</option>
+        <option value="small">{t('assets.sizeSmall')}</option>
+        <option value="medium">{t('assets.sizeMedium')}</option>
+        <option value="large">{t('assets.sizeLarge')}</option>
       </select>
     </div>
+    <p class="muted tiny" data-search-syn>{t('assets.searchSynHint')}</p>
     {#if regLoading}
       <p class="muted small">{t('assets.searching')}</p>
     {:else if regError}
@@ -395,7 +514,7 @@
       <div class="registry-list">
         {#each regItems as item (item.id)}
           <article class="registry-card" data-registry-id={item.id}>
-            <div class="registry-thumb">
+            <div class="registry-thumb" role="button" tabindex="0" onclick={() => openPreview(item)} onkeydown={(e) => e.key === 'Enter' && openPreview(item)}>
               {#if item.thumbnailUrl}
                 <img
                   src={api.registryThumbUrl(item.id)}
@@ -404,7 +523,7 @@
                   onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')}
                 />
               {:else}
-                <span aria-hidden="true">◈</span>
+                <span aria-hidden="true">{item.kind === 'audio' ? '♪' : '◈'}</span>
               {/if}
             </div>
             <div class="registry-info">
@@ -413,19 +532,47 @@
                 {item.sourceName} · {t('assets.by', { author: item.author })}
               </span>
               <span class="muted small num">
-                {item.resolution.toUpperCase()} · {formatBytes(item.downloadSize)} · {item.kind}
+                {item.resolution ? item.resolution.toUpperCase() + ' · ' : ''}{formatBytes(item.downloadSize)} · {item.kind}
               </span>
               <span class="badges">
-                <span class="pill ok">{t('assets.cc0')}</span>
+                {#if isCc0(item.licence)}
+                  <span class="pill ok">{t('assets.cc0Badge')}</span>
+                {:else}
+                  <span class="pill warn" data-non-cc0>{item.licence} · {t('assets.nonCc0Badge')}</span>
+                {/if}
               </span>
-              <button class="mini primary" onclick={() => openInstall(item)}>
-                {t('assets.install')}
-              </button>
+              <span class="registry-buttons">
+                <button class="mini" data-preview-asset={item.id} onclick={() => openPreview(item)}>
+                  {t('assets.preview')}
+                </button>
+                {#if item.downloadable}
+                  <button class="mini primary" data-install-asset={item.id} onclick={() => openInstall(item)}>
+                    {t('assets.install')}
+                  </button>
+                {:else}
+                  <a class="mini" href={item.sourceUrl} target="_blank" rel="noreferrer">{t('assets.sourceDetails')}</a>
+                {/if}
+              </span>
             </div>
           </article>
         {/each}
       </div>
-      <p class="muted tiny num">Poly Haven + ambientCG · {regVerifiedAt}</p>
+      <p class="muted tiny num">Poly Haven + ambientCG + OpenGameArt · {regVerifiedAt}</p>
+      {#if regSources.length}
+        <details class="sources-box" data-sources-list>
+          <summary>{t('assets.sourcesTitle')}</summary>
+          <ul class="source-list">
+            {#each regSources as s (s.id)}
+              <li>
+                <strong>{s.name}</strong>
+                {#if s.nonCc0}<span class="pill warn">{t('assets.nonCc0Badge')}</span>{/if}
+                {#if s.browseOnly}<span class="pill">{t('assets.sourceBrowseOnly')}</span>{/if}
+                <span class="muted small">{i18n.locale === 'fa' ? s.obligationsFa || s.posture : s.obligationsEn || s.posture}</span>
+              </li>
+            {/each}
+          </ul>
+        </details>
+      {/if}
     {/if}
   {:else}
     <h3>{t('assets.importTitle')}</h3>
@@ -481,6 +628,111 @@
   {/if}
 </div>
 
+{#if previewItem}
+  <div class="overlay" role="dialog" aria-modal="true" aria-label={t('assets.previewTitle', { name: previewItem.name })} data-preview-modal>
+    <div class="modal preview-modal">
+      <h2>{t('assets.previewTitle', { name: previewItem.name })}</h2>
+      {#if previewLoading}
+        <p class="muted small">{t('assets.previewLoading')}</p>
+      {:else if previewError}
+        <p class="asset-warnings">{previewError}</p>
+      {:else if previewData}
+        <div class="preview-media">
+          {#if previewItem.thumbnailUrl}
+            <img src={api.registryThumbUrl(previewItem.id)} alt={previewItem.name} data-preview-image />
+          {:else}
+            <span class="audio-glyph" aria-hidden="true">♪</span>
+          {/if}
+        </div>
+        {#if previewItem.kind === 'audio'}
+          <div class="audio-preview" data-audio-preview>
+            <strong>{t('assets.audioPreview')}</strong>
+            <audio controls preload="none" src={api.registryAudioPreviewUrl(previewItem.id)}></audio>
+            <span class="muted tiny">{t('assets.audioPreviewHint')}</span>
+          </div>
+        {/if}
+        <p class="confirm-msg">{previewItem.description}</p>
+        <div class="credits-box" class:non-cc0={previewData.licenceClass !== 'cc0'} data-preview-obligations>
+          <strong>{t('assets.obligations')}</strong>
+          <p>{obligationsText(previewData)}</p>
+          <dl class="meta">
+            <dt>{t('assets.attribution')}</dt>
+            <dd dir="ltr">{previewData.attribution}</dd>
+            <dt>{t('assets.sourceLicence')}</dt>
+            <dd>
+              {previewItem.licence}
+              {#if previewData.licenceClass !== 'cc0'}
+                <span class="pill warn">{t('assets.nonCc0Badge')}</span>
+              {/if}
+            </dd>
+          </dl>
+        </div>
+        <dl class="meta preview-meta">
+          <dt>{t('assets.kind')}</dt>
+          <dd>{previewItem.kind} · {previewData.style}</dd>
+          <dt>{t('assets.author')}</dt>
+          <dd>{previewItem.author}</dd>
+          {#if previewItem.polycount}
+            <dt>{t('assets.polycount')}</dt>
+            <dd class="num">{localizedNumber(previewItem.polycount)}</dd>
+          {/if}
+          <dt>{t('assets.size')}</dt>
+          <dd class="num">
+            {formatBytes(previewItem.downloadSize)}
+            {#if previewItem.includeFiles?.length}
+              · {t('assets.includeFiles', { count: localizedNumber(previewItem.includeFiles.length) })}
+            {/if}
+          </dd>
+          {#if previewItem.sha256}
+            <dt>{t('assets.sha256')}</dt>
+            <dd class="num hash" dir="ltr" title={previewItem.sha256}>{previewItem.sha256.slice(0, 16)}…</dd>
+          {/if}
+          {#if previewItem.tags.length}
+            <dt>{t('assets.tags')}</dt>
+            <dd class="maps">
+              {#each previewItem.tags as tag}
+                <span class="map-tag" dir="ltr">{tag}</span>
+              {/each}
+            </dd>
+          {/if}
+          <dt>{t('assets.sourceDetails')}</dt>
+          <dd>
+            <a href={previewItem.sourceUrl} target="_blank" rel="noreferrer" dir="ltr">{previewItem.sourceUrl}</a>
+          </dd>
+          {#if previewData.source}
+            <dt>{t('assets.sourceObligations')}</dt>
+            <dd class="small muted">
+              {i18n.locale === 'fa' ? previewData.source.obligationsFa : previewData.source.obligationsEn}
+            </dd>
+          {/if}
+          <dt>{t('assets.provenanceTitle')}</dt>
+          <dd class="small muted">{previewItem.licenceEvidence}</dd>
+        </dl>
+        <p class="muted tiny">{t('assets.offlineReady')}</p>
+        <div class="modal-actions">
+          <button class="ghost" onclick={() => (previewItem = null)}>{t('assets.close')}</button>
+          {#if previewItem.downloadable}
+            <button
+              class="primary"
+              data-preview-install
+              onclick={() => {
+                const item = previewItem;
+                if (!item) return;
+                openInstall(item);
+                previewItem = null;
+              }}
+            >
+              {t('assets.install')}
+            </button>
+          {:else}
+            <a class="mini" href={previewItem.sourceUrl} target="_blank" rel="noreferrer">{t('assets.sourceDetails')}</a>
+          {/if}
+        </div>
+      {/if}
+    </div>
+  </div>
+{/if}
+
 {#if confirmInstall}
   <div class="overlay" role="dialog" aria-modal="true" aria-label={t('assets.confirmInstallTitle')}>
     <div class="modal">
@@ -501,6 +753,17 @@
         <dt>{t('assets.sourceLicence')}</dt>
         <dd>{confirmInstall.licence}</dd>
       </dl>
+      {#if confirmPreview}
+        <div class="credits-box" class:non-cc0={confirmPreview.licenceClass !== 'cc0'} data-confirm-obligations>
+          <strong>{t('assets.installObligations')}</strong>
+          <p>{obligationsText(confirmPreview)}</p>
+          <dl class="meta">
+            <dt>{t('assets.attribution')}</dt>
+            <dd dir="ltr">{confirmPreview.attribution}</dd>
+          </dl>
+        </div>
+      {/if}
+      <p class="muted tiny">{t('assets.checksumNote')}</p>
       <label class="field-row">
         <span>{t('assets.optimizeMax')}</span>
         <select bind:value={installMaxTexture}>
@@ -807,5 +1070,106 @@
   .tiny {
     font-size: 9.5px;
     margin: 8px 0 0;
+  }
+
+  .foot-actions,
+  .registry-buttons {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .filter-row {
+    flex-wrap: wrap;
+  }
+
+  .preview-modal {
+    max-width: 520px;
+    max-height: 86vh;
+    overflow-y: auto;
+  }
+
+  .preview-media {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 150px;
+    max-height: 220px;
+    overflow: hidden;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    margin-bottom: 8px;
+  }
+
+  .preview-media img {
+    max-width: 100%;
+    max-height: 220px;
+    object-fit: contain;
+  }
+
+  .audio-glyph {
+    font-size: 56px;
+    opacity: 0.75;
+  }
+
+  .audio-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 8px 0;
+    padding: 8px;
+    border-radius: 8px;
+    background: rgba(77, 212, 198, 0.08);
+  }
+
+  .audio-preview audio {
+    width: 100%;
+  }
+
+  .credits-box {
+    border: 1px solid rgba(77, 212, 198, 0.35);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin: 8px 0;
+    font-size: 11px;
+    line-height: 1.55;
+  }
+
+  .credits-box.non-cc0 {
+    border-color: rgba(255, 183, 3, 0.55);
+    background: rgba(255, 183, 3, 0.07);
+  }
+
+  .credits-box p {
+    margin: 4px 0;
+  }
+
+  .sources-box {
+    margin-top: 10px;
+    font-size: 11px;
+  }
+
+  .sources-box summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  .source-list {
+    list-style: none;
+    padding: 0;
+    margin: 6px 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .source-list li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 8px;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.035);
   }
 </style>

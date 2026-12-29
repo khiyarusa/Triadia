@@ -493,21 +493,21 @@ fn handle(mut request: Request, state: &AppState) {
     if method == Method::Get && path == "/api/registry/search" {
         let q = parse_query(&url);
         let query = q.get("q").cloned().unwrap_or_default();
-        let source = q
-            .get("source")
-            .cloned()
-            .filter(|s| !s.is_empty() && s != "all");
-        let kind = q
-            .get("kind")
-            .cloned()
-            .filter(|k| !k.is_empty() && k != "all");
+        let opt = |k: &str| q.get(k).cloned().filter(|s| !s.is_empty() && s != "all");
         let limit = q
             .get("limit")
             .and_then(|l| l.parse::<usize>().ok())
-            .unwrap_or(20)
+            .unwrap_or(24)
             .clamp(1, 50);
         let client = asset_pipeline::registry::RegistryClient::new(&state.paths.cache);
-        let mut items = client.search(&query, source.as_deref(), kind.as_deref());
+        let mut items = client.search_filtered(&asset_pipeline::registry::RegistryQuery {
+            query: query.clone(),
+            source: opt("source"),
+            kind: opt("kind"),
+            style: opt("style"),
+            licence: opt("licence"),
+            size: opt("size"),
+        });
         items.truncate(limit);
         let verified_at = asset_pipeline::registry::bundled_snapshot()
             .map(|s| s.verified_at)
@@ -527,6 +527,67 @@ fn handle(mut request: Request, state: &AppState) {
                 "sources": asset_pipeline::registry::sources(),
             }),
         );
+        return;
+    }
+
+    if method == Method::Get && path == "/api/registry/preview" {
+        let q = parse_query(&url);
+        let id = q.get("id").cloned().unwrap_or_default();
+        let client = asset_pipeline::registry::RegistryClient::new(&state.paths.cache);
+        let Some(asset) = client.find(&id) else {
+            respond_json(
+                request,
+                404,
+                &json!({"error": {"code": "REGISTRY_ASSET_NOT_FOUND", "messageFa": "این دارایی در فهرست پیدا نشد.", "messageEn": "That asset was not found in the registry."}}),
+            );
+            return;
+        };
+        let (obligations_fa, obligations_en) = asset_pipeline::registry::obligations_for(&asset);
+        let licence_class = match ir::licence::classify_licence(&asset.licence) {
+            ir::licence::LicenceVerdict::Cc0 => "cc0",
+            ir::licence::LicenceVerdict::Attribution => "attribution",
+            ir::licence::LicenceVerdict::UserSupplied => "user",
+            ir::licence::LicenceVerdict::Blocked => "blocked",
+        };
+        let source = asset_pipeline::registry::sources()
+            .into_iter()
+            .find(|s| s.id == asset.source);
+        let thumb_cached =
+            asset_pipeline::registry::thumbnail_cache_path(&state.paths.cache, &asset.id).exists();
+        let body = json!({
+            "asset": asset,
+            "licenceClass": licence_class,
+            "obligationsFa": obligations_fa,
+            "obligationsEn": obligations_en,
+            "attribution": asset_pipeline::registry::build_attribution(&asset),
+            "style": asset_pipeline::registry::style_of(&asset),
+            "source": source,
+            "thumbnailCached": thumb_cached,
+            "offlineAvailable": true,
+        });
+        let text = body.to_string();
+        asset_pipeline::registry::cache_preview_json(&state.paths.cache, &asset.id, &text);
+        respond_json(request, 200, &body);
+        return;
+    }
+
+    if method == Method::Get && path == "/api/registry/audio-preview" {
+        let q = parse_query(&url);
+        let id = q.get("id").cloned().unwrap_or_default();
+        let client = asset_pipeline::registry::RegistryClient::new(&state.paths.cache);
+        match asset_pipeline::registry::cached_audio_preview(&client, &id) {
+            Ok((bytes, mime)) => respond_bytes(request, 200, bytes, &mime, None),
+            Err(err) => {
+                let status = if err.code == "REGISTRY_ASSET_NOT_FOUND" {
+                    404
+                } else if err.code == "REGISTRY_NOT_AUDIO" {
+                    400
+                } else {
+                    502
+                };
+                respond_json(request, status, &json!({"error": err}));
+            }
+        }
         return;
     }
 
@@ -4054,7 +4115,10 @@ fn handle(mut request: Request, state: &AppState) {
                 respond_json(request, 422, &json!({"error": err}));
                 return;
             }
-            if reg_asset.download_size > 100 * 1024 * 1024 {
+            let total_size = reg_asset
+                .download_size
+                .saturating_add(reg_asset.include_files.iter().map(|f| f.size).sum::<u64>());
+            if total_size > 100 * 1024 * 1024 {
                 respond_json(
                     request,
                     413,
@@ -4062,6 +4126,8 @@ fn handle(mut request: Request, state: &AppState) {
                 );
                 return;
             }
+            let (obligations_fa, obligations_en) =
+                asset_pipeline::registry::obligations_for(&reg_asset);
             if !confirmed {
                 respond_json(
                     request,
@@ -4069,10 +4135,10 @@ fn handle(mut request: Request, state: &AppState) {
                     &json!({
                         "error": {
                             "code": "CONFIRMATION_REQUIRED",
-                            "messageFa": format!("دانلود «{}» از {} با مجوز {} ({} بایتی) تأیید می‌خواد؛ مقصد: assets/", reg_asset.name, reg_asset.source_name, reg_asset.licence, reg_asset.download_size),
-                            "messageEn": format!("Downloading \"{}\" from {} under {} ({} bytes) needs confirmation; destination: assets/", reg_asset.name, reg_asset.source_name, reg_asset.licence, reg_asset.download_size),
-                            "suggestionFa": "منبع، مجوز، حجم و مقصد را نشان بده و از کاربر تأیید بگیر.",
-                            "suggestionEn": "Show source, licence, size and destination and ask the user to confirm.",
+                            "messageFa": format!("دانلود «{}» از {} با مجوز {} ({} بایتی) تأیید می‌خواد؛ مقصد: assets/", reg_asset.name, reg_asset.source_name, reg_asset.licence, total_size),
+                            "messageEn": format!("Downloading \"{}\" from {} under {} ({} bytes) needs confirmation; destination: assets/", reg_asset.name, reg_asset.source_name, reg_asset.licence, total_size),
+                            "suggestionFa": "منبع، مجوز، تعهدات، حجم و مقصد را نشان بده و از کاربر تأیید بگیر.",
+                            "suggestionEn": "Show source, licence, obligations, size and destination and ask the user to confirm.",
                             "details": {
                                 "assetId": reg_asset.id,
                                 "source": reg_asset.source_name,
@@ -4080,7 +4146,12 @@ fn handle(mut request: Request, state: &AppState) {
                                 "licence": reg_asset.licence,
                                 "licenceUrl": reg_asset.licence_url,
                                 "author": reg_asset.author,
-                                "sizeBytes": reg_asset.download_size,
+                                "attribution": asset_pipeline::registry::build_attribution(&reg_asset),
+                                "obligationsFa": obligations_fa,
+                                "obligationsEn": obligations_en,
+                                "sizeBytes": total_size,
+                                "expectedSha256": reg_asset.sha256,
+                                "includeFileCount": reg_asset.include_files.len(),
                                 "destination": "assets/",
                             }
                         }
@@ -4088,17 +4159,26 @@ fn handle(mut request: Request, state: &AppState) {
                 );
                 return;
             }
-            let downloaded = match asset_pipeline::registry::download_bytes(
-                &reg_asset.download_url,
+            let payload = match asset_pipeline::registry::download_registry_payload(
+                &reg_asset,
+                &state.paths.cache,
                 asset_pipeline::registry::MAX_DOWNLOAD_BYTES,
             ) {
-                Ok(b) => b,
+                Ok(p) => p,
                 Err(err) => {
-                    respond_json(request, 502, &json!({"error": err}));
+                    let status =
+                        if err.code == "DOWNLOAD_FAILED" || err.code == "DOWNLOAD_TOOL_MISSING" {
+                            502
+                        } else {
+                            422
+                        };
+                    respond_json(request, status, &json!({"error": err}));
                     return;
                 }
             };
-            let downloaded_len = downloaded.len();
+            let downloaded_len = payload.downloaded_bytes;
+            let checksum_verified = payload.checksum_verified;
+            let checked_files = payload.checked_files;
             let opts = asset_pipeline::ImportOptions {
                 max_texture_size: max_texture,
                 normalize_audio,
@@ -4108,7 +4188,8 @@ fn handle(mut request: Request, state: &AppState) {
                 == "zip"
             {
                 let files =
-                    match asset_pipeline::zip::extract_zip_files(&downloaded, 180 * 1024 * 1024) {
+                    match asset_pipeline::zip::extract_zip_files(&payload.bytes, 180 * 1024 * 1024)
+                    {
                         Ok(f) => f,
                         Err(err) => {
                             respond_json(request, 422, &json!({"error": err}));
@@ -4133,21 +4214,18 @@ fn handle(mut request: Request, state: &AppState) {
                     .collect();
                 (primary_name, primary_bytes, extras, names)
             } else {
-                let name = reg_asset
-                    .download_url
-                    .rsplit('/')
-                    .next()
-                    .unwrap_or("asset")
-                    .split('?')
-                    .next()
-                    .unwrap_or("asset")
-                    .to_string();
-                (name, downloaded, Vec::new(), Vec::new())
+                (
+                    payload.file_name.clone(),
+                    payload.bytes.clone(),
+                    Vec::new(),
+                    Vec::new(),
+                )
             };
-            let kind_hint = if reg_asset.kind == "material" {
-                "material"
-            } else {
-                "texture"
+            let kind_hint = match reg_asset.kind.as_str() {
+                "material" => "material",
+                "model" => "model",
+                "audio" => "audio",
+                _ => "texture",
             };
             let prepared = match asset_pipeline::inspect_and_prepare(
                 &file_name,
@@ -4277,6 +4355,8 @@ fn handle(mut request: Request, state: &AppState) {
                             "warnings": prepared.warnings,
                             "project": project_clone,
                             "downloadedBytes": downloaded_len,
+                            "checksumVerified": checksum_verified,
+                            "checkedFiles": checked_files,
                         }),
                     );
                 }

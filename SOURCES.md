@@ -71,11 +71,21 @@ SHA-256 values are recorded in `docs/pins.json` and checked by
   (https://sketchfab.com/features/download); account/download terms apply.
   Slice: browse-and-link only, not enabled for agent downloads.
 
-Stage 05 registry snapshot: `crates/asset-pipeline/fixtures/registry_snapshot.json`
-holds 16 curated real CC0 assets (8 Poly Haven 1K PNG textures, 8 ambientCG 1K
-PNG material bundles) with metadata, thumbnail and download URLs verbatim from
-the public APIs on 2026-12-26. Kenney returned HTTP 403 to automated fetches on
-2026-12-26 and is listed as browse-and-link only for the slice; no scraping.
+Stage 05/33 registry snapshot: `crates/asset-pipeline/fixtures/registry_snapshot.json`
+(verified 2026-12-29) holds 24 curated real assets: 8 Poly Haven 1K PNG
+textures, 8 ambientCG 1K PNG material bundles, 6 Poly Haven 1K glTF models
+(ArmChair_01, barrel_03, stone_fire_pit, shrub_sorrel_01,
+painted_wooden_table, CheeseBox_01) and 2 OpenGameArt audio clips
+(`opengameart:coin_drop` WAV, CC0 1.0 Universal, author Vinrax; SHA-256
+`2965ecdd82bfefca244eab761597d9409b8ec8dcac18345c125e98b4abf5e21f`; and
+`opengameart:distant_tolling_bell` MP3, CC BY 3.0, author Fun Gi Development,
+attribution required; SHA-256
+`da37d964e854feda996db614fb37eb505a5f67c194668e7b013b068ee644980c`).
+OpenGameArt pages were checked per item on 2026-12-29 (CC0/CC BY only, no
+scraping; `opengameart.org` added to the download allow-list). Kenney returned
+HTTP 403 to automated fetches on 2026-12-26 and stays browse-and-link only.
+Model entries record every companion file URL, size and SHA-256; the app
+assembles the glTF locally from the official Poly Haven CDN files.
 
 Every downloaded/installed asset records source URL, author, licence,
 download date and SHA-256 in the project's `assets.manifest.json` and licence

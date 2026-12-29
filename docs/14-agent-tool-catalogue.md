@@ -1179,3 +1179,21 @@ hash chain, tier and licence/source/asset-hash provenance; `GET
 (confirmation required, undoes to checkpoint afterHash) and `POST /agent/kill`
 + `/agent/session/reset` are the control APIs; docs/SAFETY.md documents all
 rules, defaults and honest gaps.
+
+## Stage 33 amendment — asset library and CC0 browser tools
+
+- B1 `search_assets` (read-only): adds `style` (realistic/stylized/retro/
+  orchestral), `licence` (cc0/attribution) and `size` (small/medium/large)
+  filters, kinds model/audio, six approved sources (polyhaven, ambientcg,
+  opengameart, kenney, quaternius, sketchfab) and Persian synonym search;
+  still max 50, no download, user text treated as data.
+- B1b `preview_asset` (read-only, 4 tokens, no confirmation): input
+  `assetId`; outputs asset, licenceClass, obligationsFa/En, attribution,
+  thumbnailCached, offlineAvailable; caches preview JSON.
+- B2 `install_asset` (download tier, confirmation class Download, 26 tokens)
+  is the stage-33 name for the install tool; `download_install_asset` stays
+  as a compatibility alias with identical validation. Both require user
+  confirmation showing source, licence, obligations, attribution, size,
+  expected SHA-256 and companion file count; resumable download with
+  checksum verification and cleanup; unknown licences blocked;
+  `installAsset` Command Bus transaction only.

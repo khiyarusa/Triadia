@@ -41,9 +41,9 @@ stage 00 check works through.
 |---|---|---|---|
 | Poly Haven | HDRI, textures, models | CC0, confirm per asset page | verify |
 | ambientCG | PBR material sets | CC0, confirm per asset page | verify |
-| Kenney | Low-poly models, audio, UI | CC0, official distribution only | verify |
+| Kenney | Low-poly models, audio, UI | CC0, official distribution only | verify; 403 on automated fetch, browse-and-link only |
 | Quaternius | Animated low-poly packs | Per-pack licence, read each pack | verify per pack |
-| OpenGameArt | Mixed community assets | Only explicit CC0/compatible items | verify per item |
+| OpenGameArt | Mixed community assets | Only explicit CC0/compatible items | verified per item 2026-12-29 (CC0 WAV + CC BY 3.0 MP3 registered) |
 | Sketchfab | Community models | CC0 filter + per-model check | verify per model |
 
 Stage 00 checks per source:
@@ -211,3 +211,19 @@ Rules for the record itself:
   paths; it is safe to commit and to show users.
 - Export and first-run setup read the pins file, so what the tool
   downloads is exactly what this register verified — no second list.
+
+## Stage 33 register update (2026-12-29)
+
+- OpenGameArt is enabled for the registry allow-list with per-item licence
+  checks: `opengameart:coin_drop` (CC0 1.0 Universal, Vinrax) and
+  `opengameart:distant_tolling_bell` (CC BY 3.0, Fun Gi Development,
+  attribution required). Only items whose own page states CC0 or CC BY are
+  listed; no scraping or hotlinking.
+- Poly Haven glTF 1K models registered (6 entries) with every companion file
+  (`.bin` + textures) URL, byte size and SHA-256 from the official files API
+  and CDN; Triadia downloads and embeds them into one glTF before the normal
+  model-import pipeline (scale/origin/material validation).
+- FreeCAD/freecad-mcp register entries from stage 28 remain unchanged: not
+  installed on moz1, execution only in CI/Amin's PC/roomy server, LGPL
+  recorded for generated assets, script kept in repo, organic/character
+  models excluded.

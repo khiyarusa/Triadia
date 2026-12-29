@@ -51,6 +51,13 @@ export interface Health {
 }
 
 
+export interface RegistryInclude {
+  path: string;
+  url: string;
+  size: number;
+  sha256: string;
+}
+
 export interface RegistryAsset {
   id: string;
   source: string;
@@ -71,6 +78,9 @@ export interface RegistryAsset {
   resolution: string;
   polycount: number | null;
   downloadable: boolean;
+  style?: string;
+  sha256?: string;
+  includeFiles?: RegistryInclude[];
 }
 
 export interface RegistrySource {
@@ -80,6 +90,22 @@ export interface RegistrySource {
   licence: string;
   licenceUrl: string;
   posture: string;
+  obligationsFa?: string;
+  obligationsEn?: string;
+  nonCc0?: boolean;
+  browseOnly?: boolean;
+}
+
+export interface RegistryPreview {
+  asset: RegistryAsset;
+  licenceClass: string;
+  obligationsFa: string;
+  obligationsEn: string;
+  attribution: string;
+  style: string;
+  source: RegistrySource | null;
+  thumbnailCached: boolean;
+  offlineAvailable: boolean;
 }
 
 export interface ProvenanceRecord {
@@ -425,10 +451,23 @@ export const api = {
       meanLimit?: number;
     }
   ) => post<PlayParityResponse>(`/api/projects/${id}/play/parity`, payload),
-  registrySearch: (q: string, source = 'all', kind = 'all') =>
+  registrySearch: (
+    q: string,
+    filters?: {
+      source?: string;
+      kind?: string;
+      style?: string;
+      licence?: string;
+      size?: string;
+    }
+  ) =>
     request<RegistrySearchResponse>(
-      `/api/registry/search?q=${encodeURIComponent(q)}&source=${encodeURIComponent(source)}&kind=${encodeURIComponent(kind)}&limit=20`
+      `/api/registry/search?q=${encodeURIComponent(q)}&source=${encodeURIComponent(filters?.source ?? 'all')}&kind=${encodeURIComponent(filters?.kind ?? 'all')}&style=${encodeURIComponent(filters?.style ?? 'all')}&licence=${encodeURIComponent(filters?.licence ?? 'all')}&size=${encodeURIComponent(filters?.size ?? 'all')}&limit=30`
     ),
+  registryPreview: (id: string) =>
+    request<RegistryPreview>(`/api/registry/preview?id=${encodeURIComponent(id)}`),
+  registryAudioPreviewUrl: (id: string) =>
+    `/api/registry/audio-preview?id=${encodeURIComponent(id)}`,
   registrySources: () => request<{ sources: RegistrySource[] }>('/api/registry/sources'),
   registryThumbUrl: (id: string) => `/api/registry/thumb?id=${encodeURIComponent(id)}`,
   assetDetails: (id: string) => request<AssetDetails>(`/api/projects/${id}/assets`),

@@ -128,12 +128,15 @@ pub fn catalogue() -> Vec<ToolSpec> {
             id: "search_assets".into(),
             name_fa: "جست‌وجوی دارایی CC0".into(),
             name_en: "Search CC0 assets".into(),
-            summary_fa: "در منابع تأییدشدهٔ CC0 (Poly Haven، ambientCG) دنبال مدل، بافت و متریال می‌گرده؛ فقط اطلاعات نشون می‌ده و چیزی دانلود نمی‌کنه.".into(),
-            summary_en: "Searches approved CC0 sources (Poly Haven, ambientCG) for models, textures and materials; read-only, downloads nothing.".into(),
+            summary_fa: "در منابع تأییدشده (Poly Haven، ambientCG، OpenGameArt و منابع فقط-لینک) دنبال مدل، بافت، متریال و صدا با فیلتر سبک، مجوز و حجم می‌گرده؛ فقط اطلاعات نشون می‌ده و چیزی دانلود نمی‌کنه.".into(),
+            summary_en: "Searches approved sources (Poly Haven, ambientCG, OpenGameArt and browse-only sources) for models, textures, materials and audio with style, licence and size filters; read-only, downloads nothing.".into(),
             inputs: vec![
-                input("query", "string", true, "متن جست‌وجو", "Search text"),
-                input("source", "enum(all,polyhaven,ambientcg)", false, "منبع مجاز", "Approved source"),
-                input("kind", "enum(all,texture,material)", false, "نوع دارایی", "Asset kind"),
+                input("query", "string", true, "متن جست‌وجو (فارسی هم می‌شه)", "Search text (Persian synonyms supported)"),
+                input("source", "enum(all,polyhaven,ambientcg,opengameart,kenney,quaternius,sketchfab)", false, "منبع مجاز", "Approved source"),
+                input("kind", "enum(all,texture,material,model,audio)", false, "نوع دارایی", "Asset kind"),
+                input("style", "enum(all,realistic,stylized,retro,orchestral)", false, "سبک", "Style"),
+                input("licence", "enum(all,cc0,attribution)", false, "فیلتر مجوز", "Licence filter"),
+                input("size", "enum(all,small,medium,large)", false, "فیلتر حجم", "Size filter"),
                 input("maxResults", "integer 1..50", false, "حداکثر نتیجه", "Max results"),
             ],
             outputs: vec!["items".into(), "sourceFallback".into()],
@@ -142,6 +145,46 @@ pub fn catalogue() -> Vec<ToolSpec> {
             command_kinds: vec![],
             caps_fa: "حداکثر ۵۰ نتیجه در هر جست‌وجو".into(),
             caps_en: "Up to 50 results per search".into(),
+        },
+        ToolSpec {
+            id: "preview_asset".into(),
+            name_fa: "پیش‌نمایش دارایی فهرست".into(),
+            name_en: "Preview registry asset".into(),
+            summary_fa: "اطلاعات کامل یک دارایی فهرست رو نشون می‌ده: منبع، مجوز، تعهدات اعتباردهی، حجم، هش، پیش‌نمایش کش‌شده و دسترسی آفلاین. فقط خواندنیه.".into(),
+            summary_en: "Shows full details of one registry asset: source, licence, attribution obligations, size, checksum, cached preview and offline availability. Read-only.".into(),
+            inputs: vec![input("assetId", "string", true, "شناسهٔ دارایی فهرست", "Registry asset id")],
+            outputs: vec![
+                "asset".into(),
+                "licenceClass".into(),
+                "obligationsFa".into(),
+                "obligationsEn".into(),
+                "attribution".into(),
+                "thumbnailCached".into(),
+                "offlineAvailable".into(),
+            ],
+            cost_estimate_tokens: 4,
+            confirmation: ConfirmationClass::None,
+            command_kinds: vec![],
+            caps_fa: "فقط خواندنی؛ هیچ دانلود یا تغییری در پروژه نمی‌ده.".into(),
+            caps_en: "Read-only; downloads nothing and changes no project data.".into(),
+        },
+        ToolSpec {
+            id: "install_asset".into(),
+            name_fa: "نصب دارایی از فهرست".into(),
+            name_en: "Install registry asset".into(),
+            summary_fa: "دارایی انتخاب‌شده رو با تأیید کاربر دانلود، بررسی هش، نرمال‌سازی و از مسیر Command Bus نصب می‌کند؛ منبع، مجوز و هش ثبت می‌شه.".into(),
+            summary_en: "Downloads the chosen asset after confirmation, verifies its hash, normalises it and installs it through the Command Bus, recording source, licence and hash.".into(),
+            inputs: vec![
+                input("assetId", "string", true, "شناسهٔ نتیجهٔ جست‌وجو", "Registry asset id"),
+                input("maxTextureSize", "integer 64..2048", false, "حداکثر اندازهٔ بافت برای بهینه‌سازی", "Optional texture resize cap"),
+                input("normalizeAudio", "boolean", false, "نرمال‌سازی صدای WAV", "Normalise WAV audio"),
+            ],
+            outputs: vec!["assetId".into(), "provenance".into(), "checksumVerified".into(), "diff".into(), "undo".into()],
+            cost_estimate_tokens: 26,
+            confirmation: ConfirmationClass::Download,
+            command_kinds: vec!["installAsset".into()],
+            caps_fa: "مجوز ناشناخته مسدود؛ سقف هر دارایی ۱۰۰ مگابایت؛ هش نامطابق رد و پاک می‌شه.".into(),
+            caps_en: "Unknown licences blocked; 100 MB per asset; hash mismatches are rejected and cleaned.".into(),
         },
         ToolSpec {
             id: "download_install_asset".into(),
@@ -1976,8 +2019,15 @@ pub fn tool(id: &str) -> Option<ToolSpec> {
     catalogue().into_iter().find(|t| t.id == id)
 }
 
-pub fn approved_sources() -> [&'static str; 3] {
-    ["polyhaven", "ambientcg", "kenney"]
+pub fn approved_sources() -> &'static [&'static str] {
+    &[
+        "polyhaven",
+        "ambientcg",
+        "opengameart",
+        "kenney",
+        "quaternius",
+        "sketchfab",
+    ]
 }
 
 pub fn confirmation_requires_user(cls: ConfirmationClass) -> bool {
@@ -2045,6 +2095,69 @@ pub fn validate_search_args(
         ));
     }
     Ok((query, source, kind, max_results))
+}
+
+pub type SearchFilters = (Option<String>, Option<String>, Option<String>);
+
+pub fn validate_search_filters(args: &BTreeMap<String, Value>) -> Result<SearchFilters, ToolError> {
+    let style = args
+        .get("style")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty() && *s != "all")
+        .map(|s| s.to_string());
+    if let Some(s) = &style {
+        if !matches!(
+            s.as_str(),
+            "realistic" | "stylized" | "retro" | "orchestral"
+        ) {
+            return Err(ToolError::new(
+                "STYLE_NOT_APPROVED",
+                "این سبک پشتیبانی نمی‌شه.",
+                "That style filter is not supported.",
+            ));
+        }
+    }
+    let licence = args
+        .get("licence")
+        .and_then(|v| v.as_str())
+        .filter(|l| !l.is_empty() && *l != "all")
+        .map(|l| l.to_string());
+    if let Some(l) = &licence {
+        if !matches!(l.as_str(), "cc0" | "attribution") {
+            return Err(ToolError::new(
+                "LICENCE_FILTER_NOT_APPROVED",
+                "فیلتر مجوز باید cc0 یا attribution باشه.",
+                "Licence filter must be cc0 or attribution.",
+            ));
+        }
+    }
+    let size = args
+        .get("size")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty() && *s != "all")
+        .map(|s| s.to_string());
+    if let Some(s) = &size {
+        if !matches!(s.as_str(), "small" | "medium" | "large") {
+            return Err(ToolError::new(
+                "SIZE_FILTER_NOT_APPROVED",
+                "فیلتر حجم باید small، medium یا large باشه.",
+                "Size filter must be small, medium or large.",
+            ));
+        }
+    }
+    Ok((style, licence, size))
+}
+
+pub fn validate_preview_args(args: &BTreeMap<String, Value>) -> Result<String, ToolError> {
+    let asset_id = require_string(args, "assetId")?.trim().to_string();
+    if asset_id.is_empty() {
+        return Err(ToolError::new(
+            "MISSING_INPUT",
+            "شناسهٔ دارایی لازمه.",
+            "assetId is required.",
+        ));
+    }
+    Ok(asset_id)
 }
 
 pub fn validate_optimize_args(
@@ -2134,6 +2247,14 @@ mod tests {
         assert_eq!(
             tool("download_install_asset").unwrap().confirmation,
             ConfirmationClass::Download
+        );
+        assert_eq!(
+            tool("install_asset").unwrap().confirmation,
+            ConfirmationClass::Download
+        );
+        assert_eq!(
+            tool("preview_asset").unwrap().confirmation,
+            ConfirmationClass::None
         );
         assert_eq!(
             tool("search_assets").unwrap().confirmation,

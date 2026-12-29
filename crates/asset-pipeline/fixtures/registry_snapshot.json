@@ -1,5 +1,5 @@
 {
-  "verifiedAt": "2026-12-26",
+  "verifiedAt": "2026-12-29",
   "note": "Curated real CC0 registry snapshot captured from polyhaven.com API and ambientcg.com API v2 on 2026-12-26. All metadata and URLs are verbatim from the sources; CC0 licence verified at stage 00 (SOURCES.md).",
   "items": [
     {
@@ -25,7 +25,8 @@
       ],
       "resolution": "1k",
       "polycount": null,
-      "downloadable": true
+      "downloadable": true,
+      "style": "realistic"
     },
     {
       "id": "polyhaven:brown_planks_05",
@@ -52,7 +53,8 @@
       ],
       "resolution": "1k",
       "polycount": null,
-      "downloadable": true
+      "downloadable": true,
+      "style": "realistic"
     },
     {
       "id": "polyhaven:concrete_floor_worn_001",
@@ -81,7 +83,8 @@
       ],
       "resolution": "1k",
       "polycount": null,
-      "downloadable": true
+      "downloadable": true,
+      "style": "realistic"
     },
     {
       "id": "polyhaven:brick_wall_001",
@@ -108,7 +111,8 @@
       ],
       "resolution": "1k",
       "polycount": null,
-      "downloadable": true
+      "downloadable": true,
+      "style": "realistic"
     },
     {
       "id": "polyhaven:roof_tiles_14",
@@ -136,7 +140,8 @@
       ],
       "resolution": "1k",
       "polycount": null,
-      "downloadable": true
+      "downloadable": true,
+      "style": "realistic"
     },
     {
       "id": "polyhaven:metal_plate",
@@ -166,7 +171,8 @@
       ],
       "resolution": "1k",
       "polycount": null,
-      "downloadable": true
+      "downloadable": true,
+      "style": "realistic"
     },
     {
       "id": "polyhaven:painted_plaster_wall",
@@ -196,7 +202,8 @@
       ],
       "resolution": "1k",
       "polycount": null,
-      "downloadable": true
+      "downloadable": true,
+      "style": "realistic"
     },
     {
       "id": "polyhaven:aerial_beach_01",
@@ -223,7 +230,8 @@
       ],
       "resolution": "1k",
       "polycount": null,
-      "downloadable": true
+      "downloadable": true,
+      "style": "realistic"
     },
     {
       "id": "ambientcg:Facade021A",
@@ -254,7 +262,8 @@
       "resolution": "1k",
       "polycount": null,
       "downloadable": true,
-      "mapType": "material"
+      "mapType": "material",
+      "style": "realistic"
     },
     {
       "id": "ambientcg:Metal064",
@@ -284,7 +293,8 @@
       "resolution": "1k",
       "polycount": null,
       "downloadable": true,
-      "mapType": "material"
+      "mapType": "material",
+      "style": "realistic"
     },
     {
       "id": "ambientcg:Concrete049",
@@ -314,7 +324,8 @@
       "resolution": "1k",
       "polycount": null,
       "downloadable": true,
-      "mapType": "material"
+      "mapType": "material",
+      "style": "realistic"
     },
     {
       "id": "ambientcg:ChristmasTreeOrnament022",
@@ -345,7 +356,8 @@
       "resolution": "1k",
       "polycount": null,
       "downloadable": true,
-      "mapType": "material"
+      "mapType": "material",
+      "style": "realistic"
     },
     {
       "id": "ambientcg:Fabric087",
@@ -376,7 +388,8 @@
       "resolution": "1k",
       "polycount": null,
       "downloadable": true,
-      "mapType": "material"
+      "mapType": "material",
+      "style": "realistic"
     },
     {
       "id": "ambientcg:Facade024A",
@@ -407,7 +420,8 @@
       "resolution": "1k",
       "polycount": null,
       "downloadable": true,
-      "mapType": "material"
+      "mapType": "material",
+      "style": "realistic"
     },
     {
       "id": "ambientcg:Wood099",
@@ -435,7 +449,8 @@
       "resolution": "1k",
       "polycount": null,
       "downloadable": true,
-      "mapType": "material"
+      "mapType": "material",
+      "style": "realistic"
     },
     {
       "id": "ambientcg:Facade023A",
@@ -466,7 +481,430 @@
       "resolution": "1k",
       "polycount": null,
       "downloadable": true,
-      "mapType": "material"
+      "mapType": "material",
+      "style": "realistic"
+    },
+    {
+      "id": "polyhaven:ArmChair_01",
+      "source": "polyhaven",
+      "sourceName": "Poly Haven",
+      "name": "Arm Chair 01",
+      "kind": "model",
+      "style": "realistic",
+      "sourceUrl": "https://polyhaven.com/a/ArmChair_01",
+      "author": "Kirill Sannikov",
+      "licence": "CC0 1.0 Universal",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "licenceEvidence": "Poly Haven asset page ArmChair_01 (CC0 1.0 Universal) checked 2026-12-29",
+      "thumbnailUrl": "https://cdn.polyhaven.com/asset_img/thumbs/ArmChair_01.png?width=256&height=256&format=png",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/ArmChair_01/ArmChair_01_1k.gltf",
+      "downloadFormat": "gltf_bundle",
+      "downloadSize": 769144,
+      "sha256": "91e39d5b35f36c8074b7b6432f6fd77f5f1a257c4d6af3924c0b263eb674286b",
+      "description": "Free (CC0) vintage Victorian armchair 3D model - varnished carved wood frame, upholstered seat; gothic/classic styling ideal for interiors, period scenes, and renders.",
+      "tags": [
+        "furniture",
+        "seating",
+        "gothic",
+        "vintage",
+        "chair",
+        "victorian",
+        "couch",
+        "wood",
+        "varnished",
+        "classic"
+      ],
+      "resolution": "1k",
+      "polycount": 5626,
+      "downloadable": true,
+      "includeFiles": [
+        {
+          "path": "textures/Armchair_01_diff_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ArmChair_01/Armchair_01_diff_1k.jpg",
+          "size": 184246,
+          "sha256": "db30fc9ab61ac50c91ab7573583d2855a2910df1ecade02b89e3e8ab8d4e4c2d"
+        },
+        {
+          "path": "ArmChair_01.bin",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/ArmChair_01/ArmChair_01.bin",
+          "size": 154012,
+          "sha256": "42a4206ea8bb3f7c3c1500ca3e408e084e8687cd3cc9cbf095b3344e215e0db6"
+        },
+        {
+          "path": "textures/Armchair_01_nor_gl_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ArmChair_01/Armchair_01_nor_gl_1k.jpg",
+          "size": 289916,
+          "sha256": "f5e4a43a12e79537e53e27c2bd4c5296b3e191cd6b301afce9fafd9d38238dde"
+        },
+        {
+          "path": "textures/Armchair_01_arm_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ArmChair_01/Armchair_01_arm_1k.jpg",
+          "size": 138327,
+          "sha256": "d272c68e8180f2a381314ac0cef5a9165d15d951a0558cb40a17af71cf6a51c6"
+        }
+      ]
+    },
+    {
+      "id": "polyhaven:barrel_03",
+      "source": "polyhaven",
+      "sourceName": "Poly Haven",
+      "name": "Barrel 03",
+      "kind": "model",
+      "style": "realistic",
+      "sourceUrl": "https://polyhaven.com/a/barrel_03",
+      "author": "Serhii Khromov",
+      "licence": "CC0 1.0 Universal",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "licenceEvidence": "Poly Haven asset page barrel_03 (CC0 1.0 Universal) checked 2026-12-29",
+      "thumbnailUrl": "https://cdn.polyhaven.com/asset_img/thumbs/barrel_03.png?width=256&height=256&format=png",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/barrel_03/barrel_03_1k.gltf",
+      "downloadFormat": "gltf_bundle",
+      "downloadSize": 574136,
+      "sha256": "80e2faf48b7423bb522b573e459d99c5656a16763285ec8268e957fc7d41f9b8",
+      "description": "Free 4K model: weathered blue painted steel barrel with subtle rust, dents, scuffs and detailed surface imperfections; industrial oil/fuel container.",
+      "tags": [
+        "industrial",
+        "containers",
+        "barrel",
+        "oil",
+        "fuel",
+        "truck",
+        "painted",
+        "blue"
+      ],
+      "resolution": "1k",
+      "polycount": 1473,
+      "downloadable": true,
+      "includeFiles": [
+        {
+          "path": "textures/barrel_03_diff_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/barrel_03/barrel_03_diff_1k.jpg",
+          "size": 149997,
+          "sha256": "62feb27dfa9a0daf3f323fdc1ddc2d8e4a5996cf2c72fe50197b55c2b9cba7f3"
+        },
+        {
+          "path": "barrel_03.bin",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/barrel_03/barrel_03.bin",
+          "size": 44872,
+          "sha256": "10f3202e9ac9acf8dd896f1562c64db58311ffef89efb402d8433e03ad486427"
+        },
+        {
+          "path": "textures/barrel_03_nor_gl_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/barrel_03/barrel_03_nor_gl_1k.jpg",
+          "size": 126707,
+          "sha256": "ade97c52985047858a4f38226a9b8a888e3a766ba0434700b4618fb25424c4b6"
+        },
+        {
+          "path": "textures/barrel_03_arm_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/barrel_03/barrel_03_arm_1k.jpg",
+          "size": 249922,
+          "sha256": "2cec2338b36d7322bef55e6a1d0884b223c5ed383cf986a58bfa461478c64c7e"
+        }
+      ]
+    },
+    {
+      "id": "polyhaven:stone_fire_pit",
+      "source": "polyhaven",
+      "sourceName": "Poly Haven",
+      "name": "Stone Fire Pit",
+      "kind": "model",
+      "style": "realistic",
+      "sourceUrl": "https://polyhaven.com/a/stone_fire_pit",
+      "author": "Sebastian Platen",
+      "licence": "CC0 1.0 Universal",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "licenceEvidence": "Poly Haven asset page stone_fire_pit (CC0 1.0 Universal) checked 2026-12-29",
+      "thumbnailUrl": "https://cdn.polyhaven.com/asset_img/thumbs/stone_fire_pit.png?width=256&height=256&format=png",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/stone_fire_pit/stone_fire_pit_1k.gltf",
+      "downloadFormat": "gltf_bundle",
+      "downloadSize": 2535945,
+      "sha256": "40034b326d28c06f25cf1cdb39a5ab3f3b1d1a9415d490af39621efe6c31cee6",
+      "description": "Free 4K model of a rustic, hand-assembled stone fire pit with irregular boulders, soot-darkened basin and lichen-dusted, weathered surfaces.",
+      "tags": [
+        "structures",
+        "buildings",
+        "furniture",
+        "collection: the_shed",
+        "outdoor",
+        "garden",
+        "fire",
+        "bbq",
+        "farm",
+        "farmhouse",
+        "landscaping",
+        "patio"
+      ],
+      "resolution": "1k",
+      "polycount": 3887,
+      "downloadable": true,
+      "includeFiles": [
+        {
+          "path": "stone_fire_pit.bin",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/stone_fire_pit/stone_fire_pit.bin",
+          "size": 96220,
+          "sha256": "83528a314ac1ff67a583a59640612e7f8dca803dbb581188b8226d9b661ef0d6"
+        },
+        {
+          "path": "textures/stone_fire_pit_diff_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/stone_fire_pit/stone_fire_pit_diff_1k.jpg",
+          "size": 785670,
+          "sha256": "3f2a2340a7dc7207d5b24deb7697c11c43bbd1963533b8f7c41644d32872d1ff"
+        },
+        {
+          "path": "textures/stone_fire_pit_nor_gl_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/stone_fire_pit/stone_fire_pit_nor_gl_1k.jpg",
+          "size": 969822,
+          "sha256": "6ba240fbdc1ab6dac4b06ac342e7fca9fa6064c7d4f98e75cfccad44214c533a"
+        },
+        {
+          "path": "textures/stone_fire_pit_arm_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/stone_fire_pit/stone_fire_pit_arm_1k.jpg",
+          "size": 681441,
+          "sha256": "9812f7511ccbddcb8340fd47a6fffcf3897820fad31004241639d6d2ea523e2c"
+        }
+      ]
+    },
+    {
+      "id": "polyhaven:shrub_sorrel_01",
+      "source": "polyhaven",
+      "sourceName": "Poly Haven",
+      "name": "Shrub Sorrel 01",
+      "kind": "model",
+      "style": "realistic",
+      "sourceUrl": "https://polyhaven.com/a/shrub_sorrel_01",
+      "author": "Rico Cilliers",
+      "licence": "CC0 1.0 Universal",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "licenceEvidence": "Poly Haven asset page shrub_sorrel_01 (CC0 1.0 Universal) checked 2026-12-29",
+      "thumbnailUrl": "https://cdn.polyhaven.com/asset_img/thumbs/shrub_sorrel_01.png?width=256&height=256&format=png",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/shrub_sorrel_01/shrub_sorrel_01_1k.gltf",
+      "downloadFormat": "gltf_bundle",
+      "downloadSize": 1186333,
+      "sha256": "97e2c9b564610a1077de9e15de07acbf19f2e66619016aeebb7987e191ad3ce1",
+      "description": "Free 8K model of small sorrel shrubs: clusters of round scalloped green leaves on thin stems, subtle edge wear and delicate pink five-petaled flowers.",
+      "tags": [
+        "plants",
+        "flowers",
+        "nature",
+        "collection: smugglers_cove",
+        "sorrel",
+        "potplant",
+        "bush",
+        "shrub",
+        "leaf",
+        "leaves",
+        "green",
+        "small"
+      ],
+      "resolution": "1k",
+      "polycount": 3319,
+      "downloadable": true,
+      "includeFiles": [
+        {
+          "path": "textures/shrub_sorrel_01_nor_gl_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_sorrel_01/shrub_sorrel_01_nor_gl_1k.jpg",
+          "size": 470891,
+          "sha256": "0bb2e2aba7831a4e642ad6b1985ad82b0a574930ec6982f9a1a66ad8b41a94b3"
+        },
+        {
+          "path": "shrub_sorrel_01.bin",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/shrub_sorrel_01/shrub_sorrel_01.bin",
+          "size": 110936,
+          "sha256": "725f46bf6d330486bf22d4b897fa1d8ef01cdc77a72f1400a3939f86740b4e5d"
+        },
+        {
+          "path": "textures/shrub_sorrel_01_arm_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_sorrel_01/shrub_sorrel_01_arm_1k.jpg",
+          "size": 201949,
+          "sha256": "a1b49322e2b0ea988336fca959145dbb53b483b8f9ff2ec5f23dda20c486bdb8"
+        },
+        {
+          "path": "textures/shrub_sorrel_01_diff_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_sorrel_01/shrub_sorrel_01_diff_1k.jpg",
+          "size": 385129,
+          "sha256": "9aa62e57767f5b964b8d52e6406ebadb0205fa469d5a369a946fba13a3bc950f"
+        }
+      ]
+    },
+    {
+      "id": "polyhaven:painted_wooden_table",
+      "source": "polyhaven",
+      "sourceName": "Poly Haven",
+      "name": "Painted Wooden Table",
+      "kind": "model",
+      "style": "realistic",
+      "sourceUrl": "https://polyhaven.com/a/painted_wooden_table",
+      "author": "Kirill Sannikov",
+      "licence": "CC0 1.0 Universal",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "licenceEvidence": "Poly Haven asset page painted_wooden_table (CC0 1.0 Universal) checked 2026-12-29",
+      "thumbnailUrl": "https://cdn.polyhaven.com/asset_img/thumbs/painted_wooden_table.png?width=256&height=256&format=png",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/painted_wooden_table/painted_wooden_table_1k.gltf",
+      "downloadFormat": "gltf_bundle",
+      "downloadSize": 1779493,
+      "sha256": "7e1ba86ae2c570e3464c42556e4e6cc09186a99127b86eaf54e7dbecb2fbafc3",
+      "description": "Free 4K model of a painted wooden farmhouse table with worn, aged paint, visible wood grain and simple carpentry details - vintage, rustic charm.",
+      "tags": [
+        "furniture",
+        "table",
+        "old",
+        "wooden",
+        "vintage",
+        "farmhouse",
+        "aged",
+        "worn",
+        "carpentry"
+      ],
+      "resolution": "1k",
+      "polycount": 600,
+      "downloadable": true,
+      "includeFiles": [
+        {
+          "path": "textures/painted_wooden_table_nor_gl_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_table/painted_wooden_table_nor_gl_1k.jpg",
+          "size": 603760,
+          "sha256": "0fe881c3f0c2ef0e4e67fa05280355f9b852adc6447af71a61cc3b15fff66338"
+        },
+        {
+          "path": "textures/painted_wooden_table_diff_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_table/painted_wooden_table_diff_1k.jpg",
+          "size": 497417,
+          "sha256": "826738d2efab2c5786e498c39dd58edd6479e08c0503619727a2b9b6b2e796dc"
+        },
+        {
+          "path": "painted_wooden_table.bin",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/painted_wooden_table/painted_wooden_table.bin",
+          "size": 25552,
+          "sha256": "aac5e2e7411a319b8fdf6915cdb452a3b490179c354c75785a22f560e8413059"
+        },
+        {
+          "path": "textures/painted_wooden_table_arm_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_table/painted_wooden_table_arm_1k.jpg",
+          "size": 649934,
+          "sha256": "670863aece034184ac1643ebe3de1254c3565a10b01ce3f9e8ba3a67980b4bb3"
+        }
+      ]
+    },
+    {
+      "id": "polyhaven:CheeseBox_01",
+      "source": "polyhaven",
+      "sourceName": "Poly Haven",
+      "name": "CheeseBox_01",
+      "kind": "model",
+      "style": "realistic",
+      "sourceUrl": "https://polyhaven.com/a/CheeseBox_01",
+      "author": "Gabriel Radić",
+      "licence": "CC0 1.0 Universal",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "licenceEvidence": "Poly Haven asset page CheeseBox_01 (CC0 1.0 Universal) checked 2026-12-29",
+      "thumbnailUrl": "https://cdn.polyhaven.com/asset_img/thumbs/CheeseBox_01.png?width=256&height=256&format=png",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/CheeseBox_01/CheeseBox_01_1k.gltf",
+      "downloadFormat": "gltf_bundle",
+      "downloadSize": 493852,
+      "sha256": "2d6fe3d6034f41fb724c6d4ef3016e0c9a8c6fc6d250aea1e2ce2e1317b32d45",
+      "description": "Free 4K model - weathered wooden cheese crate with dovetail joints, interior divider and distressed red stamp; aged, farmhouse-style finish.",
+      "tags": [
+        "props",
+        "containers",
+        "collection: the_shed",
+        "box",
+        "wood",
+        "storage",
+        "crate",
+        "wooden",
+        "vintage",
+        "farmhouse",
+        "aged",
+        "distressed"
+      ],
+      "resolution": "1k",
+      "polycount": 884,
+      "downloadable": true,
+      "includeFiles": [
+        {
+          "path": "textures/CheeseBox_01_diff_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/CheeseBox_01/CheeseBox_01_diff_1k.jpg",
+          "size": 179902,
+          "sha256": "716ebe4968254942aff4d60390ea405f0ea1d427bf43564745371739cbd6556c"
+        },
+        {
+          "path": "CheeseBox_01.bin",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/CheeseBox_01/CheeseBox_01.bin",
+          "size": 31960,
+          "sha256": "a5bc913c3aee6f922a59723596994e4a69fe44be756d7198513cae797eaa9a7e"
+        },
+        {
+          "path": "textures/CheeseBox_01_arm_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/CheeseBox_01/CheeseBox_01_arm_1k.jpg",
+          "size": 165319,
+          "sha256": "cb82aa0b4061ef61738fcf59dc8d927e0af3e2db3d6d98fed099b03e7bb330b7"
+        },
+        {
+          "path": "textures/CheeseBox_01_nor_gl_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/CheeseBox_01/CheeseBox_01_nor_gl_1k.jpg",
+          "size": 112602,
+          "sha256": "43a940349f2008c0b86aa081fa4c88ed039029731da78789d0f3529cc1389d47"
+        }
+      ]
+    },
+    {
+      "id": "opengameart:coin_drop",
+      "source": "opengameart",
+      "sourceName": "OpenGameArt",
+      "name": "Coin Drop",
+      "kind": "audio",
+      "style": "retro",
+      "sourceUrl": "https://opengameart.org/content/coin-drop",
+      "author": "Vinrax",
+      "licence": "CC0 1.0 Universal",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "licenceEvidence": "OpenGameArt page coin-drop shows CC0 1.0 Universal dedication, checked 2026-12-29",
+      "thumbnailUrl": "",
+      "downloadUrl": "https://opengameart.org/sites/default/files/coin_drop.wav",
+      "downloadFormat": "wav",
+      "downloadSize": 249942,
+      "sha256": "2965ecdd82bfefca244eab761597d9409b8ec8dcac18345c125e98b4abf5e21f",
+      "description": "Short coin pickup sound effect (CC0 WAV, 16-bit stereo).",
+      "tags": [
+        "coin",
+        "pickup",
+        "ui",
+        "sound",
+        "audio"
+      ],
+      "resolution": "",
+      "polycount": null,
+      "downloadable": true,
+      "includeFiles": []
+    },
+    {
+      "id": "opengameart:distant_tolling_bell",
+      "source": "opengameart",
+      "sourceName": "OpenGameArt",
+      "name": "Distant Tolling Bell",
+      "kind": "audio",
+      "style": "orchestral",
+      "sourceUrl": "https://opengameart.org/content/tolling-bell-sfx",
+      "author": "Fun Gi Development",
+      "licence": "CC BY 3.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "licenceEvidence": "OpenGameArt page tolling-bell-sfx shows CC-BY 3.0 (attribution required), checked 2026-12-29",
+      "thumbnailUrl": "",
+      "downloadUrl": "https://opengameart.org/sites/default/files/Distant%20tolling%20bell_3.mp3",
+      "downloadFormat": "mp3",
+      "downloadSize": 169343,
+      "sha256": "da37d964e854feda996db614fb37eb505a5f67c194668e7b013b068ee644980c",
+      "description": "Distant tolling bell ambience/sound effect. Credit the author in your game.",
+      "tags": [
+        "bell",
+        "ambience",
+        "sound",
+        "audio"
+      ],
+      "resolution": "",
+      "polycount": null,
+      "downloadable": true,
+      "includeFiles": []
     }
   ]
 }
