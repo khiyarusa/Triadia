@@ -19,6 +19,7 @@ pub mod dialogue_resource;
 pub mod fps_script;
 pub mod gdscript;
 pub mod godot;
+pub mod graph_script;
 pub mod platformer_script;
 pub mod procgen_script;
 pub mod racing_script;
@@ -306,6 +307,9 @@ fn build_project_godot(
     }
     if ir::cards::has_card_stacks(project) {
         out.push_str("CardStacks=\"*res://scripts/card_stacks.gd\"\n");
+    }
+    if project.graph.is_active() {
+        out.push_str("GraphRuntime=\"*res://scripts/graph_runtime.gd\"\n");
     }
     out.push_str("SaveSystem=\"*res://scripts/save_system.gd\"\n");
     out.push_str("MenuSystem=\"*res://scripts/menu_system.gd\"\n");
@@ -860,6 +864,12 @@ pub fn generate_project(
             crate::touch_script::touch_runtime_script().into_bytes(),
         );
     }
+    if project.graph.is_active() {
+        files.insert(
+            "scripts/graph_runtime.gd".into(),
+            crate::graph_script::graph_runtime_script().into_bytes(),
+        );
+    }
     if !project.adventure.dialogues.is_empty() {
         files.insert(
             "scripts/dialogue_graph.gd".into(),
@@ -1409,6 +1419,37 @@ pub fn generate_project(
             "batchCount": project.procedural.batches.len(),
             "instanceCount": total_instances,
             "groups": groups,
+        });
+    }
+    if project.graph.is_active() {
+        let graphs_json: Vec<serde_json::Value> = project
+            .graph
+            .graphs
+            .iter()
+            .map(|g| {
+                serde_json::json!({
+                    "id": g.id,
+                    "nameFa": g.name_fa,
+                    "nameEn": g.name_en,
+                    "nodes": g.nodes,
+                    "edges": g.edges,
+                    "variables": g.variables,
+                    "timers": g.timers,
+                    "sentencesFa": ir::graph::graph_sentences(g, true),
+                    "sentencesEn": ir::graph::graph_sentences(g, false),
+                })
+            })
+            .collect();
+        mapping_json["graph"] = serde_json::json!({
+            "runtimeFile": "res://scripts/graph_runtime.gd",
+            "activeGraphId": project.graph.active_graph_id,
+            "layoutRtl": project.graph.layout_rtl,
+            "frameBudget": ir::graph::graph_frame_budget(ir::graphics::preset_key(project.settings.preset)),
+            "graphs": graphs_json,
+            "nodeLabels": ir::graph::node_catalog().iter().map(|s| {
+                (s.kind.clone(), serde_json::json!({"fa": s.name_fa, "en": s.name_en}))
+            }).collect::<serde_json::Map<String, serde_json::Value>>(),
+            "profileLink": "TRIADIA_GRAPH_FIRE",
         });
     }
     let mapping_text = format!(

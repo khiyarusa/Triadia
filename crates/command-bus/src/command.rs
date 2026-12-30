@@ -543,6 +543,10 @@ pub enum Command {
     SetPlugins {
         plugins: ir::plugin::PluginRegistry,
     },
+    /// Stage 42 replace the visual scripting graph config in one undoable transaction.
+    SetGraphConfig {
+        graph: ir::graph::GraphConfig,
+    },
     InstallAsset {
         asset: AssetRef,
     },
@@ -1032,6 +1036,7 @@ impl Command {
             Command::RetryAgentStep { .. } => "retryAgentStep",
             Command::SaveVisionRun { .. } => "saveVisionRun",
             Command::SetPlugins { .. } => "setPlugins",
+            Command::SetGraphConfig { .. } => "setGraphConfig",
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",
@@ -1161,6 +1166,7 @@ impl Command {
             }
             Command::GenerateProc { .. } | Command::DeleteProcBatch { .. } => true,
             Command::SetPlugins { .. } => true,
+            Command::SetGraphConfig { .. } => true,
             Command::ReplaceScene { .. }
             | Command::BulkRematerial { .. }
             | Command::DeleteTerrain { .. }
@@ -1553,6 +1559,10 @@ impl Command {
             Command::SetPlugins { .. } => Some((
                 "قراره فهرست افزونه‌ها و اجازه‌هاشون عوض بشه؛ افزونه‌ها فقط از راه Command Bus به صحنه دست می‌زنن. مطمئنی؟".into(),
                 "This changes installed plugins and their permissions; plugins act on the scene only through the Command Bus. Are you sure?".into(),
+            )),
+            Command::SetGraphConfig { .. } => Some((
+                "قراره گراف رفتارهای بصری عوض بشه؛ گراف نامعتبر ذخیره نمی‌شه و هر تغییر Diff و Undo داره. مطمئنی؟".into(),
+                "This changes the visual behaviour graph; invalid graphs cannot be saved and every change has Diff and Undo. Are you sure?".into(),
             )),
             Command::UpdateAgentPlan { .. } => Some((
                 "قراره مراحل برنامهٔ دستیار ویرایش بشن و قبل از اجرا دوباره تأیید لازم دارن. مطمئنی؟".into(),

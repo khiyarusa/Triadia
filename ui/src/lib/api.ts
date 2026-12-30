@@ -500,6 +500,13 @@ export const api = {
     post<Record<string, any>>(`/api/projects/${id}/plugins/apply`, payload),
   pluginRun: (id: string, payload: { pluginId: string; entryId: string; preview?: boolean }) =>
     post<Record<string, any>>(`/api/projects/${id}/plugins/run`, payload),
+  graph: (id: string) => request<Record<string, any>>(`/api/projects/${id}/graph`),
+  graphPreview: (id: string, payload: Record<string, unknown>) =>
+    post<Record<string, any>>(`/api/projects/${id}/graph/preview`, payload),
+  graphApply: (id: string, payload: Record<string, unknown>) =>
+    post<Record<string, any>>(`/api/projects/${id}/graph/apply`, payload),
+  graphSimulate: (id: string, payload: Record<string, unknown> = {}) =>
+    post<Record<string, any>>(`/api/projects/${id}/graph/simulate`, payload),
   profiler: (id: string, query: Record<string, string | number> = {}) => {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(query)) qs.set(k, String(v));

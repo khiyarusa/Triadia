@@ -105,6 +105,10 @@ pub struct Project {
         skip_serializing_if = "crate::plugin::PluginRegistry::is_default"
     )]
     pub plugins: crate::plugin::PluginRegistry,
+    /// Stage 42 visual scripting behaviour graph IR (events, conditions, actions,
+    /// variables, timers) shared by preview/Play/export.
+    #[serde(default, skip_serializing_if = "crate::graph::GraphConfig::is_default")]
+    pub graph: crate::graph::GraphConfig,
 }
 
 fn default_created_with() -> String {
@@ -145,6 +149,7 @@ impl Default for Project {
             procedural: ProcGenConfig::default(),
             touch: TouchConfig::default(),
             plugins: crate::plugin::PluginRegistry::default(),
+            graph: crate::graph::GraphConfig::default(),
         }
     }
 }

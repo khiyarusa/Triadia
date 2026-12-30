@@ -252,6 +252,86 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
         ));
     }
 
+    if old.graph != new.graph {
+        let old_g = old.graph.active();
+        let new_g = new.graph.active();
+        let new_title_fa = new_g
+            .map(|g| g.name_fa.clone())
+            .unwrap_or_else(|| "بدون گراف".into());
+        let new_title_en = new_g
+            .map(|g| g.name_en.clone())
+            .unwrap_or_else(|| "no graph".into());
+        let old_title_fa = old_g
+            .map(|g| g.name_fa.clone())
+            .unwrap_or_else(|| "بدون گراف".into());
+        let old_title_en = old_g
+            .map(|g| g.name_en.clone())
+            .unwrap_or_else(|| "no graph".into());
+        if old_g.map(|g| g.id.clone()) != new_g.map(|g| g.id.clone()) {
+            human_fa.push(format!(
+                "گراف فعال از «{}» به «{}» عوض شد",
+                old_title_fa, new_title_fa
+            ));
+            human_en.push(format!(
+                "Active graph changed from \"{}\" to \"{}\"",
+                old_title_en, new_title_en
+            ));
+        }
+        let (on, en) = (
+            new_g
+                .map(|g| (g.nodes.len(), g.edges.len()))
+                .unwrap_or((0, 0)),
+            old_g
+                .map(|g| (g.nodes.len(), g.edges.len()))
+                .unwrap_or((0, 0)),
+        );
+        if on.0 != en.0 {
+            human_fa.push(format!(
+                "تعداد گره‌های گراف از {} به {} رسید",
+                fa_number(en.0),
+                fa_number(on.0)
+            ));
+            human_en.push(format!("Graph nodes changed from {} to {}", en.0, on.0));
+        }
+        if on.1 != en.1 {
+            human_fa.push(format!(
+                "تعداد اتصال‌های گراف از {} به {} رسید",
+                fa_number(en.1),
+                fa_number(on.1)
+            ));
+            human_en.push(format!("Graph edges changed from {} to {}", en.1, on.1));
+        }
+        if old.graph.layout_rtl != new.graph.layout_rtl {
+            human_fa.push(if new.graph.layout_rtl {
+                "چیدمان گراف راست‌به‌چپ شد".into()
+            } else {
+                "چیدمان گراف چپ‌به‌راست شد".into()
+            });
+            human_en.push(if new.graph.layout_rtl {
+                "Graph layout switched to right-to-left".into()
+            } else {
+                "Graph layout switched to left-to-right".into()
+            });
+        }
+        if let (Some(ng), Some(og)) = (new_g, old_g) {
+            if ng.nodes != og.nodes
+                || ng.edges != og.edges
+                || ng.variables != og.variables
+                || ng.timers != og.timers
+            {
+                changed_fields.push(FieldChange {
+                    target_id: ng.id.clone(),
+                    target_name: ng.name_en.clone(),
+                    field: "graph".into(),
+                    old: json_val(&Some(og.nodes.len())),
+                    new: json_val(&Some(ng.nodes.len())),
+                    label_fa: "گره‌های گراف".into(),
+                    label_en: "Graph nodes".into(),
+                });
+            }
+        }
+    }
+
     if old.plugins != new.plugins {
         let old_records: BTreeMap<&str, &ir::plugin::PluginRecord> = old
             .plugins

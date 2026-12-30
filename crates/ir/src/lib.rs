@@ -18,6 +18,8 @@ pub mod coop;
 pub mod cutscene;
 pub mod fps;
 pub mod gen;
+pub mod graph;
+pub mod graph_sim;
 pub mod graphics;
 pub mod level;
 pub mod licence;

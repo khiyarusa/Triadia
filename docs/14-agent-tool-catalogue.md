@@ -1226,3 +1226,17 @@ with `AGENT_TOOL_ARGS` / `AGENT_TOOL_RANGE`, never clamped.
   only, no native code/file/network access, step/time/memory/output caps and
   kill switch; all scene changes go through the Command Bus with Diff, audit
   and Undo. See `docs/PLUGINS.md`.
+
+## Stage 42 amendment — visual scripting graph tools
+
+- `graph_read` (read tier, 4 tokens, read-only): input optional `graphId`;
+  outputs graphs, sentencesFa/sentencesEn, issues, budget; never changes the
+  project.
+- `graph_write` (edit tier, 12 tokens, Broad confirmation, `setGraphConfig`
+  command): input `graphConfig`; writes the shared behaviour graph IR
+  (events, conditions, actions, variables, timers with typed pins) through the
+  Command Bus with Diff preview and Undo; invalid graphs are rejected with
+  `GRAPH_*` errors. Agent calls go through `/api/projects/{id}/graph/apply`
+  and unconfirmed requests return `409 CONFIRMATION_REQUIRED` with the Diff
+  preview; confirmed writes record actor/tool/cost in the audit log. See
+  `docs/GRAPH.md`.

@@ -3940,6 +3940,226 @@ fn handle(mut request: Request, state: &AppState) {
             return;
         }
 
+        if method == Method::Get && action == "graph" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let mut report = ir::graph::graph_report(&project);
+                    if let Some(obj) = report.as_object_mut() {
+                        obj.insert("hash".into(), json!(bus.project_hash()));
+                    }
+                    respond_json(request, 200, &report);
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && (action == "graph/preview" || action == "graph/apply") {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                    );
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let Some(cfg_value) = body.get("graphConfig").cloned() else {
+                respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "GRAPH_CONFIG_MISSING", "messageFa": "تنظیمات گراف در درخواست نیست.", "messageEn": "The graph config is missing from the request."}}),
+                );
+                return;
+            };
+            let config: ir::graph::GraphConfig = match serde_json::from_value(cfg_value) {
+                Ok(c) => c,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        422,
+                        &json!({"error": {"code": "GRAPH_CONFIG_INVALID", "messageFa": format!("ساختار گراف معتبر نیست: {e}"), "messageEn": format!("The graph structure is invalid: {e}")}}),
+                    );
+                    return;
+                }
+            };
+            let errors = ir::graph::graph_errors(&config);
+            if let Some(err) = errors.first() {
+                respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": err.code, "messageFa": err.message_fa, "messageEn": err.message_en, "issues": errors}}),
+                );
+                return;
+            }
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let cmd = Command::SetGraphConfig {
+                        graph: config.clone(),
+                    };
+                    if action == "graph/preview" {
+                        match bus.preview_transaction(&[cmd]) {
+                            Ok(preview) => {
+                                let active = config.active();
+                                let sentences_fa = active
+                                    .map(|g| ir::graph::graph_sentences(g, true))
+                                    .unwrap_or_default();
+                                let sentences_en = active
+                                    .map(|g| ir::graph::graph_sentences(g, false))
+                                    .unwrap_or_default();
+                                let budget = ir::graph::graph_frame_budget(
+                                    ir::graphics::preset_key(bus.project().settings.preset),
+                                );
+                                let estimate =
+                                    active.map(ir::graph::estimate_per_frame_nodes).unwrap_or(0);
+                                respond_json(
+                                    request,
+                                    200,
+                                    &json!({
+                                        "preview": preview,
+                                        "sentencesFa": sentences_fa,
+                                        "sentencesEn": sentences_en,
+                                        "issues": ir::graph::validate_graph_config(&config),
+                                        "budget": {"maxNodesPerFrame": budget, "estimatedNodesPerFrame": estimate, "withinBudget": estimate <= budget},
+                                        "hash": bus.project_hash(),
+                                    }),
+                                );
+                            }
+                            Err(err) => respond_bus_error(request, &err),
+                        }
+                        return;
+                    }
+                    let confirmed = body
+                        .get("confirmed")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false);
+                    let actor: Actor = body
+                        .get("actor")
+                        .cloned()
+                        .and_then(|v| serde_json::from_value(v).ok())
+                        .unwrap_or_else(Actor::user);
+                    if actor.kind == "agent" {
+                        let dir = state.store.project_dir(&id);
+                        if let Err((code, err)) = agent_gate(&dir, bus.project(), "edit", 12) {
+                            respond_json(request, code, &err);
+                            return;
+                        }
+                        if !confirmed {
+                            let preview = bus.preview_transaction(std::slice::from_ref(&cmd)).ok();
+                            log_event("warn", "graph.agent.confirm", &[("id", &id)]);
+                            respond_json(
+                                request,
+                                409,
+                                &json!({"error": {
+                                    "code": "CONFIRMATION_REQUIRED",
+                                    "tier": "edit",
+                                    "tool": "graph_write",
+                                    "cost": 12,
+                                    "messageFa": "تغییر گراف توسط دستیار باید با تأیید تو باشه؛ اول Diff رو ببین و بعد تأیید کن.",
+                                    "messageEn": "Assistant graph edits need your confirmation; review the Diff first, then confirm.",
+                                    "preview": preview,
+                                }}),
+                            );
+                            return;
+                        }
+                    }
+                    match bus.apply_batch(actor, vec![cmd], confirmed, None) {
+                        Ok(outcome) => {
+                            if let Err(e) = state.store.save(bus.project()) {
+                                log_event("error", "project.save", &[("id", &id), ("error", &e)]);
+                                respond_json(request, 500, &json!({"error": e}));
+                                return;
+                            }
+                            log_event(
+                                "info",
+                                "graph.apply",
+                                &[("id", &id), ("hash", &outcome.hash)],
+                            );
+                            let active = bus.project().graph.active();
+                            respond_json(
+                                request,
+                                200,
+                                &json!({
+                                    "ok": true,
+                                    "outcome": outcome,
+                                    "sentencesFa": active.map(|g| ir::graph::graph_sentences(g, true)).unwrap_or_default(),
+                                    "sentencesEn": active.map(|g| ir::graph::graph_sentences(g, false)).unwrap_or_default(),
+                                    "hash": bus.project_hash(),
+                                }),
+                            );
+                        }
+                        Err(err) => respond_bus_error(request, &err),
+                    }
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "graph/simulate" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                    );
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let graph_id = body.get("graphId").and_then(|v| v.as_str());
+            let budget_override = body
+                .get("budget")
+                .and_then(|v| v.as_u64())
+                .map(|v| v.clamp(1, 512) as usize);
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let Some(graph) = graph_id
+                        .and_then(|gid| project.graph.graph(gid))
+                        .or_else(|| project.graph.active())
+                    else {
+                        respond_json(
+                            request,
+                            404,
+                            &json!({"error": {"code": "GRAPH_NONE", "messageFa": "این پروژه گراف فعالی نداره.", "messageEn": "This project has no active graph."}}),
+                        );
+                        return;
+                    };
+                    let budget = budget_override.unwrap_or_else(|| {
+                        ir::graph::graph_frame_budget(ir::graphics::preset_key(
+                            project.settings.preset,
+                        ))
+                    });
+                    let state_sim = ir::graph_sim::simulate_demo(graph, budget);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "graphId": graph.id,
+                            "budget": budget,
+                            "summary": state_sim.summary_value(),
+                            "frames": state_sim.frames,
+                            "fires": state_sim.fires,
+                            "sentencesFa": ir::graph::graph_sentences(graph, true),
+                            "sentencesEn": ir::graph::graph_sentences(graph, false),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
         if method == Method::Get && action == "localisation" {
             let mut buses = state.buses.lock().unwrap();
             match ensure_bus(state, &mut buses, &id) {
@@ -6748,6 +6968,9 @@ fn handle(mut request: Request, state: &AppState) {
             }
             if race_demo {
                 user_args.push("--race-demo=1".into());
+            }
+            if project.graph.is_active() {
+                user_args.push("--graph-demo=1".into());
             }
             let replay_path = project_dir.join(".triadia/play/replay.jsonl");
             match crate::play::spawn_play(
