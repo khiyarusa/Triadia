@@ -7,6 +7,7 @@ use ir::characters::{CharacterConfig, CharacterDef};
 use ir::combat::CombatConfig;
 use ir::coop::CoopConfig;
 use ir::cutscene::CutsceneConfig;
+use ir::environment::EnvironmentDynamics;
 use ir::fps::FpsConfig;
 use ir::localisation::TranslationEntry;
 use ir::platformer::PlatformerConfig;
@@ -555,6 +556,10 @@ pub enum Command {
     SetMaterialGraphConfig {
         config: ir::shader_graph::MaterialGraphConfig,
     },
+    /// Stage 45 replace water, weather schedule/lightning and day-night extras.
+    SetEnvironmentConfig {
+        config: EnvironmentDynamics,
+    },
     InstallAsset {
         asset: AssetRef,
     },
@@ -1047,6 +1052,7 @@ impl Command {
             Command::SetGraphConfig { .. } => "setGraphConfig",
             Command::SetCodeConfig { .. } => "setCodeConfig",
             Command::SetMaterialGraphConfig { .. } => "setMaterialGraphConfig",
+            Command::SetEnvironmentConfig { .. } => "setEnvironmentConfig",
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",
@@ -1179,6 +1185,7 @@ impl Command {
             Command::SetGraphConfig { .. } => true,
             Command::SetCodeConfig { .. } => true,
             Command::SetMaterialGraphConfig { .. } => true,
+            Command::SetEnvironmentConfig { .. } => true,
             Command::ReplaceScene { .. }
             | Command::BulkRematerial { .. }
             | Command::DeleteTerrain { .. }
@@ -1583,6 +1590,10 @@ impl Command {
             Command::SetMaterialGraphConfig { .. } => Some((
                 "قراره گراف متریال و شیدرها عوض بشن؛ متریال نامعتبر ذخیره نمی‌شه و هر تغییر Diff و Undo داره. مطمئنی؟".into(),
                 "This changes material/shader graphs; invalid materials cannot be saved and every change has Diff and Undo. Are you sure?".into(),
+            )),
+            Command::SetEnvironmentConfig { .. } => Some((
+                "قراره آب، برنامهٔ آب‌وهوا یا شبانه‌روز عوض بشه؛ مقدار نامعتبر ذخیره نمی‌شه و هر تغییر Diff و Undo داره. مطمئنی؟".into(),
+                "This changes water, the weather schedule or day-night; invalid values cannot be saved and every change has Diff and Undo. Are you sure?".into(),
             )),
             Command::UpdateAgentPlan { .. } => Some((
                 "قراره مراحل برنامهٔ دستیار ویرایش بشن و قبل از اجرا دوباره تأیید لازم دارن. مطمئنی؟".into(),

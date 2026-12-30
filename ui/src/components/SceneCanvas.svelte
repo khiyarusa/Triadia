@@ -405,7 +405,7 @@
     void editor.weakUi;
     if (!sc) return;
     const expanded = { ...sc, nodes: expandSceneNodes(sc, project) };
-    const desc = buildPreviewDescriptor(expanded, project?.materialGraph);
+    const desc = buildPreviewDescriptor(expanded, project?.materialGraph, project?.environmentDynamics, project?.vfx?.weather);
     sceneStats = {
       triangles: desc.triangles + (editor.terrainDecoded?.budget.triangles ?? 0),
       lights: desc.lightCount,

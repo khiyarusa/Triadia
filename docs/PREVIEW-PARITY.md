@@ -157,3 +157,17 @@ The larger over-threshold share compared with the stage-08 slice comes from
 animated lava noise/emission tone mapping and software-GL colour response,
 not geometry/placement; glass refraction on weak/Compatibility falls back to
 simple transparency in both preview and Godot (warning shown in fa/en).
+
+## Stage 45 water and weather notes
+
+Water is compiled once in Rust (`ir::environment::compile_water_shader`) to a
+Godot spatial shader with sine waves, depth tint, screen refraction and foam;
+the Three.js preview renders the same plane size/position/level/colour with a
+simpler bobbing plane and no screen-space refraction (documented gap). Weather
+particles use the same stage-26 preset cap (weak 180/balanced 500/ultra 1400)
+in both runtimes; Three.js shows a capped approximation of rain/snow points
+and fog. Weak preset drops screen reflection/refraction in both preview and
+Godot (`surface_alpha`-style simple tint, no `hint_screen_texture`) with an
+explicit fa/en warning. Day-night sun math stays shared; moon light and lamp
+auto-on are Godot runtime lighting additions, preview keeps the static editor
+sun. See `docs/ENVIRONMENT.md` and `docs/evidence/stage-45/`.

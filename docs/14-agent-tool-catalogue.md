@@ -1269,3 +1269,22 @@ with `AGENT_TOOL_ARGS` / `AGENT_TOOL_RANGE`, never clamped.
   unconfirmed requests return `409 CONFIRMATION_REQUIRED` with the Diff
   preview; confirmed writes record actor/tool/token cost in the audit log.
   Pair with `vision_loop` for the screenshot loop. See `docs/SHADER-GRAPH.md`.
+
+## Stage 45 amendment — water, weather and time tools
+
+- `set_weather` (edit tier, 12 tokens, Broad confirmation, `setVfxConfig` +
+  `setEnvironmentConfig`): sets weather kind, density, fog, wind, lightning and
+  weather schedule phases through the Command Bus with Diff preview and Undo;
+  pair with the screenshot loop to verify the visible weather. Translations
+  for invalid kind/density/fog/wind/hooks come from `ENV_*`/`VFX_WEATHER`.
+- `set_time` (edit tier, 12 tokens, Broad confirmation, `setTimeOfDay` +
+  `setDayNight`): sets time of day and the day-night cycle (sun, moon, sky
+  colours, lamp auto-on); hour 0..24, duration 1..86400 s; state saves and
+  exports identically.
+- `add_water` (edit tier, 12 tokens, Broad confirmation,
+  `setEnvironmentConfig`): adds/adjusts a water surface (plane/lake/ocean) with
+  waves, reflection mode, refraction, shore foam and buoyancy hook; weak preset
+  simplifies reflections/refraction with a specific warning. Agent calls go
+  through `/api/projects/{id}/environment/apply`; unconfirmed requests return
+  `409 CONFIRMATION_REQUIRED` with the Diff preview and confirmed calls audit
+  actor/tool/cost. See `docs/ENVIRONMENT.md`.

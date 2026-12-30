@@ -94,9 +94,31 @@ export interface PreviewEnvironment {
   stars: boolean;
 }
 
+export interface PreviewWater {
+  enabled: boolean;
+  preset: string;
+  level: number;
+  size: [number, number];
+  position: [number, number, number];
+  waveHeight: number;
+  shallowColor: string;
+  deepColor: string;
+  foam: boolean;
+  reflection: string;
+}
+export interface PreviewWeatherFx {
+  kind: string;
+  enabled: boolean;
+  density: number;
+  fogDensity: number;
+  lightning: boolean;
+  phases: number;
+}
 export interface PreviewDescriptor {
   nodes: PreviewNode[];
   environment: PreviewEnvironment;
+  water?: PreviewWater | null;
+  weatherFx?: PreviewWeatherFx | null;
   triangles: number;
   meshCount: number;
   lightCount: number;
@@ -456,11 +478,45 @@ export function expandSceneNodes(scene: Scene, project?: Project | null): Node[]
   return out;
 }
 
-export function buildPreviewDescriptor(scene: Scene | null | undefined, materialGraphs?: any): PreviewDescriptor {
+export function waterToPreview(dyn: any): PreviewWater | null {
+  const w = dyn?.water;
+  if (!w?.enabled) return null;
+  const sz = Array.isArray(w.size) && w.size.length >= 2 ? [Number(w.size[0]) || 24, Number(w.size[1]) || 18] as [number, number] : [24, 18] as [number, number];
+  const pos = Array.isArray(w.position) && w.position.length >= 3 ? [Number(w.position[0]) || 0, Number(w.position[1]) || 0, Number(w.position[2]) || 0] as [number, number, number] : [0, 0, 0] as [number, number, number];
+  return {
+    enabled: true,
+    preset: String(w.preset ?? 'lake'),
+    level: Number(w.level) || 0,
+    size: sz,
+    position: pos,
+    waveHeight: Number(w.waveHeight) || 0.2,
+    shallowColor: String(w.shallowColor ?? '#2f8fb8'),
+    deepColor: String(w.deepColor ?? '#0b3d5c'),
+    foam: Boolean(w.foam),
+    reflection: String(w.reflection ?? 'probe')
+  };
+}
+export function weatherToPreview(dyn: any, weather: any): PreviewWeatherFx | null {
+  const kind = String(weather?.kind ?? 'clear');
+  const enabled = Boolean(weather?.enabled);
+  const phases = Array.isArray(dyn?.schedule?.phases) ? dyn.schedule.phases.length : 0;
+  if (!enabled && phases === 0 && !dyn?.schedule?.lightning) return null;
+  return {
+    kind: enabled ? kind : 'clear',
+    enabled,
+    density: Number(weather?.density) || 0.5,
+    fogDensity: Number(weather?.fogDensity) || 0.01,
+    lightning: Boolean(dyn?.schedule?.lightning),
+    phases
+  };
+}
+export function buildPreviewDescriptor(scene: Scene | null | undefined, materialGraphs?: any, environmentDynamics?: any, weather?: any): PreviewDescriptor {
   if (!scene) {
     return {
       nodes: [],
       environment: environmentToPreview(undefined),
+      water: null,
+      weatherFx: null,
       triangles: 0,
       meshCount: 0,
       lightCount: 0
@@ -480,6 +536,8 @@ export function buildPreviewDescriptor(scene: Scene | null | undefined, material
   return {
     nodes,
     environment: environmentToPreview(scene.environment),
+    water: waterToPreview(environmentDynamics),
+    weatherFx: weatherToPreview(environmentDynamics, weather),
     triangles,
     meshCount,
     lightCount

@@ -1169,6 +1169,14 @@ fn emit_environment(
             we_props.push(("dawn_hour".into(), fmt_num(d.dawn_hour)));
             we_props.push(("dusk_hour".into(), fmt_num(d.dusk_hour)));
             we_props.push(("cycle_loops".into(), d.loops.to_string()));
+            we_props.push(("moon_enabled".into(), d.moon_enabled.to_string()));
+            we_props.push(("auto_lamps".into(), d.auto_lamps.to_string()));
+            we_props.push(("sky_top_day".into(), format!("\"{}\"", d.sky_top_day)));
+            we_props.push(("sky_top_night".into(), format!("\"{}\"", d.sky_top_night)));
+            we_props.push((
+                "sky_horizon_dusk".into(),
+                format!("\"{}\"", d.sky_horizon_dusk),
+            ));
         }
         we_props.push(("sun_energy_peak".into(), fmt_num(env.sun_energy)));
         we_props.push(("ambient_energy_peak".into(), fmt_num(env.ambient_energy)));

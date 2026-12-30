@@ -355,6 +355,91 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
         }
     }
 
+    if old.environment_dynamics != new.environment_dynamics {
+        let ow = &old.environment_dynamics.water;
+        let nw = &new.environment_dynamics.water;
+        if ow != nw {
+            if !ow.enabled && nw.enabled {
+                human_fa.push(format!(
+                    "آب «{}» اضافه شد (موج {}، بازتاب {})",
+                    nw.preset, nw.wave_height, nw.reflection
+                ));
+                human_en.push(format!(
+                    "Water \"{}\" added (wave {}, {} reflections)",
+                    nw.preset, nw.wave_height, nw.reflection
+                ));
+            } else if ow.enabled && !nw.enabled {
+                human_fa.push("آب از صحنه برداشته شد".into());
+                human_en.push("Water removed from the scene".into());
+            } else {
+                human_fa.push(format!(
+                    "تنظیمات آب عوض شد (موج {}، بازتاب {})",
+                    nw.wave_height, nw.reflection
+                ));
+                human_en.push(format!(
+                    "Water settings changed (wave {}, {} reflections)",
+                    nw.wave_height, nw.reflection
+                ));
+            }
+            changed_fields.push(FieldChange {
+                target_id: "water".into(),
+                target_name: "Water".into(),
+                field: "water".into(),
+                old: json_val(&ow.enabled),
+                new: json_val(&nw.enabled),
+                label_fa: "آب".into(),
+                label_en: "Water".into(),
+            });
+        }
+        let os = &old.environment_dynamics.schedule;
+        let ns = &new.environment_dynamics.schedule;
+        if os.phases != ns.phases || os.looped != ns.looped {
+            if os.phases.is_empty() && !ns.phases.is_empty() {
+                human_fa.push(format!(
+                    "برنامهٔ آب‌وهوا با {} مرحله اضافه شد",
+                    fa_number(ns.phases.len())
+                ));
+                human_en.push(format!(
+                    "Weather schedule added with {} phase(s)",
+                    ns.phases.len()
+                ));
+            } else if !os.phases.is_empty() && ns.phases.is_empty() {
+                human_fa.push("برنامهٔ آب‌وهوا پاک شد".into());
+                human_en.push("Weather schedule cleared".into());
+            } else {
+                human_fa.push(format!(
+                    "برنامهٔ آب‌وهوا عوض شد ({} مرحله)",
+                    fa_number(ns.phases.len())
+                ));
+                human_en.push(format!(
+                    "Weather schedule changed ({} phase(s))",
+                    ns.phases.len()
+                ));
+            }
+            changed_fields.push(FieldChange {
+                target_id: "weatherSchedule".into(),
+                target_name: "Weather schedule".into(),
+                field: "weatherSchedule".into(),
+                old: json_val(&os.phases.len()),
+                new: json_val(&ns.phases.len()),
+                label_fa: "مرحله‌های آب‌وهوا".into(),
+                label_en: "Weather phases".into(),
+            });
+        }
+        if os.lightning != ns.lightning {
+            human_fa.push(if ns.lightning {
+                "آذرخش روشن شد".into()
+            } else {
+                "آذرخش خاموش شد".into()
+            });
+            human_en.push(if ns.lightning {
+                "Lightning turned on".into()
+            } else {
+                "Lightning turned off".into()
+            });
+        }
+    }
+
     if old.code != new.code {
         let old_ids: BTreeMap<&str, &ir::code::CodeModule> = old
             .code

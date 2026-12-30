@@ -4522,6 +4522,303 @@ fn handle(mut request: Request, state: &AppState) {
             return;
         }
 
+        if method == Method::Get && action == "environment" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let mut report = ir::environment::environment_report(&project);
+                    if let Some(obj) = report.as_object_mut() {
+                        obj.insert("hash".into(), json!(bus.project_hash()));
+                        obj.insert(
+                            "timeOfDay".into(),
+                            json!(project
+                                .scenes
+                                .first()
+                                .map(|s| s.environment.time_of_day)
+                                .unwrap_or(12.0)),
+                        );
+                    }
+                    respond_json(request, 200, &report);
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post
+            && (action == "environment/preview" || action == "environment/apply")
+        {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                    );
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let current = bus.project().clone();
+                    let mut probe = current.clone();
+                    let new_env: ir::environment::EnvironmentDynamics = if let Some(v) =
+                        body.get("environmentConfig")
+                    {
+                        match serde_json::from_value(v.clone()) {
+                            Ok(c) => c,
+                            Err(e) => {
+                                respond_json(
+                                    request,
+                                    422,
+                                    &json!({"error": {"code": "ENV_CONFIG_INVALID", "messageFa": format!("ساختار تنظیمات محیط معتبر نیست: {e}"), "messageEn": format!("The environment config structure is invalid: {e}")}}),
+                                );
+                                return;
+                            }
+                        }
+                    } else {
+                        current.environment_dynamics.clone()
+                    };
+                    let new_weather: ir::vfx::WeatherConfig = if let Some(v) = body.get("weather") {
+                        match serde_json::from_value(v.clone()) {
+                            Ok(w) => w,
+                            Err(e) => {
+                                respond_json(
+                                    request,
+                                    422,
+                                    &json!({"error": {"code": "ENV_WEATHER_INVALID", "messageFa": format!("ساختار آب‌وهوا معتبر نیست: {e}"), "messageEn": format!("The weather structure is invalid: {e}")}}),
+                                );
+                                return;
+                            }
+                        }
+                    } else {
+                        current.vfx.weather.clone()
+                    };
+                    let hour_opt = body.get("timeOfDay").and_then(|v| v.as_f64());
+                    if let Some(h) = hour_opt {
+                        if !h.is_finite() || !(0.0..=24.0).contains(&h) {
+                            respond_json(
+                                request,
+                                422,
+                                &json!({"error": {"code": "ENV_TIME_RANGE", "messageFa": "ساعت روز باید بین ۰ تا ۲۴ باشه.", "messageEn": "Time of day must be between 0 and 24."}}),
+                            );
+                            return;
+                        }
+                    }
+                    let day_night_given = body.get("dayNight").is_some()
+                        || body.get("dayNight").map(|v| v.is_null()).unwrap_or(false);
+                    let day_night_val: Option<ir::types::DayNightCycle> = if let Some(v) =
+                        body.get("dayNight")
+                    {
+                        if v.is_null() {
+                            None
+                        } else {
+                            match serde_json::from_value(v.clone()) {
+                                Ok(d) => Some(d),
+                                Err(e) => {
+                                    respond_json(
+                                        request,
+                                        422,
+                                        &json!({"error": {"code": "ENV_DAY_NIGHT_INVALID", "messageFa": format!("ساختار چرخهٔ شبانه‌روز معتبر نیست: {e}"), "messageEn": format!("The day-night structure is invalid: {e}")}}),
+                                    );
+                                    return;
+                                }
+                            }
+                        }
+                    } else {
+                        current
+                            .scenes
+                            .first()
+                            .and_then(|s| s.environment.day_night.clone())
+                    };
+                    probe.environment_dynamics = new_env.clone();
+                    probe.vfx.weather = new_weather.clone();
+                    if let Some(sc) = probe.scenes.first_mut() {
+                        if let Some(h) = hour_opt {
+                            sc.environment.time_of_day = h;
+                        }
+                        sc.environment.day_night = day_night_val.clone();
+                    }
+                    let issues = ir::environment::validate_environment(&new_env);
+                    if let Some(err) = issues.iter().find(|i| i.severity == "error") {
+                        respond_json(
+                            request,
+                            422,
+                            &json!({"error": {
+                                "code": err.code,
+                                "messageFa": err.message_fa,
+                                "messageEn": err.message_en,
+                                "issues": issues,
+                            }}),
+                        );
+                        return;
+                    }
+                    if let Some(v) = ir::vfx::validate_vfx(&probe)
+                        .into_iter()
+                        .find(|i| i.severity == ir::IssueSeverity::Error)
+                    {
+                        respond_json(
+                            request,
+                            422,
+                            &json!({"error": {
+                                "code": v.code,
+                                "messageFa": v.message_fa,
+                                "messageEn": v.message_en,
+                                "issues": issues,
+                            }}),
+                        );
+                        return;
+                    }
+                    let mut cmds: Vec<Command> = Vec::new();
+                    if new_env != current.environment_dynamics {
+                        cmds.push(Command::SetEnvironmentConfig {
+                            config: new_env.clone(),
+                        });
+                    }
+                    if new_weather != current.vfx.weather {
+                        let mut vfx = current.vfx.clone();
+                        vfx.weather = new_weather.clone();
+                        cmds.push(Command::SetVfxConfig { vfx });
+                    }
+                    if let Some(h) = hour_opt {
+                        cmds.push(Command::SetTimeOfDay {
+                            scene_id: None,
+                            hour: h,
+                        });
+                    }
+                    if day_night_given {
+                        cmds.push(Command::SetDayNight {
+                            scene_id: None,
+                            day_night: day_night_val.clone(),
+                        });
+                    }
+                    let cost = ir::environment::environment_cost(
+                        &probe,
+                        &new_env.water,
+                        &new_env.schedule,
+                    );
+                    let sentences_fa = ir::environment::environment_sentences(&new_env, true);
+                    let sentences_en = ir::environment::environment_sentences(&new_env, false);
+                    let water_shader = if new_env.water.enabled {
+                        Some(ir::environment::compile_water_shader(
+                            &new_env.water,
+                            current.settings.preset,
+                        ))
+                    } else {
+                        None
+                    };
+                    if action == "environment/preview" {
+                        match bus.preview_transaction(&cmds) {
+                            Ok(preview) => respond_json(
+                                request,
+                                200,
+                                &json!({
+                                    "preview": preview,
+                                    "cost": cost,
+                                    "issues": issues,
+                                    "sentencesFa": sentences_fa,
+                                    "sentencesEn": sentences_en,
+                                    "waterShader": water_shader,
+                                    "weather": new_weather,
+                                    "dayNight": day_night_val,
+                                    "timeOfDay": hour_opt.unwrap_or_else(|| current.scenes.first().map(|s| s.environment.time_of_day).unwrap_or(12.0)),
+                                    "renderer": ir::shader_graph::renderer_for_project(&current),
+                                    "hash": bus.project_hash(),
+                                }),
+                            ),
+                            Err(err) => respond_bus_error(request, &err),
+                        }
+                        return;
+                    }
+                    let confirmed = body
+                        .get("confirmed")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false);
+                    let actor: Actor = body
+                        .get("actor")
+                        .cloned()
+                        .and_then(|v| serde_json::from_value(v).ok())
+                        .unwrap_or_else(Actor::user);
+                    if actor.kind == "agent" {
+                        let dir = state.store.project_dir(&id);
+                        if let Err((code, err)) = agent_gate(&dir, bus.project(), "edit", 12) {
+                            respond_json(request, code, &err);
+                            return;
+                        }
+                        if !confirmed {
+                            let inferred = if body.get("water").is_some()
+                                && body.get("weather").is_none()
+                                && body.get("environmentConfig").is_some()
+                            {
+                                "add_water"
+                            } else if body.get("timeOfDay").is_some()
+                                && body.get("weather").is_none()
+                                && body.get("environmentConfig").is_none()
+                            {
+                                "set_time"
+                            } else {
+                                "set_weather"
+                            };
+                            let tool = actor
+                                .tool
+                                .as_deref()
+                                .filter(|t| !t.is_empty())
+                                .unwrap_or(inferred);
+                            let tool = tool.to_string();
+                            let preview = bus.preview_transaction(&cmds).ok();
+                            log_event("warn", "environment.agent.confirm", &[("id", &id)]);
+                            respond_json(
+                                request,
+                                409,
+                                &json!({"error": {
+                                    "code": "CONFIRMATION_REQUIRED",
+                                    "tier": "edit",
+                                    "tool": tool,
+                                    "cost": 12,
+                                    "messageFa": "تغییر آب‌وهوا یا زمان توسط دستیار باید با تأیید تو باشه؛ اول Diff و پیش‌نمایش رو ببین و بعد تأیید کن.",
+                                    "messageEn": "Assistant weather/time changes need your confirmation; review the Diff and preview first, then confirm.",
+                                    "preview": preview,
+                                    "costPreview": cost,
+                                }}),
+                            );
+                            return;
+                        }
+                    }
+                    match bus.apply_batch(actor, cmds, confirmed, None) {
+                        Ok(outcome) => {
+                            if let Err(e) = state.store.save(bus.project()) {
+                                log_event("error", "project.save", &[("id", &id), ("error", &e)]);
+                                respond_json(request, 500, &json!({"error": e}));
+                                return;
+                            }
+                            log_event(
+                                "info",
+                                "environment.apply",
+                                &[("id", &id), ("hash", &outcome.hash)],
+                            );
+                            respond_json(
+                                request,
+                                200,
+                                &json!({
+                                    "ok": true,
+                                    "outcome": outcome,
+                                    "report": ir::environment::environment_report(bus.project()),
+                                    "hash": bus.project_hash(),
+                                }),
+                            );
+                        }
+                        Err(err) => respond_bus_error(request, &err),
+                    }
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
         if method == Method::Get && action == "localisation" {
             let mut buses = state.buses.lock().unwrap();
             match ensure_bus(state, &mut buses, &id) {

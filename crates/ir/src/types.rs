@@ -118,6 +118,12 @@ pub struct Project {
         skip_serializing_if = "crate::shader_graph::MaterialGraphConfig::is_default"
     )]
     pub material_graph: crate::shader_graph::MaterialGraphConfig,
+    /// Stage 45 water surface, weather schedules, lightning and day-night extras.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::environment::EnvironmentDynamics::is_default"
+    )]
+    pub environment_dynamics: crate::environment::EnvironmentDynamics,
 }
 
 fn default_created_with() -> String {
@@ -161,6 +167,7 @@ impl Default for Project {
             graph: crate::graph::GraphConfig::default(),
             code: crate::code::CodeConfig::default(),
             material_graph: crate::shader_graph::MaterialGraphConfig::default(),
+            environment_dynamics: crate::environment::EnvironmentDynamics::default(),
         }
     }
 }
@@ -733,6 +740,28 @@ pub struct DayNightCycle {
     pub dawn_hour: f64,
     pub dusk_hour: f64,
     pub loops: bool,
+    #[serde(default = "default_true_dn")]
+    pub moon_enabled: bool,
+    #[serde(default = "default_true_dn")]
+    pub auto_lamps: bool,
+    #[serde(default = "default_sky_top_day")]
+    pub sky_top_day: String,
+    #[serde(default = "default_sky_top_night")]
+    pub sky_top_night: String,
+    #[serde(default = "default_sky_horizon_dusk")]
+    pub sky_horizon_dusk: String,
+}
+fn default_true_dn() -> bool {
+    true
+}
+fn default_sky_top_day() -> String {
+    "#4f9be8".into()
+}
+fn default_sky_top_night() -> String {
+    "#071226".into()
+}
+fn default_sky_horizon_dusk() -> String {
+    "#ff8a4c".into()
 }
 
 impl Default for DayNightCycle {
@@ -744,6 +773,11 @@ impl Default for DayNightCycle {
             dawn_hour: 6.0,
             dusk_hour: 18.0,
             loops: true,
+            moon_enabled: true,
+            auto_lamps: true,
+            sky_top_day: default_sky_top_day(),
+            sky_top_night: default_sky_top_night(),
+            sky_horizon_dusk: default_sky_horizon_dusk(),
         }
     }
 }

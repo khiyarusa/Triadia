@@ -3850,6 +3850,11 @@ pub fn sky_cycle_script() -> String {
         "@export var fog_volumetric: bool = false",
         "@export var hook_dawn: bool = false",
         "@export var hook_dusk: bool = false",
+        "@export var moon_enabled: bool = true",
+        "@export var auto_lamps: bool = true",
+        "@export var sky_top_day: String = \"#4f9be8\"",
+        "@export var sky_top_night: String = \"#071226\"",
+        "@export var sky_horizon_dusk: String = \"#ff8a4c\"",
     ] {
         g.line(d);
     }
@@ -3858,6 +3863,9 @@ pub fn sky_cycle_script() -> String {
     g.line("signal dusk");
     g.line("var _hour: float = 12.0");
     g.line("var _sun: DirectionalLight3D = null");
+    g.line("var _moon: DirectionalLight3D = null");
+    g.line("var _lamps: Array = []");
+    g.line("var _lamp_base: Array = []");
     g.line("var _was_day: bool = true");
     g.blank();
     g.block("func sun_angles_at(hour: float) -> Vector3:", |g| {
@@ -3907,6 +3915,22 @@ pub fn sky_cycle_script() -> String {
             g.line("_sun.name = \"CycleSun\"");
             g.line("if root != null:");
             g.line("\troot.add_child(_sun)");
+        });
+        g.block("if moon_enabled:", |g| {
+            g.line("_moon = DirectionalLight3D.new()");
+            g.line("_moon.name = \"CycleMoon\"");
+            g.line("_moon.light_color = Color(0.72, 0.82, 1.0)");
+            g.line("_moon.light_energy = 0.22");
+            g.line("if root != null:");
+            g.line("\troot.add_child.call_deferred(_moon)");
+        });
+        g.line("var all_nodes: Array = root.find_children(\"*\", \"OmniLight3D\", true, false) if root != null else []");
+        g.line("all_nodes.append_array(root.find_children(\"*\", \"SpotLight3D\", true, false) if root != null else [])");
+        g.block("for lamp in all_nodes:", |g| {
+            g.line("if lamp == _sun or lamp == _moon:");
+            g.line("\tcontinue");
+            g.line("_lamps.append(lamp)");
+            g.line("_lamp_base.append(float(lamp.light_energy))");
         });
         g.block("if stars:", |g| {
             g.line("var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()");
@@ -3960,14 +3984,37 @@ pub fn sky_cycle_script() -> String {
     });
     g.blank();
     g.block("func _apply_hour() -> void:", |g| {
+        g.line("var day_amt: float = clampf(energy_scale_at(_hour), 0.0, 1.0)");
         g.block("if _sun != null:", |g| {
             g.line("_sun.rotation_degrees = sun_angles_at(_hour)");
             g.line("_sun.light_energy = sun_energy_peak * energy_scale_at(_hour)");
+        });
+        g.block("if _moon != null:", |g| {
+            g.line("var sun_rot: Vector3 = sun_angles_at(_hour)");
+            g.line("_moon.rotation_degrees = Vector3(-sun_rot.x, sun_rot.y + 180.0, 0.0)");
+            g.line("_moon.light_energy = 0.22 * clampf(1.0 - day_amt, 0.0, 1.0) + 0.03");
+            g.line("_moon.visible = fposmod(_hour, 24.0) < dawn_hour or fposmod(_hour, 24.0) >= dusk_hour");
+        });
+        g.block("for i in range(_lamps.size()):", |g| {
+            g.line("var lamp: Node3D = _lamps[i]");
+            g.line("if auto_lamps and lamp != null:");
+            g.line("\tvar night: float = clampf(1.0 - day_amt * 1.35, 0.0, 1.0)");
+            g.line("\tlamp.light_energy = float(_lamp_base[i]) * (0.15 + 0.85 * night)");
         });
         g.block("if environment != null:", |g| {
             g.line(
                 "environment.ambient_light_energy = ambient_energy_peak * ambient_scale_at(_hour)",
             );
+            g.block("if environment.sky != null and environment.sky.sky_material is ProceduralSkyMaterial:", |g| {
+                g.line("var sm: ProceduralSkyMaterial = environment.sky.sky_material as ProceduralSkyMaterial");
+                g.line("var day_c: Color = Color.html(sky_top_day) if Color.html_is_valid(sky_top_day) else Color(0.31, 0.61, 0.91)");
+                g.line("var night_c: Color = Color.html(sky_top_night) if Color.html_is_valid(sky_top_night) else Color(0.03, 0.07, 0.15)");
+                g.line("var dusk_c: Color = Color.html(sky_horizon_dusk) if Color.html_is_valid(sky_horizon_dusk) else Color(1.0, 0.54, 0.3)");
+                g.line("var h: float = fposmod(_hour, 24.0)");
+                g.line("var dusk_amt: float = clampf(1.0 - absf(h - dusk_hour) / 2.5, 0.0, 1.0) + clampf(1.0 - absf(h - dawn_hour) / 2.5, 0.0, 1.0)");
+                g.line("sm.sky_top_color = night_c.lerp(day_c, day_amt)");
+                g.line("sm.sky_horizon_color = night_c.lerp(day_c, day_amt).lerp(dusk_c, clampf(dusk_amt, 0.0, 1.0) * 0.65)");
+            });
             g.block("if fog_volumetric:", |g| {
                 g.line("environment.volumetric_fog_enabled = true");
             });

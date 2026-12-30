@@ -903,6 +903,41 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
             }
         }
     }
+    for e in crate::environment::validate_environment(&project.environment_dynamics) {
+        issues.push(issue(
+            if e.severity == "error" {
+                IssueSeverity::Error
+            } else {
+                IssueSeverity::Warning
+            },
+            &e.code,
+            None,
+            "environmentDynamics".into(),
+            e.message_fa.clone(),
+            e.message_en.clone(),
+        ));
+    }
+    if let Some(d) = project
+        .scenes
+        .first()
+        .and_then(|s| s.environment.day_night.as_ref())
+    {
+        for hex in [&d.sky_top_day, &d.sky_top_night, &d.sky_horizon_dusk] {
+            let b = hex.as_bytes();
+            let ok = b.len() == 7 && b[0] == b'#' && b[1..].iter().all(|c| c.is_ascii_hexdigit());
+            if !ok {
+                issues.push(issue(
+                    IssueSeverity::Error,
+                    "LIGHTING_RANGE",
+                    None,
+                    "scenes[0].environment.dayNight".into(),
+                    "رنگ آسمان چرخهٔ شبانه‌روز باید به شکل #rrggbb باشه.".into(),
+                    "Day-night sky colours must use #rrggbb hex values.".into(),
+                ));
+                break;
+            }
+        }
+    }
     issues
 }
 

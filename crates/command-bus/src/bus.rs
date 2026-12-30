@@ -2986,6 +2986,22 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
             let old = std::mem::replace(&mut project.material_graph, config.clone());
             Ok(vec![Command::SetMaterialGraphConfig { config: old }])
         }
+        Command::SetEnvironmentConfig { config } => {
+            let mut probe = project.clone();
+            probe.environment_dynamics = config.clone();
+            if let Some(err) = ir::environment::environment_errors(&probe)
+                .into_iter()
+                .next()
+            {
+                return Err(character_cmd_error(
+                    &err.code,
+                    &err.message_fa,
+                    &err.message_en,
+                ));
+            }
+            let old = std::mem::replace(&mut project.environment_dynamics, config.clone());
+            Ok(vec![Command::SetEnvironmentConfig { config: old }])
+        }
         Command::RetryAgentStep { plan_id, step_id } => {
             let old = project.agent.clone();
             ir::agent::retry_failed_step(&mut project.agent, plan_id, step_id)

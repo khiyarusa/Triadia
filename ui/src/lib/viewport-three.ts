@@ -284,6 +284,10 @@ export class ViewportThree {
   >();
   private terrainData: DecodedTerrain | null = null;
   private terrainMaterial: THREE.MeshStandardMaterial | null = null;
+  private waterMesh: THREE.Mesh | null = null;
+  private weatherPoints: THREE.Points | null = null;
+  private waterKey = '';
+  private weatherKey = '';
   private terrainBrushActive = false;
   private brushRing: THREE.Mesh | null = null;
   private hoverLine: THREE.LineSegments | null = null;
@@ -491,6 +495,80 @@ export class ViewportThree {
     }
     this.orbit.enableDamping = !this.options.weakUi && !this.prefersReducedMotion;
     this.resize();
+  }
+
+  private applyWaterAndWeather(desc: PreviewDescriptor): void {
+    const w = desc.water ?? null;
+    const wKey = w ? JSON.stringify(w) : '';
+    if (wKey !== this.waterKey) {
+      this.waterKey = wKey;
+      if (this.waterMesh) {
+        this.scene.remove(this.waterMesh);
+        this.waterMesh.geometry.dispose();
+        (this.waterMesh.material as THREE.Material).dispose();
+        this.waterMesh = null;
+      }
+      if (w) {
+        const geo = new THREE.PlaneGeometry(w.size[0], w.size[1], 24, 16);
+        geo.rotateX(-Math.PI / 2);
+        const mat = new THREE.MeshStandardMaterial({
+          color: w.shallowColor,
+          roughness: 0.14,
+          metalness: 0.2,
+          transparent: true,
+          opacity: w.reflection === 'none' ? 0.86 : 0.78,
+          emissive: w.deepColor,
+          emissiveIntensity: 0.08,
+          side: THREE.DoubleSide
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.name = 'WaterPreview';
+        mesh.position.set(w.position[0], w.position[1] + w.level, w.position[2]);
+        mesh.userData.waveHeight = w.waveHeight;
+        this.scene.add(mesh);
+        this.waterMesh = mesh;
+      }
+    }
+    const wx = desc.weatherFx ?? null;
+    const wxKey = wx ? JSON.stringify(wx) : '';
+    if (wxKey !== this.weatherKey) {
+      this.weatherKey = wxKey;
+      if (this.weatherPoints) {
+        this.scene.remove(this.weatherPoints);
+        this.weatherPoints.geometry.dispose();
+        (this.weatherPoints.material as THREE.Material).dispose();
+        this.weatherPoints = null;
+      }
+      if (wx && wx.enabled && (wx.kind === 'rain' || wx.kind === 'snow')) {
+        const maxCount = this.options.preset === 'weak' ? 90 : this.options.preset === 'balanced' ? 180 : 320;
+        const count = Math.max(12, Math.round(Math.min(1, wx.density) * maxCount));
+        const positions = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+          positions[i * 3] = ((i * 73) % 260) / 10 - 13;
+          positions[i * 3 + 1] = 1 + ((i * 37) % 110) / 10;
+          positions[i * 3 + 2] = ((i * 53) % 140) / 10 - 7;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const mat = new THREE.PointsMaterial({
+          color: wx.kind === 'rain' ? '#9fd7ff' : '#ffffff',
+          size: wx.kind === 'rain' ? 0.09 : 0.14,
+          transparent: true,
+          opacity: wx.kind === 'rain' ? 0.75 : 0.9,
+          depthWrite: false
+        });
+        const pts = new THREE.Points(geo, mat);
+        pts.name = 'WeatherPreview' + wx.kind;
+        pts.userData.fallSpeed = wx.kind === 'rain' ? 18 : 2.4;
+        this.scene.add(pts);
+        this.weatherPoints = pts;
+      }
+      if (wx && (wx.kind === 'fog' || wx.kind === 'rain') && !desc.environment.fogEnabled) {
+        this.scene.fog = new THREE.FogExp2(desc.environment.fogColor, Math.min(0.12, Math.max(0.008, wx.fogDensity)));
+      } else {
+        this.applyEnvironment(desc.environment);
+      }
+    }
   }
 
   private applyEnvironment(env: PreviewDescriptor['environment']): void {
@@ -1006,6 +1084,7 @@ totalEmissiveRadiance += diffuseColor.rgb * tNoise * uNoiseAmp * 0.15;`
     this.applyQuality();
     if (themeChanged) this.applyTheme();
     this.applyEnvironment(desc.environment);
+    this.applyWaterAndWeather(desc);
 
     const worlds = computeWorldMatrices(desc.nodes);
     this.world.clear();
@@ -1889,6 +1968,22 @@ totalEmissiveRadiance += diffuseColor.rgb * tNoise * uNoiseAmp * 0.15;`
       this.fpsSmoothed = this.fpsSmoothed * 0.9 + instant * 0.1;
     }
     this.orbit.update();
+    const t = now / 1000;
+    if (this.waterMesh) {
+      const wh = Number(this.waterMesh.userData.waveHeight ?? 0.2);
+      this.waterMesh.position.y = this.waterMesh.userData.baseY ?? (this.waterMesh.userData.baseY = this.waterMesh.position.y);
+      this.waterMesh.position.y += Math.sin(t * 1.4) * wh * 0.08;
+    }
+    if (this.weatherPoints) {
+      const pos = this.weatherPoints.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const speed = Number(this.weatherPoints.userData.fallSpeed ?? 10);
+      for (let i = 0; i < pos.count; i++) {
+        let y = pos.getY(i) - speed * (dt / 1000);
+        if (y < -2) y += 12.5;
+        pos.setY(i, y);
+      }
+      pos.needsUpdate = true;
+    }
     this.renderer.render(this.scene, this.activeCamera);
     if (now - this.lastStatsAt > 300) {
       this.lastStatsAt = now;

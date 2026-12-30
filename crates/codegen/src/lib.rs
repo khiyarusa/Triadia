@@ -16,6 +16,7 @@ pub mod combat_script;
 pub mod coop_script;
 pub mod cutscene_script;
 pub mod dialogue_resource;
+pub mod environment_script;
 pub mod fps_script;
 pub mod gdscript;
 pub mod godot;
@@ -310,6 +311,9 @@ fn build_project_godot(
     }
     if project.graph.is_active() || project.code.is_active() {
         out.push_str("GraphRuntime=\"*res://scripts/graph_runtime.gd\"\n");
+    }
+    if project.environment_dynamics.is_active() {
+        out.push_str("EnvironmentRuntime=\"*res://scripts/environment_runtime.gd\"\n");
     }
     out.push_str("SaveSystem=\"*res://scripts/save_system.gd\"\n");
     out.push_str("MenuSystem=\"*res://scripts/menu_system.gd\"\n");
@@ -660,6 +664,33 @@ pub fn generate_project(
     }
 
     let mut warnings: Vec<CodegenWarning> = Vec::new();
+    for e in ir::environment::validate_environment(&project.environment_dynamics) {
+        warnings.push(CodegenWarning::new(
+            &e.code,
+            e.message_fa.clone(),
+            e.message_en.clone(),
+            None,
+        ));
+    }
+    if project.environment_dynamics.is_active() {
+        let d = &project.environment_dynamics;
+        let cost = ir::environment::environment_cost(project, &d.water, &d.schedule);
+        if !cost.within_budget {
+            warnings.push(CodegenWarning::new(
+                "ENVIRONMENT_OVER_BUDGET",
+                cost.warning_fa.clone(),
+                cost.warning_en.clone(),
+                None,
+            ));
+        } else if cost.compatibility_fallback {
+            warnings.push(CodegenWarning::new(
+                "ENVIRONMENT_COMPAT_FALLBACK",
+                cost.warning_fa.clone(),
+                cost.warning_en.clone(),
+                None,
+            ));
+        }
+    }
     let mut files: BTreeMap<String, Vec<u8>> = script_files(project);
     let assets = collect_assets(project, project_dir, &mut files);
     let assets_sig = assets_signature(project);
@@ -888,6 +919,22 @@ pub fn generate_project(
             files.insert(
                 format!("shaders/mat-{safe}.gdshader"),
                 compiled.godot_shader.into_bytes(),
+            );
+        }
+    }
+    if project.environment_dynamics.is_active() {
+        files.insert(
+            "scripts/environment_runtime.gd".into(),
+            crate::environment_script::environment_runtime_script(project).into_bytes(),
+        );
+        if project.environment_dynamics.water.enabled {
+            files.insert(
+                "shaders/water.gdshader".into(),
+                ir::environment::compile_water_shader(
+                    &project.environment_dynamics.water,
+                    project.settings.preset,
+                )
+                .into_bytes(),
             );
         }
     }
@@ -1532,6 +1579,30 @@ pub fn generate_project(
             "preset": preset,
             "assignments": project.material_graph.assignments,
             "graphs": graphs_json,
+        });
+    }
+    if project.environment_dynamics.is_active() {
+        let d = &project.environment_dynamics;
+        let cost = ir::environment::environment_cost(project, &d.water, &d.schedule);
+        let day_night = project
+            .scenes
+            .first()
+            .and_then(|s| s.environment.day_night.clone());
+        mapping_json["environment"] = serde_json::json!({
+            "water": d.water,
+            "schedule": d.schedule,
+            "weather": project.vfx.weather,
+            "dayNight": day_night,
+            "cost": cost,
+            "sentencesFa": ir::environment::environment_sentences(d, true),
+            "sentencesEn": ir::environment::environment_sentences(d, false),
+            "waterShader": if d.water.enabled { Some("res://shaders/water.gdshader") } else { None },
+            "runtimeFile": "res://scripts/environment_runtime.gd",
+            "audio": {
+                "rain": "procedural-noise-loop",
+                "wind": "procedural-noise-loop",
+                "licence": "procedural",
+            },
         });
     }
     let mapping_text = format!(

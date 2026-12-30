@@ -273,6 +273,7 @@ pub fn project_strategy() -> impl Strategy<Value = Project> {
                 graph: Default::default(),
                 code: Default::default(),
                 material_graph: Default::default(),
+                environment_dynamics: Default::default(),
             }
         })
 }

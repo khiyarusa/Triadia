@@ -367,6 +367,7 @@ export interface Project {
   agent?: AgentConfig;
   procedural?: ProcGenConfig;
   materialGraph?: { schemaVersion?: number; activeGraphId?: string; graphs?: unknown[]; assignments?: { nodeId: string; graphId: string }[] };
+  environmentDynamics?: { water?: Record<string, any>; schedule?: Record<string, any> };
 }
 
 
