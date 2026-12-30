@@ -113,7 +113,7 @@ report (`docs/evidence/stage-44/golden-render-report.json`) compares the real
 Three.js editor canvas against real Godot Play capture at the same orbit
 viewpoint: default mean-difference limit 64% (weak software-GL hosts),
 25% per-pixel threshold, verdict `within_documented_parity`. Lava preset
-measured mean 33.7% / 61.1% over threshold on moz1; gaps come from software
+measured mean 35.2% / 61.0% over threshold on moz1 (CI re-run after meanLimit fraction fix); gaps come from software
 llvmpipe lighting/tone mapping and are recorded in `docs/PREVIEW-PARITY.md`.
 Shader and test evidence: `crates/ir/tests/shader_graph_tests.rs`,
 `crates/command-bus/tests/stage44_tests.rs`,

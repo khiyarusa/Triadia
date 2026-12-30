@@ -11,7 +11,7 @@ HTTP server + real Godot 4.8 Play (Xvfb OpenGL3 llvmpipe) + real Linux export.
   edges at 6, Apply hash `ee901db598d1→4d75be0c832a`, edit colour preview +
   Apply + Undo restores exact hash, weak glass Compatibility warning fa/en,
   ultra lava cost within budget, golden render parity verdict
-  `within_documented_parity` mean 33.7% (limit 64%), 0 console errors.
+  `within_documented_parity` mean 35.2% (limit 64%), 0 console errors.
 - `material-api.log` — HTTP contract: GET report (templates 6, catalog 12,
   limits 32/64, renderer mobile, 14 mesh nodes, sRGB note), lava preview diff
   + spatial shader + cost 8/9 medium + 1 noise layer + fa/en sentences, hash
@@ -23,7 +23,7 @@ HTTP server + real Godot 4.8 Play (Xvfb OpenGL3 llvmpipe) + real Linux export.
   `material_graph_read` + `material_graph_write`.
 - `golden-render-report.json` — fixed lava preset material golden render:
   real Three.js editor canvas 1145×644 vs real Godot capture 640×360,
-  sampled 160×90, mean difference 0.3366 (limit 0.64), 61.1% over 25%
+  sampled 160×90, mean difference 0.352 (limit 0.64), 61.0% over 25%
   threshold, verdict `within_documented_parity` with fa/en summaries.
   Reproduced in CI by `scripts/ci-golden-render.mjs` (job
   `material-golden`, artifact `material-golden-render-report`).

@@ -51,8 +51,10 @@ if (outPath !== '-') {
   mkdirSync(dirname(resolve(outPath)), { recursive: true });
   writeFileSync(resolve(outPath), JSON.stringify(keep, null, 2) + '\n');
 }
-console.log(`golden render parity verdict=${keep.verdict} meanDifference=${keep.meanDifference} limit=${keep.meanLimit} overThreshold=${keep.percentOverThreshold}%`);
+console.log(`golden render parity verdict=${keep.verdict} meanDifference=${keep.meanDifference} limit=${keep.meanLimit} (${(Number(keep.meanLimit)*100).toFixed(1)}%) overThreshold=${keep.percentOverThreshold}%`);
 if (keep.verdict !== 'within_documented_parity') throw new Error(`golden render parity failed: ${keep.verdict}`);
-if (typeof keep.meanDifference === 'number' && keep.meanDifference > keep.meanLimit / 100) {
-  throw new Error(`golden render mean difference ${keep.meanDifference} above limit ${keep.meanLimit / 100}`);
+// Server report returns meanDifference and meanLimit as fractions (0..1);
+// meanLimit is the documented tolerance fraction, not a percentage.
+if (typeof keep.meanDifference === 'number' && keep.meanLimit > 0 && keep.meanDifference > keep.meanLimit) {
+  throw new Error(`golden render mean difference ${keep.meanDifference} above limit ${keep.meanLimit}`);
 }
