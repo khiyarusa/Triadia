@@ -272,6 +272,7 @@ pub fn project_strategy() -> impl Strategy<Value = Project> {
                 plugins: Default::default(),
                 graph: Default::default(),
                 code: Default::default(),
+                material_graph: Default::default(),
             }
         })
 }

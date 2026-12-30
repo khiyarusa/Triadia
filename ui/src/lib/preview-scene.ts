@@ -1,6 +1,24 @@
 import type { Component, Environment, MeshShapeLike, Node, PrefabOverride, Project, Scene, Transform, Vec3 } from './types';
 import { cleanVec3 } from './viewport-math';
 
+export interface PreviewShaderGraph {
+  id: string;
+  preset: string;
+  baseColor: string;
+  roughness: number;
+  metallic: number;
+  emission: string;
+  emissionStrength: number;
+  fresnel: number;
+  noiseStrength: number;
+  noiseScale: number;
+  timeSpeed: number;
+  refraction: number;
+  alpha: number;
+  toon: boolean;
+  transparent: boolean;
+}
+
 export interface PreviewMaterial {
   color: string;
   roughness: number;
@@ -10,6 +28,7 @@ export interface PreviewMaterial {
   textureAssetId: string | null;
   transparency: number;
   uvScale: number;
+  shader?: PreviewShaderGraph | null;
 }
 
 export interface PreviewGeometry {
@@ -112,7 +131,8 @@ export const defaultMaterial = (): PreviewMaterial => ({
   emissiveStrength: 0,
   textureAssetId: null,
   transparency: 0,
-  uvScale: 1
+  uvScale: 1,
+  shader: null
 });
 
 export function geometryForShape(raw: Record<string, unknown> | null | undefined): PreviewGeometry {
@@ -171,7 +191,7 @@ export function geometryForShape(raw: Record<string, unknown> | null | undefined
 }
 
 export function materialKey(m: PreviewMaterial): string {
-  return [
+  const base = [
     m.color.toLowerCase(),
     m.roughness.toFixed(3),
     m.metalness.toFixed(3),
@@ -181,12 +201,83 @@ export function materialKey(m: PreviewMaterial): string {
     m.uvScale.toFixed(3),
     m.textureAssetId ?? ''
   ].join('|');
+  if (!m.shader) return base;
+  const s = m.shader;
+  return [
+    base,
+    'shader',
+    s.id,
+    s.preset,
+    s.baseColor,
+    s.roughness.toFixed(3),
+    s.metallic.toFixed(3),
+    s.emission,
+    s.emissionStrength.toFixed(3),
+    s.fresnel.toFixed(3),
+    s.noiseStrength.toFixed(3),
+    s.noiseScale.toFixed(3),
+    s.timeSpeed.toFixed(3),
+    s.refraction.toFixed(3),
+    s.alpha.toFixed(3),
+    s.toon ? 'toon' : 'std'
+  ].join(':');
 }
 
-function materialFromComponent(c: Component | undefined): PreviewMaterial {
+/** Lightweight mirror of the Rust material graph compiler for live Three.js preview. */
+export function compileMaterialGraphPreview(graph: any): PreviewShaderGraph | null {
+  if (!graph || !Array.isArray(graph.nodes)) return null;
+  const outNode = graph.nodes.find((n: any) => n.kind === 'output');
+  if (!outNode) return null;
+  const edgeTo = (pin: string) => {
+    const e = (graph.edges ?? []).find((x: any) => x.to === outNode.id && x.toPin === pin);
+    return e ? graph.nodes.find((n: any) => n.id === e.from) : null;
+  };
+  const colorSrc = edgeTo('baseColor');
+  const roughSrc = edgeTo('roughness');
+  const metalSrc = edgeTo('metallic');
+  const emSrc = edgeTo('emission');
+  const emStrSrc = edgeTo('emissionStrength');
+  const fresSrc = edgeTo('fresnel');
+  const noiseSrc = edgeTo('noise');
+  const timeSrc = edgeTo('time');
+  const refSrc = edgeTo('refraction');
+  const baseColor = colorSrc && colorSrc.kind === 'color' && typeof colorSrc.color === 'string' ? colorSrc.color : '#cccccc';
+  const emission = emSrc && typeof emSrc.color === 'string' ? emSrc.color : '#000000';
+  const emissionStrength = emStrSrc ? Number(emStrSrc.strength ?? 0) : emSrc ? Number(emSrc.strength ?? 0) : 0;
+  const roughness = roughSrc ? Number(roughSrc.value ?? 0.5) : 0.5;
+  const metallic = metalSrc ? Number(metalSrc.value ?? 0) : 0;
+  const fresnel = fresSrc ? Number(fresSrc.strength ?? 0) : 0;
+  const noiseStrength = noiseSrc ? Number(noiseSrc.strength ?? 0) : 0;
+  const noiseScale = noiseSrc && Number(noiseSrc.scale) > 0 ? Number(noiseSrc.scale) : 2;
+  const timeSpeed = timeSrc ? Number(timeSrc.speed ?? 0) : 0;
+  const refraction = refSrc ? Math.max(0, Math.min(1, Number(refSrc.strength ?? 0))) : 0;
+  const transparent = refraction > 0 || graph.presetId === 'glass';
+  const alpha = transparent ? 1 - Math.min(0.75, refraction * 0.65) : 1;
+  return {
+    id: String(graph.id ?? ''),
+    preset: String(graph.presetId ?? ''),
+    baseColor,
+    roughness: Math.max(0, Math.min(1, roughness)),
+    metallic: Math.max(0, Math.min(1, metallic)),
+    emission,
+    emissionStrength,
+    fresnel,
+    noiseStrength,
+    noiseScale,
+    timeSpeed,
+    refraction,
+    alpha,
+    toon: graph.presetId === 'toon',
+    transparent
+  };
+}
+
+function materialFromComponent(c: Component | undefined, graph: any = null): PreviewMaterial {
   if (!c) return defaultMaterial();
   const base = defaultMaterial();
+  const shader = graph ? compileMaterialGraphPreview(graph) : null;
   return {
+    shader,
     color: typeof c.color === 'string' ? c.color : base.color,
     roughness: Number.isFinite(Number(c.roughness)) ? Number(c.roughness) : base.roughness,
     metalness: Number.isFinite(Number(c.metalness)) ? Number(c.metalness) : base.metalness,
@@ -234,9 +325,11 @@ function markerForKind(kind: string): MarkerKind | null {
   }
 }
 
-export function descriptorForNode(node: Node): PreviewNode {
+export function descriptorForNode(node: Node, materialGraphs?: any): PreviewNode {
   const mesh = node.components.find((c) => c.type === 'mesh');
   const material = node.components.find((c) => c.type === 'material');
+  const assignment = materialGraphs?.assignments?.find((a: any) => a.nodeId === node.id);
+  const graph = assignment ? materialGraphs?.graphs?.find((g: any) => g.id === assignment.graphId) : null;
   const lightComp = node.components.find((c) => c.type === 'light');
   const geometry = mesh ? geometryForShape(mesh.shape as Record<string, unknown>) : null;
   const light = lightFromComponent(lightComp);
@@ -254,7 +347,7 @@ export function descriptorForNode(node: Node): PreviewNode {
       scale: cleanVec3(node.transform.scale)
     },
     geometry,
-    material: geometry ? materialFromComponent(material) : material ? materialFromComponent(material) : null,
+    material: geometry ? materialFromComponent(material, graph) : material ? materialFromComponent(material, graph) : null,
     marker,
     light,
     triangles: geometry ? geometry.triangles : 0
@@ -363,7 +456,7 @@ export function expandSceneNodes(scene: Scene, project?: Project | null): Node[]
   return out;
 }
 
-export function buildPreviewDescriptor(scene: Scene | null | undefined): PreviewDescriptor {
+export function buildPreviewDescriptor(scene: Scene | null | undefined, materialGraphs?: any): PreviewDescriptor {
   if (!scene) {
     return {
       nodes: [],
@@ -373,7 +466,7 @@ export function buildPreviewDescriptor(scene: Scene | null | undefined): Preview
       lightCount: 0
     };
   }
-  const nodes = scene.nodes.map(descriptorForNode);
+  const nodes = scene.nodes.map((n) => descriptorForNode(n, materialGraphs));
   let triangles = 0;
   let meshCount = 0;
   let lightCount = 0;

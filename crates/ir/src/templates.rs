@@ -565,6 +565,7 @@ pub fn slice_project(id: &str, name_fa: &str, name_en: &str) -> Project {
         plugins: Default::default(),
         graph: Default::default(),
         code: Default::default(),
+        material_graph: Default::default(),
     }
 }
 
@@ -614,6 +615,7 @@ pub fn blank_project(id: &str, name_fa: &str, name_en: &str) -> Project {
         plugins: Default::default(),
         graph: Default::default(),
         code: Default::default(),
+        material_graph: Default::default(),
     }
 }
 

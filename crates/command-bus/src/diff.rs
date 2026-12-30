@@ -252,6 +252,109 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
         ));
     }
 
+    if old.material_graph != new.material_graph {
+        let old_g: BTreeMap<&str, &ir::shader_graph::MaterialGraph> = old
+            .material_graph
+            .graphs
+            .iter()
+            .map(|g| (g.id.as_str(), g))
+            .collect();
+        let new_g: BTreeMap<&str, &ir::shader_graph::MaterialGraph> = new
+            .material_graph
+            .graphs
+            .iter()
+            .map(|g| (g.id.as_str(), g))
+            .collect();
+        let added: Vec<&&ir::shader_graph::MaterialGraph> = new_g
+            .iter()
+            .filter(|(id, _)| !old_g.contains_key(*id))
+            .map(|(_, g)| g)
+            .collect();
+        let removed: Vec<&&ir::shader_graph::MaterialGraph> = old_g
+            .iter()
+            .filter(|(id, _)| !new_g.contains_key(*id))
+            .map(|(_, g)| g)
+            .collect();
+        let changed: Vec<&&ir::shader_graph::MaterialGraph> = new_g
+            .iter()
+            .filter(|(id, g)| old_g.get(*id).map(|o| o != *g).unwrap_or(false))
+            .map(|(_, g)| g)
+            .collect();
+        if !added.is_empty() {
+            human_fa.push(format!(
+                "{} گراف متریال اضافه شد: {}",
+                fa_number(added.len()),
+                added
+                    .iter()
+                    .map(|g| g.name_fa.clone())
+                    .collect::<Vec<_>>()
+                    .join("، ")
+            ));
+            human_en.push(format!(
+                "{} material graph(s) added: {}",
+                added.len(),
+                added
+                    .iter()
+                    .map(|g| g.name_en.clone())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
+        if !removed.is_empty() {
+            human_fa.push(format!(
+                "{} گراف متریال حذف شد: {}",
+                fa_number(removed.len()),
+                removed
+                    .iter()
+                    .map(|g| g.name_fa.clone())
+                    .collect::<Vec<_>>()
+                    .join("، ")
+            ));
+            human_en.push(format!(
+                "{} material graph(s) removed: {}",
+                removed.len(),
+                removed
+                    .iter()
+                    .map(|g| g.name_en.clone())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
+        for g in changed {
+            human_fa.push(format!(
+                "گراف متریال «{}» عوض شد ({} گره، {} اتصال)",
+                g.name_fa,
+                fa_number(g.nodes.len()),
+                fa_number(g.edges.len())
+            ));
+            human_en.push(format!(
+                "Material graph \"{}\" changed ({} node(s), {} connection(s))",
+                g.name_en,
+                g.nodes.len(),
+                g.edges.len()
+            ));
+            changed_fields.push(FieldChange {
+                target_id: g.id.clone(),
+                target_name: g.name_en.clone(),
+                field: "materialGraph".into(),
+                old: json_val(&old_g.get(g.id.as_str()).map(|x| x.nodes.len())),
+                new: json_val(&Some(g.nodes.len())),
+                label_fa: "گره‌های متریال".into(),
+                label_en: "Material nodes".into(),
+            });
+        }
+        if old.material_graph.assignments != new.material_graph.assignments {
+            human_fa.push(format!(
+                "اختصاص متریال به {} جسم عوض شد",
+                fa_number(new.material_graph.assignments.len())
+            ));
+            human_en.push(format!(
+                "Material assignment changed for {} node(s)",
+                new.material_graph.assignments.len()
+            ));
+        }
+    }
+
     if old.code != new.code {
         let old_ids: BTreeMap<&str, &ir::code::CodeModule> = old
             .code

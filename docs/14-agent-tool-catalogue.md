@@ -1253,3 +1253,19 @@ with `AGENT_TOOL_ARGS` / `AGENT_TOOL_RANGE`, never clamped.
   (`CODE_*`); agent calls go through `/api/projects/{id}/code/apply` and
   unconfirmed requests return `409 CONFIRMATION_REQUIRED` with the Diff
   preview. See `docs/CODE.md`.
+
+## Stage 44 amendment — material/shader graph tools
+
+- `material_graph_read` (read tier, 4 tokens, read-only): reads active material
+  graphs, presets, fa/en sentence summaries, cost meter, Compatibility
+  warnings and compiled shader summary; never changes the project.
+- `material_graph_write` (edit tier, 12 tokens, Broad confirmation,
+  `setMaterialGraphConfig` command): input `materialGraphConfig`; creates or
+  adjusts a material graph (colour, texture, normal, roughness, metalness,
+  emission, fresnel, noise, time, refraction) from a description through the
+  Command Bus with Diff preview and Undo; invalid graphs/pins return
+  translated fa/en node-level errors (`MATERIAL_GRAPH_*`), never raw compiler
+  logs. Agent calls go through `/api/projects/{id}/material-graph/apply` and
+  unconfirmed requests return `409 CONFIRMATION_REQUIRED` with the Diff
+  preview; confirmed writes record actor/tool/token cost in the audit log.
+  Pair with `vision_loop` for the screenshot loop. See `docs/SHADER-GRAPH.md`.

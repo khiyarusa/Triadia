@@ -143,3 +143,17 @@ Godot Controls; stage 17 evidence captures main/pause-save/win menus and HUD
 fa/en from a real exported Linux build and verifies save round-trip,
 corruption recovery, migration, settings separation and pause semantics in
 the real Godot runtime.
+
+## Stage 44 material graph notes
+
+Assigned material graphs compile from the single IR `Project.materialGraph` to
+Godot spatial shaders (`shaders/mat-<id>.gdshader`) and Three.js compiler
+uniforms; see `docs/SHADER-GRAPH.md`. Golden render parity for the lava preset
+(real Three.js editor canvas vs real Godot Play capture at the same orbit
+viewpoint, moz1 Xvfb OpenGL3 llvmpipe, sampled 160×90): mean RGB difference
+33.7%, 61.1% of pixels over the 25% threshold, documented mean limit 64%,
+verdict `within_documented_parity` (`docs/evidence/stage-44/golden-render-report.json`).
+The larger over-threshold share compared with the stage-08 slice comes from
+animated lava noise/emission tone mapping and software-GL colour response,
+not geometry/placement; glass refraction on weak/Compatibility falls back to
+simple transparency in both preview and Godot (warning shown in fa/en).

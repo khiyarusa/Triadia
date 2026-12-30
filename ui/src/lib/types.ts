@@ -366,6 +366,7 @@ export interface Project {
   coop?: CoopConfig;
   agent?: AgentConfig;
   procedural?: ProcGenConfig;
+  materialGraph?: { schemaVersion?: number; activeGraphId?: string; graphs?: unknown[]; assignments?: { nodeId: string; graphId: string }[] };
 }
 
 

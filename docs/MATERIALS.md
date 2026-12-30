@@ -1,5 +1,8 @@
 # MATERIALS — PBR materials (stage 12)
 
+> Stage 44 adds the node-based material/shader graph on top of this PBR
+> material model. See `docs/SHADER-GRAPH.md`.
+
 ## IR model
 
 Existing `Component::Material` keeps its stage-01 fields (albedo colour, roughness,

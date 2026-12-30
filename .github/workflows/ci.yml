@@ -93,6 +93,53 @@ jobs:
           TRIADIA_REQUIRE_GODOT: "1"
         run: cargo test -p codegen --tests -- --nocapture
 
+  material-golden:
+    name: Material golden render report
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.92.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: rust-${{ hashFiles('Cargo.lock') }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - name: Cache pinned Godot binary
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/triadia/tools/godot-4.8-stable
+          key: godot-4.8-stable-linux-x86_64
+      - run: bash scripts/fetch-godot.sh --binary-only
+      - run: bun install --frozen-lockfile
+        working-directory: ui
+      - run: bun run build
+        working-directory: ui
+      - run: cargo build -p app-shell
+      - name: Golden material render report
+        env:
+          GODOT_BIN: ${{ env.HOME }}/.cache/triadia/tools/godot-4.8-stable/Godot_v4.8-stable_linux.x86_64
+          TRIADIA_GODOT_BIN: ${{ env.HOME }}/.cache/triadia/tools/godot-4.8-stable/Godot_v4.8-stable_linux.x86_64
+          TRIADIA_UI_DIR: ui/dist
+          CHROME_PATH: /usr/bin/google-chrome
+          TRIADIA_URL: http://127.0.0.1:43146
+        run: |
+          set -e
+          ./target/debug/app-shell --data-dir /tmp/triadia-golden --port 43146 > /tmp/triadia-golden.log 2>&1 &
+          SERVER=$!
+          trap 'kill $SERVER 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:43146/api/health > /dev/null && break
+            sleep 0.5
+          done
+          xvfb-run -a -s "-screen 0 1280x720x24" bun scripts/ci-golden-render.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: material-golden-render-report
+          path: docs/evidence/stage-44/golden-render-report.json
+
   export-slice:
     name: Export Windows build and Android test APK
     runs-on: ubuntu-latest

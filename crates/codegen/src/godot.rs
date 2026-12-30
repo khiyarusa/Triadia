@@ -819,7 +819,93 @@ fn make_material_resource(
     ext_ids: &BTreeMap<String, String>,
     warnings: &mut Vec<CodegenWarning>,
     entity_id: &str,
+    project: &Project,
+    shader_ids: &BTreeMap<String, String>,
 ) -> String {
+    if let Some(graph) = project.material_graph.graph_for_node(entity_id) {
+        if let Some(shader_id) = shader_ids.get(&graph.id) {
+            if graph.nodes.iter().any(|n| n.kind == "output") {
+                let preset = ir::graphics::preset_key(project.settings.preset);
+                let renderer = ir::shader_graph::renderer_for_project(project);
+                let compiled =
+                    ir::shader_graph::compile_graph(graph, preset, renderer, Some(project));
+                let u = &compiled.three_uniforms;
+                let hex = |key: &str| -> [f64; 3] {
+                    let h = u[key].as_str().unwrap_or("#ffffff");
+                    if h.len() == 7 && h.starts_with('#') {
+                        let p = |a: usize, b: usize| {
+                            u8::from_str_radix(&h[a..b], 16).unwrap_or(255) as f64 / 255.0
+                        };
+                        [p(1, 3), p(3, 5), p(5, 7)]
+                    } else {
+                        [1.0, 1.0, 1.0]
+                    }
+                };
+                let base = hex("baseColor");
+                let em = hex("emission");
+                let mut body = vec![format!("shader = ExtResource(\"{shader_id}\")")];
+                body.push(format!(
+                    "shader_parameter/base_color = {}",
+                    color_expr(base, 1.0)
+                ));
+                body.push(format!(
+                    "shader_parameter/roughness_value = {}",
+                    fmt_num(u["roughness"].as_f64().unwrap_or(0.5).clamp(0.0, 1.0))
+                ));
+                body.push(format!(
+                    "shader_parameter/metallic_value = {}",
+                    fmt_num(u["metallic"].as_f64().unwrap_or(0.0).clamp(0.0, 1.0))
+                ));
+                body.push(format!(
+                    "shader_parameter/emission_color = {}",
+                    vec3_expr(em)
+                ));
+                body.push(format!(
+                    "shader_parameter/emission_strength = {}",
+                    fmt_num(u["emissionStrength"].as_f64().unwrap_or(0.0))
+                ));
+                body.push(format!(
+                    "shader_parameter/fresnel_strength = {}",
+                    fmt_num(u["fresnel"].as_f64().unwrap_or(0.0))
+                ));
+                body.push(format!(
+                    "shader_parameter/noise_strength = {}",
+                    fmt_num(u["noiseStrength"].as_f64().unwrap_or(0.0))
+                ));
+                body.push(format!(
+                    "shader_parameter/noise_scale = {}",
+                    fmt_num(u["noiseScale"].as_f64().unwrap_or(2.0))
+                ));
+                body.push(format!(
+                    "shader_parameter/time_speed = {}",
+                    fmt_num(u["timeSpeed"].as_f64().unwrap_or(0.0))
+                ));
+                body.push(format!(
+                    "shader_parameter/refraction_strength = {}",
+                    fmt_num(u["refraction"].as_f64().unwrap_or(0.0))
+                ));
+                body.push(format!(
+                    "shader_parameter/surface_alpha = {}",
+                    fmt_num(u["alpha"].as_f64().unwrap_or(1.0))
+                ));
+                if let Some(asset) = u["textureAssetId"].as_str() {
+                    if let Some(ext_id) = ext_ids.get(asset) {
+                        body.push(format!(
+                            "shader_parameter/base_tex = ExtResource(\"{ext_id}\")"
+                        ));
+                    }
+                }
+                if let Some(asset) = u["normalAssetId"].as_str() {
+                    if let Some(ext_id) = ext_ids.get(asset) {
+                        body.push(format!(
+                            "shader_parameter/normal_tex = ExtResource(\"{ext_id}\")"
+                        ));
+                    }
+                }
+                return t.add_sub("ShaderMaterial", "Material", &body);
+            }
+        }
+    }
     if let Component::Material {
         color,
         roughness,
@@ -1419,6 +1505,13 @@ pub fn build_scene(
         }
     }
     for node in &scene.nodes {
+        if let Some(graph) = project.material_graph.graph_for_node(&node.id) {
+            for n in &graph.nodes {
+                if (n.kind == "texture" || n.kind == "normal") && !n.asset_id.is_empty() {
+                    referenced_assets.insert(n.asset_id.clone());
+                }
+            }
+        }
         for comp in &node.components {
             if let Component::Material {
                 texture_asset_id: Some(id),
@@ -1486,6 +1579,54 @@ pub fn build_scene(
         }
     }
 
+    // Material/shader graph shader ext_resources for assigned nodes.
+    let mut used_shader_ids: BTreeMap<String, String> = BTreeMap::new();
+    for node in &scene.nodes {
+        if let Some(graph) = project.material_graph.graph_for_node(&node.id) {
+            if !graph.nodes.iter().any(|n| n.kind == "output") {
+                continue;
+            }
+            if !used_shader_ids.contains_key(&graph.id) {
+                let safe: String = graph
+                    .id
+                    .chars()
+                    .map(|c| {
+                        if c.is_ascii_alphanumeric() || c == '_' {
+                            c
+                        } else {
+                            '_'
+                        }
+                    })
+                    .collect();
+                let sid = format!("shader_{safe}");
+                t.add_ext(
+                    "Shader",
+                    &format!("res://shaders/mat-{safe}.gdshader"),
+                    &sid,
+                );
+                used_shader_ids.insert(graph.id.clone(), sid);
+            }
+            let preset = ir::graphics::preset_key(project.settings.preset);
+            let renderer = ir::shader_graph::renderer_for_project(project);
+            let compiled = ir::shader_graph::compile_graph(graph, preset, renderer, Some(project));
+            if !compiled.cost.within_budget {
+                warnings.push(CodegenWarning::new(
+                    "MATERIAL_GRAPH_BUDGET",
+                    compiled.cost.warning_fa.clone(),
+                    compiled.cost.warning_en.clone(),
+                    Some(node.id.clone()),
+                ));
+            } else if compiled.cost.compatibility_fallback {
+                warnings.push(CodegenWarning::new(
+                    "MATERIAL_COMPAT_FALLBACK",
+                    compiled.cost.warning_fa.clone(),
+                    compiled.cost.warning_en.clone(),
+                    Some(node.id.clone()),
+                ));
+            }
+        }
+    }
+
     // Root node must be emitted first; then environment + HUD children.
     t.add_node("name=\"Main\" type=\"Node3D\"", &[]);
     let hud_script_id = ext_script_ids
@@ -1541,6 +1682,8 @@ pub fn build_scene(
         warnings: &mut Vec<CodegenWarning>,
         env_extended: bool,
         preset: Preset,
+        project: &Project,
+        used_shader_ids: &BTreeMap<String, String>,
     ) {
         let Some(ids) = children_of.get(&parent_key) else {
             return;
@@ -1715,6 +1858,8 @@ pub fn build_scene(
                             ext_asset_ids,
                             warnings,
                             id,
+                            project,
+                            used_shader_ids,
                         );
                         props.push((
                             "material_override".into(),
@@ -1789,6 +1934,8 @@ pub fn build_scene(
                             ext_asset_ids,
                             warnings,
                             id,
+                            project,
+                            used_shader_ids,
                         );
                         child_props.push((
                             "material_override".into(),
@@ -1926,6 +2073,8 @@ pub fn build_scene(
                 warnings,
                 env_extended,
                 preset,
+                project,
+                used_shader_ids,
             );
         }
     }
@@ -1951,6 +2100,8 @@ pub fn build_scene(
         &mut warnings,
         env_extended,
         project.settings.preset,
+        project,
+        &used_shader_ids,
     );
 
     // Deduplicate identical warnings (e.g. missing asset reported per material).

@@ -550,15 +550,66 @@ export class ViewportThree {
     const key = materialKey(mat);
     const cached = this.materialCache.get(key);
     if (cached) return cached;
+    const sg = mat.shader ?? null;
     const material = new THREE.MeshStandardMaterial({
-      color: mat.color,
-      roughness: mat.roughness,
-      metalness: mat.metalness,
-      emissive: mat.emissive,
-      emissiveIntensity: mat.emissiveStrength,
-      transparent: mat.transparency > 0.001,
-      opacity: 1 - Math.min(0.95, Math.max(0, mat.transparency))
+      color: sg ? sg.baseColor : mat.color,
+      roughness: sg ? sg.roughness : mat.roughness,
+      metalness: sg ? sg.metallic : mat.metalness,
+      emissive: sg ? sg.emission : mat.emissive,
+      emissiveIntensity: sg ? sg.emissionStrength : mat.emissiveStrength,
+      transparent: mat.transparency > 0.001 || Boolean(sg?.transparent),
+      opacity: sg ? sg.alpha : 1 - Math.min(0.95, Math.max(0, mat.transparency))
     });
+    if (sg) {
+      const uniforms = {
+        uTime: { value: 0 },
+        uFresnel: { value: sg.fresnel },
+        uNoiseAmp: { value: sg.noiseStrength },
+        uNoiseScale: { value: sg.noiseScale },
+        uTimeSpeed: { value: sg.timeSpeed },
+        uToon: { value: sg.toon ? 1 : 0 }
+      };
+      material.userData.shaderUniforms = uniforms;
+      material.onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, uniforms);
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+uniform float uTime;
+uniform float uFresnel;
+uniform float uNoiseAmp;
+uniform float uNoiseScale;
+uniform float uTimeSpeed;
+uniform float uToon;
+float triNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453);
+  float b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453);
+  float c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
+  float d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}`
+          )
+          .replace(
+            '#include <emissivemap_fragment>',
+            `#include <emissivemap_fragment>
+float tF = uTime * uTimeSpeed;
+vec2 nUv = vViewPosition.xy * 0.18 * uNoiseScale + vec2(tF * 0.35, tF * -0.2);
+float tNoise = triNoise(nUv);
+diffuseColor.rgb *= mix(1.0, 0.65 + 0.7 * tNoise, min(1.0, uNoiseAmp));
+if (uToon > 0.5) {
+  diffuseColor.rgb *= mix(0.62, 1.0, step(0.0, normal.y));
+}
+float tRim = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.0);
+totalEmissiveRadiance += vec3(0.55, 0.78, 1.0) * tRim * uFresnel;
+totalEmissiveRadiance += diffuseColor.rgb * tNoise * uNoiseAmp * 0.15;`
+          );
+      };
+      material.customProgramCacheKey = () => `tri-shader-${key}`;
+    }
     this.materialCache.set(key, material);
     return material;
   }
@@ -1816,6 +1867,11 @@ export class ViewportThree {
   private renderOnce(): void {
     if (this.disposed) return;
     this.orbit.update();
+    const now = performance.now();
+    for (const mat of this.materialCache.values()) {
+      const u = mat.userData?.shaderUniforms;
+      if (u?.uTime) u.uTime.value = now / 1000;
+    }
     this.renderer.render(this.scene, this.activeCamera);
   }
 

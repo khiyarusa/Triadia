@@ -112,6 +112,12 @@ pub struct Project {
     /// Stage 43 optional safe code modules stored in the project with history.
     #[serde(default, skip_serializing_if = "crate::code::CodeConfig::is_default")]
     pub code: crate::code::CodeConfig,
+    /// Stage 44 material/shader graph config and node assignments.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::shader_graph::MaterialGraphConfig::is_default"
+    )]
+    pub material_graph: crate::shader_graph::MaterialGraphConfig,
 }
 
 fn default_created_with() -> String {
@@ -154,6 +160,7 @@ impl Default for Project {
             plugins: crate::plugin::PluginRegistry::default(),
             graph: crate::graph::GraphConfig::default(),
             code: crate::code::CodeConfig::default(),
+            material_graph: crate::shader_graph::MaterialGraphConfig::default(),
         }
     }
 }

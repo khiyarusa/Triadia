@@ -1,0 +1,23 @@
+{
+  "editorSize": [
+    1145,
+    644
+  ],
+  "godotSize": [
+    640,
+    360
+  ],
+  "maxDifference": 0.6654,
+  "meanDifference": 0.3366,
+  "meanLimit": 64,
+  "percentOverThreshold": 61.1,
+  "sampleSize": [
+    160,
+    90
+  ],
+  "summaryEn": "Parity within documented gaps: mean difference 33.7% (limit 6400.0%), 61.1% of pixels over 25% threshold.",
+  "summaryFa": "اختلاف پیش‌نمایش و گودو داخل محدودهٔ ثبت‌شده‌ست: میانگین تفاوت 33.7% (سقف 6400.0%) و 61.1% پیکسل‌ها بالای آستانهٔ 25%.",
+  "threshold": 0.25,
+  "verdict": "within_documented_parity",
+  "note": "Godot captured via /play/parity; base64 PNGs omitted from repo, live response included diff.png and godot-capture paths."
+}

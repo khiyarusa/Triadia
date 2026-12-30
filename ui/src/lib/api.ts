@@ -512,6 +512,11 @@ export const api = {
     post<Record<string, any>>(`/api/projects/${id}/code/preview`, payload),
   codeApply: (id: string, payload: Record<string, unknown>) =>
     post<Record<string, any>>(`/api/projects/${id}/code/apply`, payload),
+  materialGraph: (id: string) => request<Record<string, any>>(`/api/projects/${id}/material-graph`),
+  materialGraphPreview: (id: string, payload: Record<string, unknown>) =>
+    post<Record<string, any>>(`/api/projects/${id}/material-graph/preview`, payload),
+  materialGraphApply: (id: string, payload: Record<string, unknown>) =>
+    post<Record<string, any>>(`/api/projects/${id}/material-graph/apply`, payload),
   profiler: (id: string, query: Record<string, string | number> = {}) => {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(query)) qs.set(k, String(v));

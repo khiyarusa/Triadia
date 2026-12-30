@@ -870,6 +870,27 @@ pub fn generate_project(
             crate::graph_script::graph_runtime_script(project).into_bytes(),
         );
     }
+    if project.material_graph.is_active() {
+        let preset = ir::graphics::preset_key(project.settings.preset);
+        let renderer = ir::shader_graph::renderer_for_project(project);
+        for g in &project.material_graph.graphs {
+            let compiled = ir::shader_graph::compile_graph(g, preset, renderer, Some(project));
+            let safe: String =
+                g.id.chars()
+                    .map(|c| {
+                        if c.is_ascii_alphanumeric() || c == '_' {
+                            c
+                        } else {
+                            '_'
+                        }
+                    })
+                    .collect();
+            files.insert(
+                format!("shaders/mat-{safe}.gdshader"),
+                compiled.godot_shader.into_bytes(),
+            );
+        }
+    }
     if !project.adventure.dialogues.is_empty() {
         files.insert(
             "scripts/dialogue_graph.gd".into(),
@@ -1471,6 +1492,46 @@ pub fn generate_project(
             "functions": funcs,
             "api": ir::code::CODE_API_FUNCTIONS,
             "limits": {"maxRuntimeOps": ir::code::CODE_MAX_RUNTIME_OPS, "maxLoopSpan": ir::code::CODE_MAX_LOOP_SPAN},
+        });
+    }
+    if project.material_graph.is_active() {
+        let preset = ir::graphics::preset_key(project.settings.preset);
+        let renderer = ir::shader_graph::renderer_for_project(project);
+        let graphs_json: Vec<serde_json::Value> = project
+            .material_graph
+            .graphs
+            .iter()
+            .map(|g| {
+                let compiled = ir::shader_graph::compile_graph(g, preset, renderer, Some(project));
+                let safe: String =
+                    g.id.chars()
+                        .map(|c| {
+                            if c.is_ascii_alphanumeric() || c == '_' {
+                                c
+                            } else {
+                                '_'
+                            }
+                        })
+                        .collect();
+                serde_json::json!({
+                    "id": g.id,
+                    "presetId": g.preset_id,
+                    "nameFa": g.name_fa,
+                    "nameEn": g.name_en,
+                    "shaderFile": format!("res://shaders/mat-{safe}.gdshader"),
+                    "cost": compiled.cost,
+                    "threeUniforms": compiled.three_uniforms,
+                    "sentencesFa": compiled.sentences_fa,
+                    "sentencesEn": compiled.sentences_en,
+                })
+            })
+            .collect();
+        mapping_json["materialGraphs"] = serde_json::json!({
+            "activeGraphId": project.material_graph.active_graph_id,
+            "renderer": renderer,
+            "preset": preset,
+            "assignments": project.material_graph.assignments,
+            "graphs": graphs_json,
         });
     }
     let mapping_text = format!(

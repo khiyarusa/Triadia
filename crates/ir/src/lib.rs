@@ -36,6 +36,7 @@ pub mod procedural;
 pub mod profiler;
 pub mod racing;
 pub mod sentences;
+pub mod shader_graph;
 pub mod state_ui;
 pub mod templates;
 pub mod terrain;

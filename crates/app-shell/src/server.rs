@@ -4343,6 +4343,185 @@ fn handle(mut request: Request, state: &AppState) {
             return;
         }
 
+        if method == Method::Get && action == "material-graph" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let mut report = ir::shader_graph::material_graph_report(&project, None);
+                    if let Some(obj) = report.as_object_mut() {
+                        obj.insert("hash".into(), json!(bus.project_hash()));
+                    }
+                    respond_json(request, 200, &report);
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post
+            && (action == "material-graph/preview" || action == "material-graph/apply")
+        {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                    );
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let Some(cfg_value) = body.get("materialGraphConfig").cloned() else {
+                respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "MATERIAL_GRAPH_CONFIG_MISSING", "messageFa": "تنظیمات گراف متریال در درخواست نیست.", "messageEn": "The material graph config is missing from the request."}}),
+                );
+                return;
+            };
+            let config: ir::shader_graph::MaterialGraphConfig = match serde_json::from_value(
+                cfg_value,
+            ) {
+                Ok(c) => c,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        422,
+                        &json!({"error": {"code": "MATERIAL_GRAPH_CONFIG_INVALID", "messageFa": format!("ساختار گراف متریال معتبر نیست: {e}"), "messageEn": format!("The material graph structure is invalid: {e}")}}),
+                    );
+                    return;
+                }
+            };
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let mut probe = bus.project().clone();
+                    probe.material_graph = config.clone();
+                    let issues = ir::shader_graph::validate_config(&probe);
+                    if let Some(err) = issues.iter().find(|i| i.severity == "error") {
+                        respond_json(
+                            request,
+                            422,
+                            &json!({"error": {
+                                "code": err.code,
+                                "messageFa": err.message_fa,
+                                "messageEn": err.message_en,
+                                "hintFa": err.hint_fa,
+                                "hintEn": err.hint_en,
+                                "nodeId": err.node_id,
+                                "issues": issues,
+                            }}),
+                        );
+                        return;
+                    }
+                    let cmd = Command::SetMaterialGraphConfig {
+                        config: config.clone(),
+                    };
+                    let preset = ir::graphics::preset_key(bus.project().settings.preset);
+                    let renderer = ir::shader_graph::renderer_for_project(bus.project());
+                    let compiled = config.active().map(|g| {
+                        ir::shader_graph::compile_graph(g, preset, renderer, Some(&probe))
+                    });
+                    let cost = config
+                        .active()
+                        .map(|g| ir::shader_graph::material_cost(g, preset, renderer));
+                    let sentences_fa = config
+                        .active()
+                        .map(|g| ir::shader_graph::material_graph_sentences(g, true))
+                        .unwrap_or_default();
+                    let sentences_en = config
+                        .active()
+                        .map(|g| ir::shader_graph::material_graph_sentences(g, false))
+                        .unwrap_or_default();
+                    if action == "material-graph/preview" {
+                        match bus.preview_transaction(std::slice::from_ref(&cmd)) {
+                            Ok(preview) => respond_json(
+                                request,
+                                200,
+                                &json!({
+                                    "preview": preview,
+                                    "compiled": compiled,
+                                    "cost": cost,
+                                    "sentencesFa": sentences_fa,
+                                    "sentencesEn": sentences_en,
+                                    "issues": issues,
+                                    "renderer": renderer,
+                                    "hash": bus.project_hash(),
+                                }),
+                            ),
+                            Err(err) => respond_bus_error(request, &err),
+                        }
+                        return;
+                    }
+                    let confirmed = body
+                        .get("confirmed")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false);
+                    let actor: Actor = body
+                        .get("actor")
+                        .cloned()
+                        .and_then(|v| serde_json::from_value(v).ok())
+                        .unwrap_or_else(Actor::user);
+                    if actor.kind == "agent" {
+                        let dir = state.store.project_dir(&id);
+                        if let Err((code, err)) = agent_gate(&dir, bus.project(), "edit", 12) {
+                            respond_json(request, code, &err);
+                            return;
+                        }
+                        if !confirmed {
+                            let preview = bus.preview_transaction(std::slice::from_ref(&cmd)).ok();
+                            log_event("warn", "material_graph.agent.confirm", &[("id", &id)]);
+                            respond_json(
+                                request,
+                                409,
+                                &json!({"error": {
+                                    "code": "CONFIRMATION_REQUIRED",
+                                    "tier": "edit",
+                                    "tool": "material_graph_write",
+                                    "cost": 12,
+                                    "messageFa": "تغییر متریال توسط دستیار باید با تأیید تو باشه؛ اول Diff و پیش‌نمایش رو ببین و بعد تأیید کن.",
+                                    "messageEn": "Assistant material graph changes need your confirmation; review the Diff and preview first, then confirm.",
+                                    "preview": preview,
+                                    "compiled": compiled,
+                                }}),
+                            );
+                            return;
+                        }
+                    }
+                    match bus.apply_batch(actor, vec![cmd], confirmed, None) {
+                        Ok(outcome) => {
+                            if let Err(e) = state.store.save(bus.project()) {
+                                log_event("error", "project.save", &[("id", &id), ("error", &e)]);
+                                respond_json(request, 500, &json!({"error": e}));
+                                return;
+                            }
+                            log_event(
+                                "info",
+                                "material_graph.apply",
+                                &[("id", &id), ("hash", &outcome.hash)],
+                            );
+                            respond_json(
+                                request,
+                                200,
+                                &json!({
+                                    "ok": true,
+                                    "outcome": outcome,
+                                    "report": ir::shader_graph::material_graph_report(bus.project(), None),
+                                    "hash": bus.project_hash(),
+                                }),
+                            );
+                        }
+                        Err(err) => respond_bus_error(request, &err),
+                    }
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
         if method == Method::Get && action == "localisation" {
             let mut buses = state.buses.lock().unwrap();
             match ensure_bus(state, &mut buses, &id) {

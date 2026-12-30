@@ -57,6 +57,7 @@
   import PluginPanel from './PluginPanel.svelte';
   import GraphPanel from './GraphPanel.svelte';
   import CodePanel from './CodePanel.svelte';
+  import MaterialGraphPanel from './MaterialGraphPanel.svelte';
   import AgentPanel from './AgentPanel.svelte';
   import { togglePlay } from '../lib/play.svelte';
   import { viewportBridge } from '../lib/viewport-bridge';
@@ -262,6 +263,7 @@
     plugin: 'plugin.panel',
     graph: 'graph.panel',
     code: 'code.panel',
+    mat: 'mat.panel',
     agent: 'agent.panel'
   };
   const railTabs = [
@@ -297,6 +299,7 @@
     { id: 'plugin', glyph: '🧩', label: 'plugin.panel' },
     { id: 'graph', glyph: '🕸', label: 'graph.panel' },
     { id: 'code', glyph: '⌨', label: 'code.panel' },
+    { id: 'mat', glyph: '🎨', label: 'mat.panel' },
     { id: 'agent', glyph: '✦', label: 'agent.panel' }
   ] as const;
 </script>
@@ -451,6 +454,8 @@
             <GraphPanel />
           {:else if editor.layout.rightTab === 'code'}
             <CodePanel />
+          {:else if editor.layout.rightTab === 'mat'}
+            <MaterialGraphPanel />
           {:else if editor.layout.rightTab === 'agent'}
             <AgentPanel />
           {:else if editor.layout.rightTab === 'combat'}

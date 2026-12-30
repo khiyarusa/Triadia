@@ -551,6 +551,10 @@ pub enum Command {
     SetCodeConfig {
         code: ir::code::CodeConfig,
     },
+    /// Stage 44 replace material/shader graphs and assignments in one transaction.
+    SetMaterialGraphConfig {
+        config: ir::shader_graph::MaterialGraphConfig,
+    },
     InstallAsset {
         asset: AssetRef,
     },
@@ -1042,6 +1046,7 @@ impl Command {
             Command::SetPlugins { .. } => "setPlugins",
             Command::SetGraphConfig { .. } => "setGraphConfig",
             Command::SetCodeConfig { .. } => "setCodeConfig",
+            Command::SetMaterialGraphConfig { .. } => "setMaterialGraphConfig",
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",
@@ -1173,6 +1178,7 @@ impl Command {
             Command::SetPlugins { .. } => true,
             Command::SetGraphConfig { .. } => true,
             Command::SetCodeConfig { .. } => true,
+            Command::SetMaterialGraphConfig { .. } => true,
             Command::ReplaceScene { .. }
             | Command::BulkRematerial { .. }
             | Command::DeleteTerrain { .. }
@@ -1573,6 +1579,10 @@ impl Command {
             Command::SetCodeConfig { .. } => Some((
                 "قراره کد امن پروژه عوض بشه؛ کد فقط با API اعلام‌شده کار می‌کنه و نسخهٔ قبلی برای برگشت نگه داشته می‌شه. مطمئنی؟".into(),
                 "This changes the project's safe code; code can only use the declared API and the previous version is kept for undo. Are you sure?".into(),
+            )),
+            Command::SetMaterialGraphConfig { .. } => Some((
+                "قراره گراف متریال و شیدرها عوض بشن؛ متریال نامعتبر ذخیره نمی‌شه و هر تغییر Diff و Undo داره. مطمئنی؟".into(),
+                "This changes material/shader graphs; invalid materials cannot be saved and every change has Diff and Undo. Are you sure?".into(),
             )),
             Command::UpdateAgentPlan { .. } => Some((
                 "قراره مراحل برنامهٔ دستیار ویرایش بشن و قبل از اجرا دوباره تأیید لازم دارن. مطمئنی؟".into(),
