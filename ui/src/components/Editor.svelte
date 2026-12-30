@@ -60,6 +60,7 @@
   import MaterialGraphPanel from './MaterialGraphPanel.svelte';
   import EnvironmentPanel from './EnvironmentPanel.svelte';
   import PhysicsFunPanel from './PhysicsFunPanel.svelte';
+  import ProfilePanel from './ProfilePanel.svelte';
   import AgentPanel from './AgentPanel.svelte';
   import { togglePlay } from '../lib/play.svelte';
   import { viewportBridge } from '../lib/viewport-bridge';
@@ -268,6 +269,7 @@
     mat: 'mat.panel',
     env: 'env.panel',
     phys: 'phys.panel',
+    profile: 'profile.panel',
     agent: 'agent.panel'
   };
   const railTabs = [
@@ -306,6 +308,7 @@
     { id: 'mat', glyph: '🎨', label: 'mat.panel' },
     { id: 'env', glyph: '☁', label: 'env.panel' },
     { id: 'phys', glyph: '⚛', label: 'phys.panel' },
+    { id: 'profile', glyph: '👤', label: 'profile.panel' },
     { id: 'agent', glyph: '✦', label: 'agent.panel' }
   ] as const;
 </script>
@@ -466,6 +469,8 @@
             <EnvironmentPanel />
           {:else if editor.layout.rightTab === 'phys'}
             <PhysicsFunPanel />
+          {:else if editor.layout.rightTab === 'profile'}
+            <ProfilePanel />
           {:else if editor.layout.rightTab === 'agent'}
             <AgentPanel />
           {:else if editor.layout.rightTab === 'combat'}

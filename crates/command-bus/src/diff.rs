@@ -492,6 +492,49 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
         });
     }
 
+    if old.profile_save != new.profile_save {
+        let op = &old.profile_save;
+        let np = &new.profile_save;
+        if op.profiles.len() != np.profiles.len() {
+            human_fa.push(format!(
+                "تعداد پروفایل‌ها از {} به {} تغییر کرد",
+                fa_number(op.profiles.len()),
+                fa_number(np.profiles.len())
+            ));
+            human_en.push(format!(
+                "Profiles changed from {} to {}",
+                op.profiles.len(),
+                np.profiles.len()
+            ));
+        } else if op.profiles != np.profiles {
+            human_fa.push("تنظیمات پروفایل‌ها عوض شد".into());
+            human_en.push("Profile settings changed".into());
+        }
+        if op.achievements != np.achievements {
+            human_fa.push(format!(
+                "دستاوردها عوض شدن ({} دستاورد)",
+                fa_number(np.achievements.len())
+            ));
+            human_en.push(format!(
+                "Achievements changed ({} achievement(s))",
+                np.achievements.len()
+            ));
+        }
+        if op.save != np.save {
+            human_fa.push("تنظیمات جایگاه‌های ذخیره و پشتیبان عوض شد".into());
+            human_en.push("Save slot and backup settings changed".into());
+        }
+        changed_fields.push(FieldChange {
+            target_id: "profileSave".into(),
+            target_name: "Profiles and saves".into(),
+            field: "profileSave".into(),
+            old: json_val(&(op.profiles.len() + op.achievements.len())),
+            new: json_val(&(np.profiles.len() + np.achievements.len())),
+            label_fa: "پروفایل‌ها و دستاوردها".into(),
+            label_en: "Profiles and achievements".into(),
+        });
+    }
+
     if old.code != new.code {
         let old_ids: BTreeMap<&str, &ir::code::CodeModule> = old
             .code

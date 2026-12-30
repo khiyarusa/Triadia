@@ -24,6 +24,7 @@ pub mod graph_script;
 pub mod physics_script;
 pub mod platformer_script;
 pub mod procgen_script;
+pub mod profile_script;
 pub mod racing_script;
 pub mod touch_script;
 pub mod vfx_script;
@@ -318,6 +319,9 @@ fn build_project_godot(
     }
     if project.physics_fun.is_active() {
         out.push_str("PhysicsRuntime=\"*res://scripts/physics_runtime.gd\"\n");
+    }
+    if project.profile_save.is_active() {
+        out.push_str("ProfileRuntime=\"*res://scripts/profile_runtime.gd\"\n");
     }
     out.push_str("SaveSystem=\"*res://scripts/save_system.gd\"\n");
     out.push_str("MenuSystem=\"*res://scripts/menu_system.gd\"\n");
@@ -668,6 +672,14 @@ pub fn generate_project(
     }
 
     let mut warnings: Vec<CodegenWarning> = Vec::new();
+    for e in ir::profiles_saves::validate_profiles_saves(&project.profile_save) {
+        warnings.push(CodegenWarning::new(
+            &e.code,
+            e.message_fa.clone(),
+            e.message_en.clone(),
+            e.entity_id.clone(),
+        ));
+    }
     for e in ir::physics_fun::validate_physics_fun(project) {
         warnings.push(CodegenWarning::new(
             &e.code,
@@ -944,6 +956,12 @@ pub fn generate_project(
                 compiled.godot_shader.into_bytes(),
             );
         }
+    }
+    if project.profile_save.is_active() {
+        files.insert(
+            "scripts/profile_runtime.gd".into(),
+            crate::profile_script::profile_runtime_script(project).into_bytes(),
+        );
     }
     if project.physics_fun.is_active() {
         files.insert(
@@ -1646,6 +1664,17 @@ pub fn generate_project(
             "jointKinds": ir::physics_fun::JOINT_KINDS,
             "runtimeFile": "res://scripts/physics_runtime.gd",
             "fracturePipeline": "pre-cut pieces; no runtime CSG",
+        });
+    }
+    if project.profile_save.is_active() {
+        let cfg = &project.profile_save;
+        mapping_json["profileSave"] = serde_json::json!({
+            "config": cfg,
+            "saveFormat": ir::profiles_saves::SAVE_FORMAT,
+            "saveVersion": ir::profiles_saves::SAVE_VERSION_SUPPORTED,
+            "achievements": cfg.achievements,
+            "telemetry": false,
+            "runtimeFile": "res://scripts/profile_runtime.gd",
         });
     }
     let mapping_text = format!(

@@ -369,6 +369,7 @@ export interface Project {
   materialGraph?: { schemaVersion?: number; activeGraphId?: string; graphs?: unknown[]; assignments?: { nodeId: string; graphId: string }[] };
   environmentDynamics?: { water?: Record<string, any>; schedule?: Record<string, any> };
   physicsFun?: { destructibles?: any[]; joints?: any[]; ragdolls?: any[] };
+  profileSave?: { profiles?: any[]; activeProfileId?: string; achievements?: any[]; save?: Record<string, any> };
 }
 
 

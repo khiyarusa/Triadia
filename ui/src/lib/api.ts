@@ -527,6 +527,16 @@ export const api = {
     post<Record<string, any>>(`/api/projects/${id}/physics-fun/preview`, payload),
   physicsFunApply: (id: string, payload: Record<string, unknown>) =>
     post<Record<string, any>>(`/api/projects/${id}/physics-fun/apply`, payload),
+  profilesSaves: (id: string) => request<Record<string, any>>(`/api/projects/${id}/profiles-saves`),
+  profilesSavesPreview: (id: string, payload: Record<string, unknown>) =>
+    post<Record<string, any>>(`/api/projects/${id}/profiles-saves/preview`, payload),
+  profilesSavesApply: (id: string, payload: Record<string, unknown>) =>
+    post<Record<string, any>>(`/api/projects/${id}/profiles-saves/apply`, payload),
+  profileTestUnlock: (id: string, payload: Record<string, unknown>) =>
+    post<Record<string, any>>(`/api/projects/${id}/profiles-saves/test-unlock`, payload),
+  profileExport: (id: string) => request<Record<string, any>>(`/api/projects/${id}/profiles-saves/export`),
+  profileImport: (id: string, payload: Record<string, unknown>) =>
+    post<Record<string, any>>(`/api/projects/${id}/profiles-saves/import`, payload),
   profiler: (id: string, query: Record<string, string | number> = {}) => {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(query)) qs.set(k, String(v));

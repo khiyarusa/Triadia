@@ -568,6 +568,7 @@ pub fn slice_project(id: &str, name_fa: &str, name_en: &str) -> Project {
         material_graph: Default::default(),
         environment_dynamics: Default::default(),
         physics_fun: Default::default(),
+        profile_save: Default::default(),
     }
 }
 
@@ -620,6 +621,7 @@ pub fn blank_project(id: &str, name_fa: &str, name_en: &str) -> Project {
         material_graph: Default::default(),
         environment_dynamics: Default::default(),
         physics_fun: Default::default(),
+        profile_save: Default::default(),
     }
 }
 

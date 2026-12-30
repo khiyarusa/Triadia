@@ -307,6 +307,9 @@ func _exec_from(start_id: String, start_pin: String) -> void:
 				_code_depth -= 1
 		elif kind == "action_win":
 			_won = true
+			var prof_win: Node = get_node_or_null("/root/ProfileRuntime")
+			if prof_win != null and prof_win.has_method("notify_event"):
+				prof_win.call("notify_event", "graph_event", "win", 1.0)
 		elif kind == "action_restart":
 			_restarts += 1
 		var next := _out_edge(cur, pin)
@@ -337,6 +340,9 @@ func _trigger_nodes(kind: String, text: String) -> void:
 	for n in _active.get("nodes", []):
 		if typeof(n) == TYPE_DICTIONARY and str((n as Dictionary).get("kind", "")) == kind and str((n as Dictionary).get("text", "")) == text:
 			_exec_from(str((n as Dictionary).get("id", "")), "exec")
+
+func get_stats() -> Dictionary:
+	return {"score": _score, "won": _won, "vars": _vars.duplicate()}
 
 func _code_allowed() -> bool:
 	_code_ops += 1

@@ -1307,3 +1307,16 @@ with `AGENT_TOOL_ARGS` / `AGENT_TOOL_RANGE`, never clamped.
   `/api/projects/{id}/physics-fun/apply`; unconfirmed calls return
   `409 CONFIRMATION_REQUIRED` with the Diff preview and confirmed calls audit
   actor/tool/cost. See `docs/PHYSICS-FUN.md`.
+
+## Stage 47 amendment — offline profiles and achievements tools
+
+- `add_achievement` (edit tier, 12 tokens, Broad confirmation,
+  `setProfileSaveConfig`): adds/updates offline achievement definitions with
+  fa/en names/descriptions, icon and triggers (score, variable, graph event or
+  manual). Each achievement unlocks at most once per profile; no account and
+  no telemetry. Unconfirmed agent calls return `409 CONFIRMATION_REQUIRED` with
+  the Diff preview; confirmed calls audit actor/tool/cost.
+- `test_unlock` (edit tier, 8 tokens, Broad confirmation, Play preview): tests
+  unlocking an achievement with the fa/en toast and once-per-profile behaviour
+  without mutating the project; unknown ids return translated
+  `ACHIEVEMENT_NOT_FOUND`. See `docs/PROFILES.md`.

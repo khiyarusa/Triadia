@@ -5023,6 +5023,336 @@ fn handle(mut request: Request, state: &AppState) {
             return;
         }
 
+        if method == Method::Get && action == "profiles-saves" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let mut report = ir::profiles_saves::profile_save_report(&project);
+                    if let Some(obj) = report.as_object_mut() {
+                        obj.insert("hash".into(), json!(bus.project_hash()));
+                    }
+                    respond_json(request, 200, &report);
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Get && action == "profiles-saves/export" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project();
+                    let cfg = &project.profile_save;
+                    let profile = cfg
+                        .profile(&cfg.active_profile_id)
+                        .cloned()
+                        .or_else(|| cfg.profiles.first().cloned());
+                    let Some(profile) = profile else {
+                        respond_json(
+                            request,
+                            422,
+                            &json!({"error": {"code": "PROFILE_NONE", "messageFa": "اول یک پروفایل بساز.", "messageEn": "Create a profile first."}}),
+                        );
+                        return;
+                    };
+                    let state = ir::profiles_saves::ProfileState::new(&profile.id);
+                    let text =
+                        ir::profiles_saves::export_profile_file(&profile, &state, cfg, false);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({"ok": true, "format": ir::profiles_saves::PROFILE_FORMAT, "text": text, "telemetry": false}),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "profiles-saves/import" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                    );
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let text = body.get("text").and_then(|v| v.as_str()).unwrap_or("");
+            match ir::profiles_saves::import_profile_file(text) {
+                Ok(file) => respond_json(
+                    request,
+                    200,
+                    &json!({
+                        "ok": true,
+                        "profile": file.profile,
+                        "achievements": file.achievements,
+                        "telemetry": file.telemetry,
+                        "messageFa": "پروفایل سالم خونده شد.",
+                        "messageEn": "Profile file read cleanly.",
+                    }),
+                ),
+                Err(e) => respond_json(
+                    request,
+                    422,
+                    &json!({"error": {
+                        "code": e.code,
+                        "messageFa": e.message_fa,
+                        "messageEn": e.message_en,
+                    }}),
+                ),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "profiles-saves/test-unlock" {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                    );
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let aid = body
+                .get("achievementId")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let Some(def) = project.profile_save.achievement(aid).cloned() else {
+                        respond_json(
+                            request,
+                            422,
+                            &json!({"error": {"code": "ACHIEVEMENT_NOT_FOUND", "messageFa": "این دستاورد در پروژه نیست.", "messageEn": "That achievement is not in the project."}}),
+                        );
+                        return;
+                    };
+                    let actor: Actor = body
+                        .get("actor")
+                        .cloned()
+                        .and_then(|v| serde_json::from_value(v).ok())
+                        .unwrap_or_else(Actor::user);
+                    let confirmed = body
+                        .get("confirmed")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false);
+                    if actor.kind == "agent" && !confirmed {
+                        let dir = state.store.project_dir(&id);
+                        if let Err((code, err)) = agent_gate(&dir, bus.project(), "edit", 8) {
+                            respond_json(request, code, &err);
+                            return;
+                        }
+                        respond_json(
+                            request,
+                            409,
+                            &json!({"error": {
+                                "code": "CONFIRMATION_REQUIRED",
+                                "tier": "edit",
+                                "tool": "test_unlock",
+                                "cost": 8,
+                                "messageFa": "تست بازشدن دستاورد در Play باید با تأیید تو باشه.",
+                                "messageEn": "Testing an achievement unlock in Play needs your confirmation.",
+                                "preview": {
+                                    "achievementId": aid,
+                                    "toastFa": ir::profiles_saves::achievement_toast(&def, true),
+                                    "toastEn": ir::profiles_saves::achievement_toast(&def, false),
+                                },
+                            }}),
+                        );
+                        return;
+                    }
+                    let toast_fa = ir::profiles_saves::achievement_toast(&def, true);
+                    let toast_en = ir::profiles_saves::achievement_toast(&def, false);
+                    log_event(
+                        "info",
+                        "profiles.test_unlock",
+                        &[("id", &id), ("achievement", aid)],
+                    );
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "ok": true,
+                            "achievementId": aid,
+                            "toastFa": toast_fa,
+                            "toastEn": toast_en,
+                            "playPreview": true,
+                            "oncePerProfile": true,
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post
+            && (action == "profiles-saves/preview" || action == "profiles-saves/apply")
+        {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                    );
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let Some(cfg_value) = body.get("profileSaveConfig").cloned() else {
+                respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "PROFILE_CONFIG_MISSING", "messageFa": "تنظیمات پروفایل و دستاوردها در درخواست نیست.", "messageEn": "The profiles/achievements config is missing from the request."}}),
+                );
+                return;
+            };
+            let config: ir::profiles_saves::ProfileSaveConfig = match serde_json::from_value(
+                cfg_value,
+            ) {
+                Ok(c) => c,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        422,
+                        &json!({"error": {"code": "PROFILE_CONFIG_INVALID", "messageFa": format!("ساختار پروفایل‌ها معتبر نیست: {e}"), "messageEn": format!("The profiles config structure is invalid: {e}")}}),
+                    );
+                    return;
+                }
+            };
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let issues = ir::profiles_saves::validate_profiles_saves(&config);
+                    if let Some(err) = issues.iter().find(|i| i.severity == "error") {
+                        respond_json(
+                            request,
+                            422,
+                            &json!({"error": {
+                                "code": err.code,
+                                "messageFa": err.message_fa,
+                                "messageEn": err.message_en,
+                                "entityId": err.entity_id,
+                                "issues": issues,
+                            }}),
+                        );
+                        return;
+                    }
+                    let cmd = Command::SetProfileSaveConfig {
+                        config: config.clone(),
+                    };
+                    let toast_fa = config
+                        .achievements
+                        .first()
+                        .map(|a| ir::profiles_saves::achievement_toast(a, true));
+                    let toast_en = config
+                        .achievements
+                        .first()
+                        .map(|a| ir::profiles_saves::achievement_toast(a, false));
+                    if action == "profiles-saves/preview" {
+                        match bus.preview_transaction(std::slice::from_ref(&cmd)) {
+                            Ok(preview) => respond_json(
+                                request,
+                                200,
+                                &json!({
+                                    "preview": preview,
+                                    "issues": issues,
+                                    "toastFa": toast_fa,
+                                    "toastEn": toast_en,
+                                    "slotPreviews": ir::profiles_saves::profile_save_report(&{ let mut p = bus.project().clone(); p.profile_save = config.clone(); p })["slotPreviews"],
+                                    "telemetry": false,
+                                    "hash": bus.project_hash(),
+                                }),
+                            ),
+                            Err(err) => respond_bus_error(request, &err),
+                        }
+                        return;
+                    }
+                    let confirmed = body
+                        .get("confirmed")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false);
+                    let actor: Actor = body
+                        .get("actor")
+                        .cloned()
+                        .and_then(|v| serde_json::from_value(v).ok())
+                        .unwrap_or_else(Actor::user);
+                    if actor.kind == "agent" {
+                        let dir = state.store.project_dir(&id);
+                        if let Err((code, err)) = agent_gate(&dir, bus.project(), "edit", 12) {
+                            respond_json(request, code, &err);
+                            return;
+                        }
+                        if !confirmed {
+                            let tool = actor
+                                .tool
+                                .clone()
+                                .filter(|t| !t.is_empty())
+                                .unwrap_or_else(|| "add_achievement".into());
+                            let preview = bus.preview_transaction(std::slice::from_ref(&cmd)).ok();
+                            log_event("warn", "profile_save.agent.confirm", &[("id", &id)]);
+                            respond_json(
+                                request,
+                                409,
+                                &json!({"error": {
+                                    "code": "CONFIRMATION_REQUIRED",
+                                    "tier": "edit",
+                                    "tool": tool,
+                                    "cost": 12,
+                                    "messageFa": "تغییر پروفایل‌ها یا دستاوردها توسط دستیار باید با تأیید تو باشه؛ اول Diff رو ببین.",
+                                    "messageEn": "Assistant profile/achievement changes need your confirmation; review the Diff first.",
+                                    "preview": preview,
+                                }}),
+                            );
+                            return;
+                        }
+                    }
+                    match bus.apply_batch(actor, vec![cmd], confirmed, None) {
+                        Ok(outcome) => {
+                            if let Err(e) = state.store.save(bus.project()) {
+                                log_event("error", "project.save", &[("id", &id), ("error", &e)]);
+                                respond_json(request, 500, &json!({"error": e}));
+                                return;
+                            }
+                            log_event(
+                                "info",
+                                "profile_save.apply",
+                                &[("id", &id), ("hash", &outcome.hash)],
+                            );
+                            respond_json(
+                                request,
+                                200,
+                                &json!({
+                                    "ok": true,
+                                    "outcome": outcome,
+                                    "report": ir::profiles_saves::profile_save_report(bus.project()),
+                                    "hash": bus.project_hash(),
+                                }),
+                            );
+                        }
+                        Err(err) => respond_bus_error(request, &err),
+                    }
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
         if method == Method::Get && action == "localisation" {
             let mut buses = state.buses.lock().unwrap();
             match ensure_bus(state, &mut buses, &id) {

@@ -36,6 +36,7 @@ pub mod platformer;
 pub mod plugin;
 pub mod procedural;
 pub mod profiler;
+pub mod profiles_saves;
 pub mod racing;
 pub mod sentences;
 pub mod shader_graph;

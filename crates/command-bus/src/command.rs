@@ -13,6 +13,7 @@ use ir::localisation::TranslationEntry;
 use ir::physics_fun::PhysicsFunConfig;
 use ir::platformer::PlatformerConfig;
 use ir::procedural::{ProcGenConfig, ProcParams};
+use ir::profiles_saves::ProfileSaveConfig;
 use ir::racing::RacingConfig;
 use ir::state_ui::{HudConfig, MenusConfig, SaveConfig, VariableDef};
 use ir::terrain::*;
@@ -565,6 +566,10 @@ pub enum Command {
     SetPhysicsFunConfig {
         config: PhysicsFunConfig,
     },
+    /// Stage 47 replace profiles, save schema and achievements in one transaction.
+    SetProfileSaveConfig {
+        config: ProfileSaveConfig,
+    },
     InstallAsset {
         asset: AssetRef,
     },
@@ -1059,6 +1064,7 @@ impl Command {
             Command::SetMaterialGraphConfig { .. } => "setMaterialGraphConfig",
             Command::SetEnvironmentConfig { .. } => "setEnvironmentConfig",
             Command::SetPhysicsFunConfig { .. } => "setPhysicsFunConfig",
+            Command::SetProfileSaveConfig { .. } => "setProfileSaveConfig",
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",
@@ -1193,6 +1199,7 @@ impl Command {
             Command::SetMaterialGraphConfig { .. } => true,
             Command::SetEnvironmentConfig { .. } => true,
             Command::SetPhysicsFunConfig { .. } => true,
+            Command::SetProfileSaveConfig { .. } => true,
             Command::ReplaceScene { .. }
             | Command::BulkRematerial { .. }
             | Command::DeleteTerrain { .. }
@@ -1605,6 +1612,10 @@ impl Command {
             Command::SetPhysicsFunConfig { .. } => Some((
                 "قراره اجسام شکستنی، مفصل‌ها یا راگدال‌ها عوض بشن؛ مقدار نامعتبر ذخیره نمی‌شه و هر تغییر Diff و Undo داره. مطمئنی؟".into(),
                 "This changes destructibles, joints or ragdolls; invalid values cannot be saved and every change has Diff and Undo. Are you sure?".into(),
+            )),
+            Command::SetProfileSaveConfig { .. } => Some((
+                "قراره پروفایل‌ها، جایگاه‌های ذخیره یا دستاوردها عوض بشن؛ مقدار نامعتبر ذخیره نمی‌شه و هر تغییر Diff و Undo داره. مطمئنی؟".into(),
+                "This changes profiles, save slots or achievements; invalid values cannot be saved and every change has Diff and Undo. Are you sure?".into(),
             )),
             Command::UpdateAgentPlan { .. } => Some((
                 "قراره مراحل برنامهٔ دستیار ویرایش بشن و قبل از اجرا دوباره تأیید لازم دارن. مطمئنی؟".into(),

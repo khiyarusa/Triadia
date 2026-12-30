@@ -130,6 +130,12 @@ pub struct Project {
         skip_serializing_if = "crate::physics_fun::PhysicsFunConfig::is_default"
     )]
     pub physics_fun: crate::physics_fun::PhysicsFunConfig,
+    /// Stage 47 offline profiles, save schema and achievement definitions.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::profiles_saves::ProfileSaveConfig::is_default"
+    )]
+    pub profile_save: crate::profiles_saves::ProfileSaveConfig,
 }
 
 fn default_created_with() -> String {
@@ -175,6 +181,7 @@ impl Default for Project {
             material_graph: crate::shader_graph::MaterialGraphConfig::default(),
             environment_dynamics: crate::environment::EnvironmentDynamics::default(),
             physics_fun: crate::physics_fun::PhysicsFunConfig::default(),
+            profile_save: crate::profiles_saves::ProfileSaveConfig::default(),
         }
     }
 }
