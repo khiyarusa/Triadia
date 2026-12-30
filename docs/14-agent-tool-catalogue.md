@@ -1288,3 +1288,22 @@ with `AGENT_TOOL_ARGS` / `AGENT_TOOL_RANGE`, never clamped.
   through `/api/projects/{id}/environment/apply`; unconfirmed requests return
   `409 CONFIRMATION_REQUIRED` with the Diff preview and confirmed calls audit
   actor/tool/cost. See `docs/ENVIRONMENT.md`.
+
+## Stage 46 amendment — physics fun tools
+
+- `make_destructible` (edit tier, 12 tokens, Broad confirmation,
+  `setPhysicsFunConfig`): makes a scene object destructible with fracture preset
+  (glass/wood/stone/crate), health, debris pieces (2..64), lifetime, fade,
+  impulse threshold and collider size; pre-cut pieces (no runtime CSG); invalid
+  values return translated `PHYS_*` errors with Diff preview and Undo.
+- `add_joint` (edit tier, 12 tokens, Broad confirmation,
+  `setPhysicsFunConfig`): adds hinge, slider, rope or chain joints between two
+  bodies with anchors/axis/limits/max length/segments/stiffness; editor shows
+  gizmos; launch speeds are clamped below wall-tunnelling speed.
+- `ragdoll_setup` (edit tier, 12 tokens, Broad confirmation,
+  `setPhysicsFunConfig`): sets up a ragdoll from a rigged character with blend
+  in/out times (0..2 s, starts at weight 0 for pose continuity), max angular
+  speed and auto-on-fall. Agent calls go through
+  `/api/projects/{id}/physics-fun/apply`; unconfirmed calls return
+  `409 CONFIRMATION_REQUIRED` with the Diff preview and confirmed calls audit
+  actor/tool/cost. See `docs/PHYSICS-FUN.md`.

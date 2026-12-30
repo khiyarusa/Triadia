@@ -21,6 +21,7 @@ pub mod fps_script;
 pub mod gdscript;
 pub mod godot;
 pub mod graph_script;
+pub mod physics_script;
 pub mod platformer_script;
 pub mod procgen_script;
 pub mod racing_script;
@@ -314,6 +315,9 @@ fn build_project_godot(
     }
     if project.environment_dynamics.is_active() {
         out.push_str("EnvironmentRuntime=\"*res://scripts/environment_runtime.gd\"\n");
+    }
+    if project.physics_fun.is_active() {
+        out.push_str("PhysicsRuntime=\"*res://scripts/physics_runtime.gd\"\n");
     }
     out.push_str("SaveSystem=\"*res://scripts/save_system.gd\"\n");
     out.push_str("MenuSystem=\"*res://scripts/menu_system.gd\"\n");
@@ -664,6 +668,25 @@ pub fn generate_project(
     }
 
     let mut warnings: Vec<CodegenWarning> = Vec::new();
+    for e in ir::physics_fun::validate_physics_fun(project) {
+        warnings.push(CodegenWarning::new(
+            &e.code,
+            e.message_fa.clone(),
+            e.message_en.clone(),
+            e.entity_id.clone(),
+        ));
+    }
+    if project.physics_fun.is_active() {
+        let cost = ir::physics_fun::physics_cost(project);
+        if !cost.within_budget {
+            warnings.push(CodegenWarning::new(
+                "PHYSICS_OVER_BUDGET",
+                cost.warning_fa.clone(),
+                cost.warning_en.clone(),
+                None,
+            ));
+        }
+    }
     for e in ir::environment::validate_environment(&project.environment_dynamics) {
         warnings.push(CodegenWarning::new(
             &e.code,
@@ -921,6 +944,12 @@ pub fn generate_project(
                 compiled.godot_shader.into_bytes(),
             );
         }
+    }
+    if project.physics_fun.is_active() {
+        files.insert(
+            "scripts/physics_runtime.gd".into(),
+            crate::physics_script::physics_runtime_script(project).into_bytes(),
+        );
     }
     if project.environment_dynamics.is_active() {
         files.insert(
@@ -1603,6 +1632,20 @@ pub fn generate_project(
                 "wind": "procedural-noise-loop",
                 "licence": "procedural",
             },
+        });
+    }
+    if project.physics_fun.is_active() {
+        let cost = ir::physics_fun::physics_cost(project);
+        mapping_json["physicsFun"] = serde_json::json!({
+            "config": project.physics_fun,
+            "budget": ir::physics_fun::physics_budget(project.settings.preset),
+            "cost": cost,
+            "sentencesFa": ir::physics_fun::physics_sentences(&project.physics_fun, true),
+            "sentencesEn": ir::physics_fun::physics_sentences(&project.physics_fun, false),
+            "fracturePresets": ir::physics_fun::FRACTURE_PRESETS,
+            "jointKinds": ir::physics_fun::JOINT_KINDS,
+            "runtimeFile": "res://scripts/physics_runtime.gd",
+            "fracturePipeline": "pre-cut pieces; no runtime CSG",
         });
     }
     let mapping_text = format!(

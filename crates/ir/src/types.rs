@@ -124,6 +124,12 @@ pub struct Project {
         skip_serializing_if = "crate::environment::EnvironmentDynamics::is_default"
     )]
     pub environment_dynamics: crate::environment::EnvironmentDynamics,
+    /// Stage 46 destructibles, joints and ragdolls.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::physics_fun::PhysicsFunConfig::is_default"
+    )]
+    pub physics_fun: crate::physics_fun::PhysicsFunConfig,
 }
 
 fn default_created_with() -> String {
@@ -168,6 +174,7 @@ impl Default for Project {
             code: crate::code::CodeConfig::default(),
             material_graph: crate::shader_graph::MaterialGraphConfig::default(),
             environment_dynamics: crate::environment::EnvironmentDynamics::default(),
+            physics_fun: crate::physics_fun::PhysicsFunConfig::default(),
         }
     }
 }

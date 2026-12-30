@@ -4819,6 +4819,210 @@ fn handle(mut request: Request, state: &AppState) {
             return;
         }
 
+        if method == Method::Get && action == "physics-fun" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let mut report = ir::physics_fun::physics_report(&project);
+                    if let Some(obj) = report.as_object_mut() {
+                        obj.insert("hash".into(), json!(bus.project_hash()));
+                        obj.insert(
+                            "nodeNames".into(),
+                            json!(ir::physics_fun::node_names(&project)),
+                        );
+                        obj.insert(
+                            "characters".into(),
+                            json!(project
+                                .characters
+                                .characters
+                                .iter()
+                                .map(|c| json!({"id": c.id, "nameFa": c.name_fa, "nameEn": c.name_en, "nodeId": c.node_id}))
+                                .collect::<Vec<_>>()),
+                        );
+                        obj.insert(
+                            "meshNodes".into(),
+                            json!(project
+                                .scenes
+                                .iter()
+                                .flat_map(|s| s.nodes.iter())
+                                .map(|n| json!({"id": n.id, "name": n.name, "kind": format!("{:?}", n.kind)}))
+                                .collect::<Vec<_>>()),
+                        );
+                    }
+                    respond_json(request, 200, &report);
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post
+            && (action == "physics-fun/preview" || action == "physics-fun/apply")
+        {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                    );
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let Some(cfg_value) = body.get("physicsFunConfig").cloned() else {
+                respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "PHYS_CONFIG_MISSING", "messageFa": "تنظیمات فیزیک در درخواست نیست.", "messageEn": "The physics config is missing from the request."}}),
+                );
+                return;
+            };
+            let config: ir::physics_fun::PhysicsFunConfig = match serde_json::from_value(cfg_value)
+            {
+                Ok(c) => c,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        422,
+                        &json!({"error": {"code": "PHYS_CONFIG_INVALID", "messageFa": format!("ساختار تنظیمات فیزیک معتبر نیست: {e}"), "messageEn": format!("The physics config structure is invalid: {e}")}}),
+                    );
+                    return;
+                }
+            };
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let mut probe = bus.project().clone();
+                    probe.physics_fun = config.clone();
+                    let issues = ir::physics_fun::validate_physics_fun(&probe);
+                    if let Some(err) = issues.iter().find(|i| i.severity == "error") {
+                        respond_json(
+                            request,
+                            422,
+                            &json!({"error": {
+                                "code": err.code,
+                                "messageFa": err.message_fa,
+                                "messageEn": err.message_en,
+                                "entityId": err.entity_id,
+                                "issues": issues,
+                            }}),
+                        );
+                        return;
+                    }
+                    let cmd = Command::SetPhysicsFunConfig {
+                        config: config.clone(),
+                    };
+                    let cost = ir::physics_fun::physics_cost(&probe);
+                    let sentences_fa = ir::physics_fun::physics_sentences(&config, true);
+                    let sentences_en = ir::physics_fun::physics_sentences(&config, false);
+                    if action == "physics-fun/preview" {
+                        match bus.preview_transaction(std::slice::from_ref(&cmd)) {
+                            Ok(preview) => respond_json(
+                                request,
+                                200,
+                                &json!({
+                                    "preview": preview,
+                                    "cost": cost,
+                                    "issues": issues,
+                                    "sentencesFa": sentences_fa,
+                                    "sentencesEn": sentences_en,
+                                    "budget": ir::physics_fun::physics_budget(bus.project().settings.preset),
+                                    "hash": bus.project_hash(),
+                                }),
+                            ),
+                            Err(err) => respond_bus_error(request, &err),
+                        }
+                        return;
+                    }
+                    let confirmed = body
+                        .get("confirmed")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false);
+                    let actor: Actor = body
+                        .get("actor")
+                        .cloned()
+                        .and_then(|v| serde_json::from_value(v).ok())
+                        .unwrap_or_else(Actor::user);
+                    if actor.kind == "agent" {
+                        let dir = state.store.project_dir(&id);
+                        if let Err((code, err)) = agent_gate(&dir, bus.project(), "edit", 12) {
+                            respond_json(request, code, &err);
+                            return;
+                        }
+                        if !confirmed {
+                            let tool =
+                                actor
+                                    .tool
+                                    .clone()
+                                    .filter(|t| !t.is_empty())
+                                    .unwrap_or_else(|| {
+                                        if !config.destructibles.is_empty()
+                                            && config.joints.is_empty()
+                                            && config.ragdolls.is_empty()
+                                        {
+                                            "make_destructible".into()
+                                        } else if !config.joints.is_empty()
+                                            && config.destructibles.is_empty()
+                                            && config.ragdolls.is_empty()
+                                        {
+                                            "add_joint".into()
+                                        } else {
+                                            "ragdoll_setup".into()
+                                        }
+                                    });
+                            let preview = bus.preview_transaction(std::slice::from_ref(&cmd)).ok();
+                            log_event("warn", "physics_fun.agent.confirm", &[("id", &id)]);
+                            respond_json(
+                                request,
+                                409,
+                                &json!({"error": {
+                                    "code": "CONFIRMATION_REQUIRED",
+                                    "tier": "edit",
+                                    "tool": tool,
+                                    "cost": 12,
+                                    "messageFa": "تغییر فیزیک (شکستنی، مفصل یا راگدال) توسط دستیار باید با تأیید تو باشه؛ اول Diff رو ببین.",
+                                    "messageEn": "Assistant physics changes (destructible, joint or ragdoll) need your confirmation; review the Diff first.",
+                                    "preview": preview,
+                                    "costPreview": cost,
+                                }}),
+                            );
+                            return;
+                        }
+                    }
+                    match bus.apply_batch(actor, vec![cmd], confirmed, None) {
+                        Ok(outcome) => {
+                            if let Err(e) = state.store.save(bus.project()) {
+                                log_event("error", "project.save", &[("id", &id), ("error", &e)]);
+                                respond_json(request, 500, &json!({"error": e}));
+                                return;
+                            }
+                            log_event(
+                                "info",
+                                "physics_fun.apply",
+                                &[("id", &id), ("hash", &outcome.hash)],
+                            );
+                            respond_json(
+                                request,
+                                200,
+                                &json!({
+                                    "ok": true,
+                                    "outcome": outcome,
+                                    "report": ir::physics_fun::physics_report(bus.project()),
+                                    "hash": bus.project_hash(),
+                                }),
+                            );
+                        }
+                        Err(err) => respond_bus_error(request, &err),
+                    }
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
         if method == Method::Get && action == "localisation" {
             let mut buses = state.buses.lock().unwrap();
             match ensure_bus(state, &mut buses, &id) {

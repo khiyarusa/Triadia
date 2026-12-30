@@ -171,3 +171,14 @@ Godot (`surface_alpha`-style simple tint, no `hint_screen_texture`) with an
 explicit fa/en warning. Day-night sun math stays shared; moon light and lamp
 auto-on are Godot runtime lighting additions, preview keeps the static editor
 sun. See `docs/ENVIRONMENT.md` and `docs/evidence/stage-45/`.
+
+## Stage 46 physics fun notes
+
+Destructibles/joints/ragdolls live in one IR config; the Three.js preview is
+a static scene with an SVG joint-gizmo editor and Rust deterministic preview
+simulator (caps, finite state, blend continuity tested), while Godot Play and
+export run real `RigidBody3D`/joints via `scripts/physics_runtime.gd` with
+debris cap/cleanup and speed clamps. This is a documented intentional gap:
+Godot physics solver is the runtime truth; Playtest/bots tolerate variance.
+Profiler evidence during destruction peak in `docs/evidence/stage-46/`
+(`TRIADIA_PHYSICS_BUDGET` peak debris vs cap) plus UI cost card.

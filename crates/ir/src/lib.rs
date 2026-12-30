@@ -31,6 +31,7 @@ pub mod localisation;
 pub mod materials;
 pub mod migrate;
 pub mod pc;
+pub mod physics_fun;
 pub mod platformer;
 pub mod plugin;
 pub mod procedural;

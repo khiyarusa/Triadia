@@ -440,6 +440,58 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
         }
     }
 
+    if old.physics_fun != new.physics_fun {
+        let od = &old.physics_fun;
+        let nd = &new.physics_fun;
+        if od.destructibles.len() != nd.destructibles.len() {
+            human_fa.push(format!(
+                "تعداد اجسام شکستنی از {} به {} تغییر کرد",
+                fa_number(od.destructibles.len()),
+                fa_number(nd.destructibles.len())
+            ));
+            human_en.push(format!(
+                "Destructibles changed from {} to {}",
+                od.destructibles.len(),
+                nd.destructibles.len()
+            ));
+        } else if od.destructibles != nd.destructibles {
+            human_fa.push(format!(
+                "تنظیمات {} جسم شکستنی عوض شد",
+                fa_number(nd.destructibles.len())
+            ));
+            human_en.push(format!(
+                "Settings of {} destructible(s) changed",
+                nd.destructibles.len()
+            ));
+        }
+        if od.joints != nd.joints {
+            human_fa.push(format!(
+                "مفصل‌ها عوض شدن ({} مفصل)",
+                fa_number(nd.joints.len())
+            ));
+            human_en.push(format!("Joints changed ({} joint(s))", nd.joints.len()));
+        }
+        if od.ragdolls != nd.ragdolls {
+            human_fa.push(format!(
+                "راگدال‌ها عوض شدن ({} راگدال)",
+                fa_number(nd.ragdolls.len())
+            ));
+            human_en.push(format!(
+                "Ragdolls changed ({} ragdoll(s))",
+                nd.ragdolls.len()
+            ));
+        }
+        changed_fields.push(FieldChange {
+            target_id: "physicsFun".into(),
+            target_name: "Physics".into(),
+            field: "physicsFun".into(),
+            old: json_val(&(od.destructibles.len() + od.joints.len() + od.ragdolls.len())),
+            new: json_val(&(nd.destructibles.len() + nd.joints.len() + nd.ragdolls.len())),
+            label_fa: "اجسام فیزیک".into(),
+            label_en: "Physics objects".into(),
+        });
+    }
+
     if old.code != new.code {
         let old_ids: BTreeMap<&str, &ir::code::CodeModule> = old
             .code

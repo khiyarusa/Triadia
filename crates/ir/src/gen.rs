@@ -274,6 +274,7 @@ pub fn project_strategy() -> impl Strategy<Value = Project> {
                 code: Default::default(),
                 material_graph: Default::default(),
                 environment_dynamics: Default::default(),
+                physics_fun: Default::default(),
             }
         })
 }

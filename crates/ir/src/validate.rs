@@ -903,6 +903,20 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
             }
         }
     }
+    for e in crate::physics_fun::validate_physics_fun(project) {
+        issues.push(issue(
+            if e.severity == "error" {
+                IssueSeverity::Error
+            } else {
+                IssueSeverity::Warning
+            },
+            &e.code,
+            e.entity_id.clone(),
+            "physicsFun".into(),
+            e.message_fa.clone(),
+            e.message_en.clone(),
+        ));
+    }
     for e in crate::environment::validate_environment(&project.environment_dynamics) {
         issues.push(issue(
             if e.severity == "error" {

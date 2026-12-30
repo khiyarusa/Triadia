@@ -10,6 +10,7 @@ use ir::cutscene::CutsceneConfig;
 use ir::environment::EnvironmentDynamics;
 use ir::fps::FpsConfig;
 use ir::localisation::TranslationEntry;
+use ir::physics_fun::PhysicsFunConfig;
 use ir::platformer::PlatformerConfig;
 use ir::procedural::{ProcGenConfig, ProcParams};
 use ir::racing::RacingConfig;
@@ -560,6 +561,10 @@ pub enum Command {
     SetEnvironmentConfig {
         config: EnvironmentDynamics,
     },
+    /// Stage 46 replace destructibles, joints and ragdolls in one transaction.
+    SetPhysicsFunConfig {
+        config: PhysicsFunConfig,
+    },
     InstallAsset {
         asset: AssetRef,
     },
@@ -1053,6 +1058,7 @@ impl Command {
             Command::SetCodeConfig { .. } => "setCodeConfig",
             Command::SetMaterialGraphConfig { .. } => "setMaterialGraphConfig",
             Command::SetEnvironmentConfig { .. } => "setEnvironmentConfig",
+            Command::SetPhysicsFunConfig { .. } => "setPhysicsFunConfig",
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",
@@ -1186,6 +1192,7 @@ impl Command {
             Command::SetCodeConfig { .. } => true,
             Command::SetMaterialGraphConfig { .. } => true,
             Command::SetEnvironmentConfig { .. } => true,
+            Command::SetPhysicsFunConfig { .. } => true,
             Command::ReplaceScene { .. }
             | Command::BulkRematerial { .. }
             | Command::DeleteTerrain { .. }
@@ -1594,6 +1601,10 @@ impl Command {
             Command::SetEnvironmentConfig { .. } => Some((
                 "قراره آب، برنامهٔ آب‌وهوا یا شبانه‌روز عوض بشه؛ مقدار نامعتبر ذخیره نمی‌شه و هر تغییر Diff و Undo داره. مطمئنی؟".into(),
                 "This changes water, the weather schedule or day-night; invalid values cannot be saved and every change has Diff and Undo. Are you sure?".into(),
+            )),
+            Command::SetPhysicsFunConfig { .. } => Some((
+                "قراره اجسام شکستنی، مفصل‌ها یا راگدال‌ها عوض بشن؛ مقدار نامعتبر ذخیره نمی‌شه و هر تغییر Diff و Undo داره. مطمئنی؟".into(),
+                "This changes destructibles, joints or ragdolls; invalid values cannot be saved and every change has Diff and Undo. Are you sure?".into(),
             )),
             Command::UpdateAgentPlan { .. } => Some((
                 "قراره مراحل برنامهٔ دستیار ویرایش بشن و قبل از اجرا دوباره تأیید لازم دارن. مطمئنی؟".into(),
