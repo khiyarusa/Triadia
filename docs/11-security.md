@@ -231,3 +231,16 @@ allowlisted Command Bus scene tools with declared, user-granted permissions
 kill-switch limits. Threat model and mitigations are documented in
 `docs/PLUGINS.md`; fuzzed permission-escape and runaway/kill-switch tests
 live in `crates/plugin-sandbox/tests/sandbox_tests.rs` and run in CI.
+
+## 15. Code escape hatch sandbox (stage 43)
+
+User code is an optional `gdscript-safe-subset` stored in the project IR and
+statically parsed in Rust before saving. Files/network/OS/engine identifiers
+are rejected with translated messages; only declared `api_*` helpers, safe
+builtins, own acyclic functions, `var`, `if` and bounded `for range` loops
+are allowed (no `while`, no recursion, loop span ≤ 256 and total work ≤ 2048,
+runtime ops ≤ 5000 per call, graph/code call depth ≤ 8). The Rust simulator
+and generated Godot runtime mirror the same API and limits; fuzzed code tests
+assert no effect can escape the safe API enum, graph/code parity is tested on
+generated behaviours, and errors never crash the maker (Play reports a plain
+fa/en message). Details: `docs/CODE.md`.

@@ -252,6 +252,106 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
         ));
     }
 
+    if old.code != new.code {
+        let old_ids: BTreeMap<&str, &ir::code::CodeModule> = old
+            .code
+            .modules
+            .iter()
+            .map(|m| (m.id.as_str(), m))
+            .collect();
+        let new_ids: BTreeMap<&str, &ir::code::CodeModule> = new
+            .code
+            .modules
+            .iter()
+            .map(|m| (m.id.as_str(), m))
+            .collect();
+        let added: Vec<&ir::code::CodeModule> = new_ids
+            .iter()
+            .filter(|(id, _)| !old_ids.contains_key(*id))
+            .map(|(_, m)| *m)
+            .collect();
+        let removed: Vec<&ir::code::CodeModule> = old_ids
+            .iter()
+            .filter(|(id, _)| !new_ids.contains_key(*id))
+            .map(|(_, m)| *m)
+            .collect();
+        let changed: Vec<&ir::code::CodeModule> = new_ids
+            .iter()
+            .filter(|(id, m)| old_ids.get(*id).map(|o| o != *m).unwrap_or(false))
+            .map(|(_, m)| *m)
+            .collect();
+        if !added.is_empty() {
+            human_fa.push(format!(
+                "{} ماژول کد اضافه شد: {}",
+                fa_number(added.len()),
+                added
+                    .iter()
+                    .map(|m| m.name_fa.clone())
+                    .collect::<Vec<_>>()
+                    .join("، ")
+            ));
+            human_en.push(format!(
+                "{} code module(s) added: {}",
+                added.len(),
+                added
+                    .iter()
+                    .map(|m| m.name_en.clone())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
+        if !removed.is_empty() {
+            human_fa.push(format!(
+                "{} ماژول کد حذف شد: {}",
+                fa_number(removed.len()),
+                removed
+                    .iter()
+                    .map(|m| m.name_fa.clone())
+                    .collect::<Vec<_>>()
+                    .join("، ")
+            ));
+            human_en.push(format!(
+                "{} code module(s) removed: {}",
+                removed.len(),
+                removed
+                    .iter()
+                    .map(|m| m.name_en.clone())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
+        for m in &changed {
+            let prev = old_ids.get(m.id.as_str()).unwrap();
+            let old_lines = prev.source.lines().count();
+            let new_lines = m.source.lines().count();
+            human_fa.push(format!(
+                "کد ماژول «{}» عوض شد ({} خط به {} خط، تاریخچه {} نسخه)",
+                m.name_fa,
+                fa_number(old_lines),
+                fa_number(new_lines),
+                fa_number(m.history.len())
+            ));
+            human_en.push(format!(
+                "Code module \"{}\" changed ({old_lines} → {new_lines} lines, history {} revision(s))",
+                m.name_en,
+                m.history.len()
+            ));
+            changed_fields.push(FieldChange {
+                target_id: m.id.clone(),
+                target_name: m.name_en.clone(),
+                field: "code".into(),
+                old: json_val(&Some(old_lines)),
+                new: json_val(&Some(new_lines)),
+                label_fa: "خطوط کد".into(),
+                label_en: "Code lines".into(),
+            });
+        }
+        if old.code.schema_version != new.code.schema_version {
+            human_en.push("Code schema version changed".into());
+            human_fa.push("نسخهٔ ساختار کد عوض شد".into());
+        }
+    }
+
     if old.graph != new.graph {
         let old_g = old.graph.active();
         let new_g = new.graph.active();

@@ -507,6 +507,11 @@ export const api = {
     post<Record<string, any>>(`/api/projects/${id}/graph/apply`, payload),
   graphSimulate: (id: string, payload: Record<string, unknown> = {}) =>
     post<Record<string, any>>(`/api/projects/${id}/graph/simulate`, payload),
+  code: (id: string) => request<Record<string, any>>(`/api/projects/${id}/code`),
+  codePreview: (id: string, payload: Record<string, unknown>) =>
+    post<Record<string, any>>(`/api/projects/${id}/code/preview`, payload),
+  codeApply: (id: string, payload: Record<string, unknown>) =>
+    post<Record<string, any>>(`/api/projects/${id}/code/apply`, payload),
   profiler: (id: string, query: Record<string, string | number> = {}) => {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(query)) qs.set(k, String(v));

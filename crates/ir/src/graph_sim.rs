@@ -2,6 +2,8 @@
 //! The same semantics are mirrored by the generated Godot runtime script so
 //! Three.js/Play/export agree with the Rust core.
 
+use crate::code::{combined_program, CodeConfig, CODE_MAX_RUNTIME_OPS};
+use crate::code_interp::{run_function, CVal, CodeEffect};
 use crate::graph::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -49,6 +51,7 @@ pub struct GraphState {
     pub frames: Vec<GraphFrame>,
     pub budget_exceeded: bool,
     pub max_nodes_in_frame: usize,
+    pub code_errors: Vec<String>,
 }
 
 impl GraphState {
@@ -63,6 +66,7 @@ impl GraphState {
             "messages": self.messages,
             "budgetExceeded": self.budget_exceeded,
             "maxNodesInFrame": self.max_nodes_in_frame,
+            "codeErrors": self.code_errors,
         })
     }
 }
@@ -148,175 +152,249 @@ struct TimerState {
     repeating: bool,
 }
 
-#[allow(clippy::too_many_arguments)]
-fn exec_from(
-    graph: &BehaviorGraph,
-    state: &mut GraphState,
-    timers: &mut BTreeMap<String, TimerState>,
-    start: &str,
-    from_pin: &str,
+struct Sim<'a> {
+    graph: &'a BehaviorGraph,
+    code: Option<&'a crate::code::Program>,
+    state: &'a mut GraphState,
+    timers: &'a mut BTreeMap<String, TimerState>,
     tick: u32,
-    fired_this_tick: &mut Vec<String>,
     budget: usize,
-) {
-    let mut cur = start.to_string();
-    let mut pin = from_pin.to_string();
-    let mut fired = 0usize;
-    loop {
-        if fired >= budget {
-            state.budget_exceeded = true;
-            break;
+    fired_this_tick: Vec<String>,
+    code_depth: usize,
+}
+
+impl<'a> Sim<'a> {
+    fn mark_fired(&mut self, id: &str) {
+        let sid = id.to_string();
+        if !self.fired_this_tick.contains(&sid) {
+            self.fired_this_tick.push(sid);
         }
-        let Some(node) = graph.nodes.iter().find(|n| n.id == cur) else {
-            break;
+        if self.fired_this_tick.len() > self.state.max_nodes_in_frame {
+            self.state.max_nodes_in_frame = self.fired_this_tick.len();
+        }
+    }
+
+    fn call_code(&mut self, name: &str, args: Vec<CVal>) {
+        if self.code_depth >= 8 {
+            self.state.budget_exceeded = true;
+            return;
+        }
+        let Some(prog) = self.code else {
+            return;
         };
-        fired += 1;
-        if !fired_this_tick.contains(&node.id) {
-            fired_this_tick.push(node.id.clone());
+        if prog.function(name).is_none() {
+            return;
         }
-        state.fires.push(GraphFire {
-            tick,
-            node_id: node.id.clone(),
-            kind: node.kind.clone(),
-            text_fa: describe_node(graph, node, true),
-            text_en: describe_node(graph, node, false),
-        });
-        match node.kind.as_str() {
-            "condition_compare" => {
-                let var_val = state.vars.get(&node.var).cloned().unwrap_or(Value::Null);
-                let hit = compare_values(&var_val, &node.op, &node.value);
-                let next_pin = if hit { "true" } else { "false" };
-                let Some(edge) = graph
-                    .edges
-                    .iter()
-                    .find(|e| e.from == node.id && e.from_pin == next_pin)
-                else {
-                    break;
-                };
-                cur = edge.to.clone();
-                pin = "exec".into();
-                continue;
-            }
-            "condition_chance" => {
-                let hit = chance_hit(tick, &node.id, node.amount);
-                let next_pin = if hit { "true" } else { "false" };
-                let Some(edge) = graph
-                    .edges
-                    .iter()
-                    .find(|e| e.from == node.id && e.from_pin == next_pin)
-                else {
-                    break;
-                };
-                cur = edge.to.clone();
-                pin = "exec".into();
-                continue;
-            }
-            "action_score" => {
-                let amount = resolve_number(graph, node, "amount", node.amount);
-                state.score += amount;
-            }
-            "action_set_var" => {
-                let current = state.vars.get(&node.var).cloned().unwrap_or(Value::Null);
-                let new_val = match node.op.as_str() {
-                    "add" => {
-                        let a = value_number(&current).unwrap_or(0.0);
-                        let b = value_number(&node.value).unwrap_or(0.0);
-                        json!(a + b)
-                    }
-                    "sub" => {
-                        let a = value_number(&current).unwrap_or(0.0);
-                        let b = value_number(&node.value).unwrap_or(0.0);
-                        json!(a - b)
-                    }
-                    "mul" => {
-                        let a = value_number(&current).unwrap_or(0.0);
-                        let b = value_number(&node.value).unwrap_or(0.0);
-                        json!(a * b)
-                    }
-                    _ => node.value.clone(),
-                };
-                state.vars.insert(node.var.clone(), new_val);
-            }
-            "action_sound" => state.sounds.push(node.text.clone()),
-            "action_spawn" => state.spawned.push(node.text.clone()),
-            "action_text" => {
-                let text = resolve_text(graph, node, "text", &node.text);
-                state.messages.push(text);
-            }
-            "action_timer" => {
-                if let Some(t) = timers.get_mut(&node.text) {
-                    let seconds = if node.seconds > 0.0 {
-                        node.seconds
-                    } else {
-                        t.seconds
-                    };
-                    t.remaining = seconds;
-                    t.seconds = seconds;
-                } else {
-                    let seconds = if node.seconds > 0.0 {
-                        node.seconds
-                    } else {
-                        1.0
-                    };
-                    timers.insert(
-                        node.text.clone(),
-                        TimerState {
-                            remaining: seconds,
-                            seconds,
-                            repeating: false,
-                        },
-                    );
+        let mut vars = BTreeMap::new();
+        for (k, v) in &self.state.vars {
+            vars.insert(k.clone(), CVal::from_json(v));
+        }
+        self.code_depth += 1;
+        match run_function(prog, name, args, &vars, CODE_MAX_RUNTIME_OPS) {
+            Ok((_, effects)) => self.apply_effects(effects),
+            Err(err) => {
+                if err.code == "CODE_RUNTIME_LIMIT" || err.code == "CODE_RUNTIME_DEPTH" {
+                    self.state.budget_exceeded = true;
+                }
+                if self.state.code_errors.len() < 8 {
+                    self.state.code_errors.push(err.code.clone());
                 }
             }
-            "action_win" => state.won = true,
-            "action_restart" => state.restarts += 1,
-            _ => {}
         }
-        let Some(edge) = graph.edges.iter().find(|e| {
-            e.from == node.id
-                && e.from_pin == pin
-                && graph
-                    .nodes
-                    .iter()
-                    .find(|n| n.id == e.to)
-                    .map(|n| {
-                        n.kind.as_str() == "action_timer"
-                            || n.kind.starts_with("action_")
-                            || n.kind.starts_with("condition_")
-                    })
-                    .unwrap_or(false)
-                && pins_for(
-                    graph
+        self.code_depth -= 1;
+    }
+
+    fn apply_effects(&mut self, effects: Vec<CodeEffect>) {
+        for eff in effects {
+            match eff {
+                CodeEffect::AddScore(a) => self.state.score += a,
+                CodeEffect::SetVar(k, v) => {
+                    self.state.vars.insert(k, v.to_json());
+                }
+                CodeEffect::PlaySound(h) => self.state.sounds.push(h),
+                CodeEffect::Spawn(t) => self.state.spawned.push(t),
+                CodeEffect::Log(t) => self.state.messages.push(t),
+                CodeEffect::TriggerGraph(ev, _payload) => {
+                    let ids: Vec<String> = self
+                        .graph
                         .nodes
                         .iter()
-                        .find(|n| n.id == e.to)
-                        .map(|n| n.kind.as_str())
-                        .unwrap_or(""),
-                )
-                .into_iter()
-                .find(|p| p.id == e.to_pin)
-                .map(|p| p.kind == "exec")
-                .unwrap_or(false)
-        }) else {
-            break;
-        };
-        cur = edge.to.clone();
-        pin = "exec".into();
+                        .filter(|n| n.kind == "event_code" && n.text == ev)
+                        .map(|n| n.id.clone())
+                        .collect();
+                    for id in ids {
+                        self.exec_from(&id, "exec");
+                    }
+                }
+            }
+        }
     }
-    if fired_this_tick.len() > state.max_nodes_in_frame {
-        state.max_nodes_in_frame = fired_this_tick.len();
+
+    fn exec_from(&mut self, start: &str, from_pin: &str) {
+        let mut cur = start.to_string();
+        let mut pin = from_pin.to_string();
+        loop {
+            if self.fired_this_tick.len() >= self.budget {
+                self.state.budget_exceeded = true;
+                break;
+            }
+            let Some(node) = self.graph.nodes.iter().find(|n| n.id == cur).cloned() else {
+                break;
+            };
+            self.mark_fired(&node.id);
+            let text_fa = describe_node(self.graph, &node, true);
+            let text_en = describe_node(self.graph, &node, false);
+            self.state.fires.push(GraphFire {
+                tick: self.tick,
+                node_id: node.id.clone(),
+                kind: node.kind.clone(),
+                text_fa,
+                text_en,
+            });
+            match node.kind.as_str() {
+                "condition_compare" => {
+                    let var_val = self
+                        .state
+                        .vars
+                        .get(&node.var)
+                        .cloned()
+                        .unwrap_or(Value::Null);
+                    let hit = compare_values(&var_val, &node.op, &node.value);
+                    let next_pin = if hit { "true" } else { "false" };
+                    let Some(edge) = self
+                        .graph
+                        .edges
+                        .iter()
+                        .find(|e| e.from == node.id && e.from_pin == next_pin)
+                    else {
+                        break;
+                    };
+                    cur = edge.to.clone();
+                    pin = "exec".into();
+                    continue;
+                }
+                "condition_chance" => {
+                    let hit = chance_hit(self.tick, &node.id, node.amount);
+                    let next_pin = if hit { "true" } else { "false" };
+                    let Some(edge) = self
+                        .graph
+                        .edges
+                        .iter()
+                        .find(|e| e.from == node.id && e.from_pin == next_pin)
+                    else {
+                        break;
+                    };
+                    cur = edge.to.clone();
+                    pin = "exec".into();
+                    continue;
+                }
+                "action_score" => {
+                    let amount = resolve_number(self.graph, &node, "amount", node.amount);
+                    self.state.score += amount;
+                }
+                "action_set_var" => {
+                    let current = self
+                        .state
+                        .vars
+                        .get(&node.var)
+                        .cloned()
+                        .unwrap_or(Value::Null);
+                    let new_val = match node.op.as_str() {
+                        "add" => {
+                            let a = value_number(&current).unwrap_or(0.0);
+                            let b = value_number(&node.value).unwrap_or(0.0);
+                            json!(a + b)
+                        }
+                        "sub" => {
+                            let a = value_number(&current).unwrap_or(0.0);
+                            let b = value_number(&node.value).unwrap_or(0.0);
+                            json!(a - b)
+                        }
+                        "mul" => {
+                            let a = value_number(&current).unwrap_or(0.0);
+                            let b = value_number(&node.value).unwrap_or(0.0);
+                            json!(a * b)
+                        }
+                        _ => node.value.clone(),
+                    };
+                    self.state.vars.insert(node.var.clone(), new_val);
+                }
+                "action_sound" => self.state.sounds.push(node.text.clone()),
+                "action_spawn" => self.state.spawned.push(node.text.clone()),
+                "action_text" => {
+                    let text = resolve_text(self.graph, &node, "text", &node.text);
+                    self.state.messages.push(text);
+                }
+                "action_timer" => {
+                    if let Some(t) = self.timers.get_mut(&node.text) {
+                        let seconds = if node.seconds > 0.0 {
+                            node.seconds
+                        } else {
+                            t.seconds
+                        };
+                        t.remaining = seconds;
+                        t.seconds = seconds;
+                    } else {
+                        let seconds = if node.seconds > 0.0 {
+                            node.seconds
+                        } else {
+                            1.0
+                        };
+                        self.timers.insert(
+                            node.text.clone(),
+                            TimerState {
+                                remaining: seconds,
+                                seconds,
+                                repeating: false,
+                            },
+                        );
+                    }
+                }
+                "action_win" => self.state.won = true,
+                "action_restart" => self.state.restarts += 1,
+                "action_call_code" => {
+                    let fname = node.text.clone();
+                    self.call_code(&fname, vec![]);
+                }
+                _ => {}
+            }
+            let next = self.graph.edges.iter().find(|e| {
+                e.from == node.id
+                    && e.from_pin == pin
+                    && pins_for(
+                        self.graph
+                            .nodes
+                            .iter()
+                            .find(|n| n.id == e.to)
+                            .map(|n| n.kind.as_str())
+                            .unwrap_or(""),
+                    )
+                    .into_iter()
+                    .find(|p| p.id == e.to_pin)
+                    .map(|p| p.kind == "exec" && p.direction == "in")
+                    .unwrap_or(false)
+            });
+            let Some(edge) = next else {
+                break;
+            };
+            cur = edge.to.clone();
+            pin = "exec".into();
+        }
     }
 }
 
-/// Simulates `ticks` frames (60 Hz) of a graph with explicit touch/key inputs.
-/// Start event fires once at tick 0; tick events fire every frame; timers
-/// count down in seconds. `budget` caps nodes executed per tick.
-pub fn simulate_graph(
+/// Simulates `ticks` frames (60 Hz) of a graph with optional safe code modules.
+/// Start event fires once at tick 0; explicit touch/key/code inputs apply; code
+/// `on_tick(delta)` runs each frame like the generated Godot runtime; timers
+/// count down in seconds; `budget` caps graph nodes executed per tick.
+pub fn simulate_graph_with_code(
     graph: &BehaviorGraph,
+    code: Option<&CodeConfig>,
     ticks: u32,
     inputs: &[GraphSimInput],
     budget: usize,
 ) -> GraphState {
+    let program = code.and_then(|c| combined_program(c).ok());
     let mut vars = BTreeMap::new();
     for v in &graph.variables {
         vars.insert(v.id.clone(), v.initial.clone());
@@ -344,12 +422,26 @@ pub fn simulate_graph(
         frames: Vec::new(),
         budget_exceeded: false,
         max_nodes_in_frame: 0,
+        code_errors: Vec::new(),
     };
     let budget = budget.max(1);
     let dt = 1.0 / 60.0;
+    let mut sim = Sim {
+        graph,
+        code: program.as_ref(),
+        state: &mut state,
+        timers: &mut timers,
+        tick: 0,
+        budget,
+        fired_this_tick: Vec::new(),
+        code_depth: 0,
+    };
+    if sim.code.and_then(|p| p.function("on_start")).is_some() {
+        sim.call_code("on_start", vec![]);
+    }
     for tick in 0..ticks {
-        let mut fired_this_tick: Vec<String> = Vec::new();
-        // Start events once at tick 0.
+        sim.tick = tick;
+        sim.fired_this_tick.clear();
         if tick == 0 {
             let starts: Vec<String> = graph
                 .nodes
@@ -358,23 +450,14 @@ pub fn simulate_graph(
                 .map(|n| n.id.clone())
                 .collect();
             for id in starts {
-                exec_from(
-                    graph,
-                    &mut state,
-                    &mut timers,
-                    &id,
-                    "exec",
-                    tick,
-                    &mut fired_this_tick,
-                    budget,
-                );
+                sim.exec_from(&id, "exec");
             }
         }
-        // Explicit inputs for this tick.
         for inp in inputs.iter().filter(|i| i.tick == tick) {
             let kind = match inp.event.as_str() {
                 "touch" => "event_touch",
                 "key" => "event_key",
+                "code" => "event_code",
                 _ => continue,
             };
             let matches: Vec<String> = graph
@@ -384,19 +467,12 @@ pub fn simulate_graph(
                 .map(|n| n.id.clone())
                 .collect();
             for id in matches {
-                exec_from(
-                    graph,
-                    &mut state,
-                    &mut timers,
-                    &id,
-                    "exec",
-                    tick,
-                    &mut fired_this_tick,
-                    budget,
-                );
+                sim.exec_from(&id, "exec");
             }
         }
-        // Tick events every frame.
+        if sim.code.and_then(|p| p.function("on_tick")).is_some() {
+            sim.call_code("on_tick", vec![CVal::Num(dt)]);
+        }
         let ticks_nodes: Vec<String> = graph
             .nodes
             .iter()
@@ -404,26 +480,17 @@ pub fn simulate_graph(
             .map(|n| n.id.clone())
             .collect();
         for id in ticks_nodes {
-            exec_from(
-                graph,
-                &mut state,
-                &mut timers,
-                &id,
-                "exec",
-                tick,
-                &mut fired_this_tick,
-                budget,
-            );
+            sim.exec_from(&id, "exec");
         }
-        // Timers count down after inputs; ring at zero.
-        let timer_ids: Vec<String> = timers
+        let timer_ids: Vec<String> = sim
+            .timers
             .iter()
             .filter(|(_, t)| t.remaining > 0.0)
             .map(|(k, _)| k.clone())
             .collect();
         for tid in timer_ids {
             let ring = {
-                let t = timers.get_mut(&tid).unwrap();
+                let t = sim.timers.get_mut(&tid).unwrap();
                 t.remaining -= dt;
                 if t.remaining <= 0.0 {
                     if t.repeating {
@@ -444,34 +511,30 @@ pub fn simulate_graph(
                     .map(|n| n.id.clone())
                     .collect();
                 for id in handlers {
-                    exec_from(
-                        graph,
-                        &mut state,
-                        &mut timers,
-                        &id,
-                        "exec",
-                        tick,
-                        &mut fired_this_tick,
-                        budget,
-                    );
+                    sim.exec_from(&id, "exec");
                 }
             }
         }
-        if !fired_this_tick.is_empty() {
-            let mut uniq: Vec<String> = Vec::new();
-            for id in fired_this_tick {
-                if !uniq.contains(&id) {
-                    uniq.push(id);
-                }
-            }
-            state.frames.push(GraphFrame {
+        if !sim.fired_this_tick.is_empty() {
+            let frame = GraphFrame {
                 tick,
-                firing_node_ids: uniq,
-                score: state.score,
-            });
+                firing_node_ids: sim.fired_this_tick.clone(),
+                score: sim.state.score,
+            };
+            sim.state.frames.push(frame);
         }
     }
+    drop(sim);
     state
+}
+
+pub fn simulate_graph(
+    graph: &BehaviorGraph,
+    ticks: u32,
+    inputs: &[GraphSimInput],
+    budget: usize,
+) -> GraphState {
+    simulate_graph_with_code(graph, None, ticks, inputs, budget)
 }
 
 /// Runs the built-in demo/debug scenario for a graph: start, two coin touches,
@@ -908,6 +971,32 @@ fn parse_action(
         }
         None
     }
+}
+
+/// Demo/debug scenario for hybrid graph+code projects.
+pub fn simulate_demo_with_code(
+    graph: &BehaviorGraph,
+    code: &CodeConfig,
+    budget: usize,
+) -> GraphState {
+    let inputs = vec![
+        GraphSimInput {
+            tick: 3,
+            event: "touch".into(),
+            text: "coin".into(),
+        },
+        GraphSimInput {
+            tick: 20,
+            event: "touch".into(),
+            text: "coin".into(),
+        },
+        GraphSimInput {
+            tick: 40,
+            event: "touch".into(),
+            text: "coin".into(),
+        },
+    ];
+    simulate_graph_with_code(graph, Some(code), 80, &inputs, budget)
 }
 
 /// Graph-to-sentence-to-graph round-trip for linear chains (one event,

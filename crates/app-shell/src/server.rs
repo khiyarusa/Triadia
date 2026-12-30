@@ -4140,7 +4140,11 @@ fn handle(mut request: Request, state: &AppState) {
                             project.settings.preset,
                         ))
                     });
-                    let state_sim = ir::graph_sim::simulate_demo(graph, budget);
+                    let state_sim = if project.code.is_active() {
+                        ir::graph_sim::simulate_demo_with_code(graph, &project.code, budget)
+                    } else {
+                        ir::graph_sim::simulate_demo(graph, budget)
+                    };
                     respond_json(
                         request,
                         200,
@@ -4154,6 +4158,185 @@ fn handle(mut request: Request, state: &AppState) {
                             "sentencesEn": ir::graph::graph_sentences(graph, false),
                         }),
                     );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Get && action == "code" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let mut report = ir::code::code_report(&project);
+                    if let Some(obj) = report.as_object_mut() {
+                        obj.insert("hash".into(), json!(bus.project_hash()));
+                        obj.insert(
+                            "graphSentencesFa".into(),
+                            json!(project
+                                .graph
+                                .active()
+                                .map(|g| ir::graph::graph_sentences(g, true))
+                                .unwrap_or_default()),
+                        );
+                        obj.insert(
+                            "graphSentencesEn".into(),
+                            json!(project
+                                .graph
+                                .active()
+                                .map(|g| ir::graph::graph_sentences(g, false))
+                                .unwrap_or_default()),
+                        );
+                    }
+                    respond_json(request, 200, &report);
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && (action == "code/preview" || action == "code/apply") {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                    );
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let Some(cfg_value) = body.get("codeConfig").cloned() else {
+                respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "CODE_CONFIG_MISSING", "messageFa": "تنظیمات کد در درخواست نیست.", "messageEn": "The code config is missing from the request."}}),
+                );
+                return;
+            };
+            let config: ir::code::CodeConfig = match serde_json::from_value(cfg_value) {
+                Ok(c) => c,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        422,
+                        &json!({"error": {"code": "CODE_CONFIG_INVALID", "messageFa": format!("ساختار کد معتبر نیست: {e}"), "messageEn": format!("The code structure is invalid: {e}")}}),
+                    );
+                    return;
+                }
+            };
+            let issues = ir::code::validate_code_config(&config);
+            if let Some(err) = issues.first() {
+                respond_json(
+                    request,
+                    422,
+                    &json!({"error": {
+                        "code": err.code,
+                        "messageFa": err.message_fa,
+                        "messageEn": err.message_en,
+                        "hintFa": err.hint_fa,
+                        "hintEn": err.hint_en,
+                        "line": err.line,
+                        "moduleId": err.module_id,
+                        "issues": issues,
+                    }}),
+                );
+                return;
+            }
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let cmd = Command::SetCodeConfig {
+                        code: config.clone(),
+                    };
+                    if action == "code/preview" {
+                        match bus.preview_transaction(std::slice::from_ref(&cmd)) {
+                            Ok(preview) => {
+                                let analyses: Vec<Value> = config
+                                    .modules
+                                    .iter()
+                                    .map(|m| {
+                                        let a = ir::code::analyze_module(m);
+                                        json!({"id": m.id, "analysis": a})
+                                    })
+                                    .collect();
+                                respond_json(
+                                    request,
+                                    200,
+                                    &json!({
+                                        "preview": preview,
+                                        "analyses": analyses,
+                                        "issues": issues,
+                                        "hash": bus.project_hash(),
+                                    }),
+                                );
+                            }
+                            Err(err) => respond_bus_error(request, &err),
+                        }
+                        return;
+                    }
+                    let confirmed = body
+                        .get("confirmed")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false);
+                    let actor: Actor = body
+                        .get("actor")
+                        .cloned()
+                        .and_then(|v| serde_json::from_value(v).ok())
+                        .unwrap_or_else(Actor::user);
+                    if actor.kind == "agent" {
+                        let dir = state.store.project_dir(&id);
+                        if let Err((code, err)) = agent_gate(&dir, bus.project(), "edit", 12) {
+                            respond_json(request, code, &err);
+                            return;
+                        }
+                        if !confirmed {
+                            let preview = bus.preview_transaction(std::slice::from_ref(&cmd)).ok();
+                            log_event("warn", "code.agent.confirm", &[("id", &id)]);
+                            respond_json(
+                                request,
+                                409,
+                                &json!({"error": {
+                                    "code": "CONFIRMATION_REQUIRED",
+                                    "tier": "edit",
+                                    "tool": "code_write",
+                                    "cost": 12,
+                                    "messageFa": "نوشتن یا تغییر کد توسط دستیار باید با تأیید تو باشه؛ اول Diff و خطاهای ترجمه‌شده رو ببین و بعد تأیید کن.",
+                                    "messageEn": "Assistant code changes need your confirmation; review the Diff and translated errors first, then confirm.",
+                                    "preview": preview,
+                                }}),
+                            );
+                            return;
+                        }
+                    }
+                    match bus.apply_batch(actor, vec![cmd], confirmed, None) {
+                        Ok(outcome) => {
+                            if let Err(e) = state.store.save(bus.project()) {
+                                log_event("error", "project.save", &[("id", &id), ("error", &e)]);
+                                respond_json(request, 500, &json!({"error": e}));
+                                return;
+                            }
+                            log_event(
+                                "info",
+                                "code.apply",
+                                &[("id", &id), ("hash", &outcome.hash)],
+                            );
+                            respond_json(
+                                request,
+                                200,
+                                &json!({
+                                    "ok": true,
+                                    "outcome": outcome,
+                                    "report": ir::code::code_report(bus.project()),
+                                    "hash": bus.project_hash(),
+                                }),
+                            );
+                        }
+                        Err(err) => respond_bus_error(request, &err),
+                    }
                 }
                 Err((status, err)) => respond_json(request, status, &err),
             }

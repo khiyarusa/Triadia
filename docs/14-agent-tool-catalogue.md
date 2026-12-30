@@ -1240,3 +1240,16 @@ with `AGENT_TOOL_ARGS` / `AGENT_TOOL_RANGE`, never clamped.
   and unconfirmed requests return `409 CONFIRMATION_REQUIRED` with the Diff
   preview; confirmed writes record actor/tool/cost in the audit log. See
   `docs/GRAPH.md`.
+
+## Stage 43 amendment — safe code tools
+
+- `code_read` (read tier, 4 tokens, read-only): optional `moduleId`; reads
+  safe code modules, translated fa/en issues, version history and allowed API
+  without changing anything.
+- `code_write` (edit tier, 12 tokens, Broad confirmation, `setCodeConfig`
+  command): input `codeConfig`; writes safe GDScript-subset modules through
+  the Command Bus with Diff preview, history snapshot and Undo. Unsafe or
+  invalid code is rejected with translated beginner messages/hints
+  (`CODE_*`); agent calls go through `/api/projects/{id}/code/apply` and
+  unconfirmed requests return `409 CONFIRMATION_REQUIRED` with the Diff
+  preview. See `docs/CODE.md`.

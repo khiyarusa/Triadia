@@ -13,6 +13,8 @@ pub mod audio;
 pub mod canonical;
 pub mod cards;
 pub mod characters;
+pub mod code;
+pub mod code_interp;
 pub mod combat;
 pub mod coop;
 pub mod cutscene;

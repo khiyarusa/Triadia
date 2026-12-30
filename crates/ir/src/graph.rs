@@ -269,6 +269,15 @@ pub fn node_catalog() -> Vec<GraphNodeSpec> {
             vec![PinSpec::new("exec", "exec", "out")],
         ),
         node_spec(
+            "event_code",
+            "event",
+            "رویداد از کد",
+            "Event from code",
+            "وقتی کد رویدادی با این نام صدا بزنه.",
+            "When code triggers an event with this name.",
+            vec![PinSpec::new("exec", "exec", "out")],
+        ),
+        node_spec(
             "condition_compare",
             "condition",
             "شرط مقدار",
@@ -389,6 +398,18 @@ pub fn node_catalog() -> Vec<GraphNodeSpec> {
             "Restart level",
             "مرحله رو از نو شروع می‌کنه.",
             "Restarts the level.",
+            vec![
+                PinSpec::new("exec", "exec", "in"),
+                PinSpec::new("exec", "exec", "out"),
+            ],
+        ),
+        node_spec(
+            "action_call_code",
+            "action",
+            "صدا زدن تابع کد",
+            "Call code function",
+            "یک تابع از بخش کد امن رو صدا می‌زنه.",
+            "Calls a function from the safe code module.",
             vec![
                 PinSpec::new("exec", "exec", "in"),
                 PinSpec::new("exec", "exec", "out"),
@@ -858,6 +879,38 @@ fn validate_node(graph: &BehaviorGraph, n: &GraphNode, issues: &mut Vec<GraphIss
                     &n.id,
                     format!("صدای «{}» جزو قلاب‌های صدای مجاز بازی نیست.", n.text),
                     format!("Sound \"{}\" is not an allowed game SFX hook.", n.text),
+                ));
+            }
+        }
+        "event_code" => {
+            if n.text.trim().is_empty() || n.text.len() > 64 {
+                issues.push(GraphIssue::err(
+                    "GRAPH_BAD_TAG",
+                    gid,
+                    &n.id,
+                    "نام رویداد کد باید ۱ تا ۶۴ کاراکتر باشه.",
+                    "A code event name must be 1–64 characters.",
+                ));
+            }
+        }
+        "action_call_code" => {
+            let ok = !n.text.is_empty()
+                && n.text.len() <= 48
+                && n.text
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+                && n.text
+                    .chars()
+                    .next()
+                    .map(|c| c.is_ascii_alphabetic() || c == '_')
+                    .unwrap_or(false);
+            if !ok {
+                issues.push(GraphIssue::err(
+                    "GRAPH_BAD_FUNCTION",
+                    gid,
+                    &n.id,
+                    format!("نام تابع کد «{}» معتبر نیست.", n.text),
+                    format!("Code function name \"{}\" is not valid.", n.text),
                 ));
             }
         }
@@ -1678,6 +1731,7 @@ pub fn graph_templates() -> Vec<BehaviorGraph> {
         n.op.clear();
     }
     out.push(demo);
+    out.push(crate::code::hybrid_demo_graph());
     out
 }
 
@@ -1743,6 +1797,20 @@ pub fn describe_node(graph: &BehaviorGraph, n: &GraphNode, fa: bool) -> String {
                 format!("وقتی تایمر «{}» زنگ زد", timer_name(graph, &n.text, true))
             } else {
                 format!("When timer \"{}\" rings", timer_name(graph, &n.text, false))
+            }
+        }
+        "event_code" => {
+            if fa {
+                format!("وقتی کد رویداد «{}» را صدا زد", n.text)
+            } else {
+                format!("When code triggers event \"{}\"", n.text)
+            }
+        }
+        "action_call_code" => {
+            if fa {
+                format!("تابع کد {} را صدا بزن", n.text)
+            } else {
+                format!("call code function {}", n.text)
             }
         }
         "condition_compare" => {

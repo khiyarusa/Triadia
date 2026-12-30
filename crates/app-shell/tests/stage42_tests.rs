@@ -115,8 +115,8 @@ fn stage42_http_graph_catalogue_preview_apply_simulate_undo_and_agent_tools() {
     let g = get_graph();
     assert_eq!(g["active"], false);
     assert_eq!(g["graphs"].as_array().unwrap().len(), 0);
-    assert_eq!(g["catalogue"].as_array().unwrap().len(), 18);
-    assert_eq!(g["templates"].as_array().unwrap().len(), 4);
+    assert_eq!(g["catalogue"].as_array().unwrap().len(), 20);
+    assert_eq!(g["templates"].as_array().unwrap().len(), 5);
     assert_eq!(g["budget"]["maxNodesPerFrame"], 64);
     assert_eq!(g["limits"]["maxNodes"], 64);
     assert_eq!(g["pinKinds"].as_array().unwrap().len(), 4);

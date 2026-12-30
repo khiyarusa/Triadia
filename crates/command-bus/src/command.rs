@@ -547,6 +547,10 @@ pub enum Command {
     SetGraphConfig {
         graph: ir::graph::GraphConfig,
     },
+    /// Stage 43 replace safe code modules in one undoable transaction (history captured).
+    SetCodeConfig {
+        code: ir::code::CodeConfig,
+    },
     InstallAsset {
         asset: AssetRef,
     },
@@ -1037,6 +1041,7 @@ impl Command {
             Command::SaveVisionRun { .. } => "saveVisionRun",
             Command::SetPlugins { .. } => "setPlugins",
             Command::SetGraphConfig { .. } => "setGraphConfig",
+            Command::SetCodeConfig { .. } => "setCodeConfig",
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",
@@ -1167,6 +1172,7 @@ impl Command {
             Command::GenerateProc { .. } | Command::DeleteProcBatch { .. } => true,
             Command::SetPlugins { .. } => true,
             Command::SetGraphConfig { .. } => true,
+            Command::SetCodeConfig { .. } => true,
             Command::ReplaceScene { .. }
             | Command::BulkRematerial { .. }
             | Command::DeleteTerrain { .. }
@@ -1563,6 +1569,10 @@ impl Command {
             Command::SetGraphConfig { .. } => Some((
                 "قراره گراف رفتارهای بصری عوض بشه؛ گراف نامعتبر ذخیره نمی‌شه و هر تغییر Diff و Undo داره. مطمئنی؟".into(),
                 "This changes the visual behaviour graph; invalid graphs cannot be saved and every change has Diff and Undo. Are you sure?".into(),
+            )),
+            Command::SetCodeConfig { .. } => Some((
+                "قراره کد امن پروژه عوض بشه؛ کد فقط با API اعلام‌شده کار می‌کنه و نسخهٔ قبلی برای برگشت نگه داشته می‌شه. مطمئنی؟".into(),
+                "This changes the project's safe code; code can only use the declared API and the previous version is kept for undo. Are you sure?".into(),
             )),
             Command::UpdateAgentPlan { .. } => Some((
                 "قراره مراحل برنامهٔ دستیار ویرایش بشن و قبل از اجرا دوباره تأیید لازم دارن. مطمئنی؟".into(),

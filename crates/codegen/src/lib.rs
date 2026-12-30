@@ -308,7 +308,7 @@ fn build_project_godot(
     if ir::cards::has_card_stacks(project) {
         out.push_str("CardStacks=\"*res://scripts/card_stacks.gd\"\n");
     }
-    if project.graph.is_active() {
+    if project.graph.is_active() || project.code.is_active() {
         out.push_str("GraphRuntime=\"*res://scripts/graph_runtime.gd\"\n");
     }
     out.push_str("SaveSystem=\"*res://scripts/save_system.gd\"\n");
@@ -864,10 +864,10 @@ pub fn generate_project(
             crate::touch_script::touch_runtime_script().into_bytes(),
         );
     }
-    if project.graph.is_active() {
+    if project.graph.is_active() || project.code.is_active() {
         files.insert(
             "scripts/graph_runtime.gd".into(),
-            crate::graph_script::graph_runtime_script().into_bytes(),
+            crate::graph_script::graph_runtime_script(project).into_bytes(),
         );
     }
     if !project.adventure.dialogues.is_empty() {
@@ -1450,6 +1450,27 @@ pub fn generate_project(
                 (s.kind.clone(), serde_json::json!({"fa": s.name_fa, "en": s.name_en}))
             }).collect::<serde_json::Map<String, serde_json::Value>>(),
             "profileLink": "TRIADIA_GRAPH_FIRE",
+        });
+    }
+    if project.code.is_active() {
+        let funcs = ir::code::combined_program(&project.code)
+            .map(|p| {
+                p.functions
+                    .iter()
+                    .map(|f| f.name.clone())
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        mapping_json["code"] = serde_json::json!({
+            "language": ir::code::CODE_LANGUAGE,
+            "runtimeFile": "res://scripts/graph_runtime.gd",
+            "modules": project.code.modules.iter().map(|m| serde_json::json!({
+                "id": m.id, "nameFa": m.name_fa, "nameEn": m.name_en,
+                "enabled": m.enabled, "sourceBytes": m.source.len(),
+            })).collect::<Vec<_>>(),
+            "functions": funcs,
+            "api": ir::code::CODE_API_FUNCTIONS,
+            "limits": {"maxRuntimeOps": ir::code::CODE_MAX_RUNTIME_OPS, "maxLoopSpan": ir::code::CODE_MAX_LOOP_SPAN},
         });
     }
     let mapping_text = format!(

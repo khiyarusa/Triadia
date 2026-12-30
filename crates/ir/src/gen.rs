@@ -271,6 +271,7 @@ pub fn project_strategy() -> impl Strategy<Value = Project> {
                 touch: Default::default(),
                 plugins: Default::default(),
                 graph: Default::default(),
+                code: Default::default(),
             }
         })
 }

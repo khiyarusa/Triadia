@@ -2953,6 +2953,26 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
             let old = std::mem::replace(&mut project.graph, graph.clone());
             Ok(vec![Command::SetGraphConfig { graph: old }])
         }
+        Command::SetCodeConfig { code } => {
+            if let Some(err) = ir::code::validate_code_config(code).into_iter().next() {
+                return Err(character_cmd_error(
+                    &err.code,
+                    &err.message_fa,
+                    &err.message_en,
+                ));
+            }
+            let mut next = code.clone();
+            ir::code::record_history(&project.code, &mut next);
+            if let Some(err) = ir::code::validate_code_config(&next).into_iter().next() {
+                return Err(character_cmd_error(
+                    &err.code,
+                    &err.message_fa,
+                    &err.message_en,
+                ));
+            }
+            let old = std::mem::replace(&mut project.code, next);
+            Ok(vec![Command::SetCodeConfig { code: old }])
+        }
         Command::RetryAgentStep { plan_id, step_id } => {
             let old = project.agent.clone();
             ir::agent::retry_failed_step(&mut project.agent, plan_id, step_id)

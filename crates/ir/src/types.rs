@@ -109,6 +109,9 @@ pub struct Project {
     /// variables, timers) shared by preview/Play/export.
     #[serde(default, skip_serializing_if = "crate::graph::GraphConfig::is_default")]
     pub graph: crate::graph::GraphConfig,
+    /// Stage 43 optional safe code modules stored in the project with history.
+    #[serde(default, skip_serializing_if = "crate::code::CodeConfig::is_default")]
+    pub code: crate::code::CodeConfig,
 }
 
 fn default_created_with() -> String {
@@ -150,6 +153,7 @@ impl Default for Project {
             touch: TouchConfig::default(),
             plugins: crate::plugin::PluginRegistry::default(),
             graph: crate::graph::GraphConfig::default(),
+            code: crate::code::CodeConfig::default(),
         }
     }
 }
