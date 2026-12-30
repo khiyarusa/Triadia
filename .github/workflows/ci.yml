@@ -120,13 +120,13 @@ jobs:
       - run: cargo build -p app-shell
       - name: Golden material render report
         env:
-          GODOT_BIN: ${{ env.HOME }}/.cache/triadia/tools/godot-4.8-stable/Godot_v4.8-stable_linux.x86_64
-          TRIADIA_GODOT_BIN: ${{ env.HOME }}/.cache/triadia/tools/godot-4.8-stable/Godot_v4.8-stable_linux.x86_64
           TRIADIA_UI_DIR: ui/dist
           CHROME_PATH: /usr/bin/google-chrome
           TRIADIA_URL: http://127.0.0.1:43146
         run: |
           set -e
+          export TRIADIA_GODOT_BIN="$HOME/.cache/triadia/tools/godot-4.8-stable/Godot_v4.8-stable_linux.x86_64"
+          rm -rf /tmp/triadia-golden
           ./target/debug/app-shell --data-dir /tmp/triadia-golden --port 43146 > /tmp/triadia-golden.log 2>&1 &
           SERVER=$!
           trap 'kill $SERVER 2>/dev/null || true' EXIT
