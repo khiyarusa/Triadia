@@ -61,6 +61,7 @@
   import EnvironmentPanel from './EnvironmentPanel.svelte';
   import PhysicsFunPanel from './PhysicsFunPanel.svelte';
   import ProfilePanel from './ProfilePanel.svelte';
+  import AccessibilityPanel from './AccessibilityPanel.svelte';
   import AgentPanel from './AgentPanel.svelte';
   import { togglePlay } from '../lib/play.svelte';
   import { viewportBridge } from '../lib/viewport-bridge';
@@ -270,6 +271,7 @@
     env: 'env.panel',
     phys: 'phys.panel',
     profile: 'profile.panel',
+    a11y: 'a11y.panel',
     agent: 'agent.panel'
   };
   const railTabs = [
@@ -309,6 +311,7 @@
     { id: 'env', glyph: '☁', label: 'env.panel' },
     { id: 'phys', glyph: '⚛', label: 'phys.panel' },
     { id: 'profile', glyph: '👤', label: 'profile.panel' },
+    { id: 'a11y', glyph: '♿', label: 'a11y.panel' },
     { id: 'agent', glyph: '✦', label: 'agent.panel' }
   ] as const;
 </script>
@@ -471,6 +474,8 @@
             <PhysicsFunPanel />
           {:else if editor.layout.rightTab === 'profile'}
             <ProfilePanel />
+          {:else if editor.layout.rightTab === 'a11y'}
+            <AccessibilityPanel />
           {:else if editor.layout.rightTab === 'agent'}
             <AgentPanel />
           {:else if editor.layout.rightTab === 'combat'}
@@ -671,8 +676,8 @@
 
 <style>
   .editor {
-    height: 100vh;
-    width: 100vw;
+    height: calc(100vh / var(--a11y-zoom, 1));
+    width: calc(100vw / var(--a11y-zoom, 1));
     display: flex;
     flex-direction: column;
     overflow: hidden;

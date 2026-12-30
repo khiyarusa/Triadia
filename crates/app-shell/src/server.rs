@@ -5353,6 +5353,164 @@ fn handle(mut request: Request, state: &AppState) {
             return;
         }
 
+        if method == Method::Get && action == "accessibility" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let mut report = ir::accessibility::accessibility_report(&project);
+                    if let Some(obj) = report.as_object_mut() {
+                        obj.insert("hash".into(), json!(bus.project_hash()));
+                    }
+                    respond_json(request, 200, &report);
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post
+            && (action == "accessibility/preview" || action == "accessibility/apply")
+        {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                    );
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let Some(cfg_value) = body.get("accessibilityConfig").cloned() else {
+                respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "A11Y_CONFIG_MISSING", "messageFa": "تنظیمات دسترس‌پذیری در درخواست نیست.", "messageEn": "The accessibility config is missing from the request."}}),
+                );
+                return;
+            };
+            let config: ir::accessibility::AccessibilityConfig = match serde_json::from_value(
+                cfg_value,
+            ) {
+                Ok(c) => c,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        422,
+                        &json!({"error": {"code": "A11Y_CONFIG_INVALID", "messageFa": format!("ساختار تنظیمات دسترس‌پذیری معتبر نیست: {e}"), "messageEn": format!("The accessibility config structure is invalid: {e}")}}),
+                    );
+                    return;
+                }
+            };
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let mut probe = bus.project().clone();
+                    probe.accessibility = config.clone();
+                    let issues = ir::accessibility::validate_accessibility(&probe);
+                    if let Some(err) = issues.iter().find(|i| i.severity == "error") {
+                        respond_json(
+                            request,
+                            422,
+                            &json!({"error": {
+                                "code": err.code,
+                                "messageFa": err.message_fa,
+                                "messageEn": err.message_en,
+                                "issues": issues,
+                            }}),
+                        );
+                        return;
+                    }
+                    let cmd = Command::SetAccessibilityConfig {
+                        config: config.clone(),
+                    };
+                    let checker = ir::accessibility::accessibility_checker(&probe);
+                    let coverage = ir::accessibility::subtitle_coverage(&probe);
+                    let contrast =
+                        ir::accessibility::contrast_ratio(&config.ui_text, &config.ui_background);
+                    if action == "accessibility/preview" {
+                        match bus.preview_transaction(std::slice::from_ref(&cmd)) {
+                            Ok(preview) => respond_json(
+                                request,
+                                200,
+                                &json!({
+                                    "preview": preview,
+                                    "issues": issues,
+                                    "checker": checker,
+                                    "subtitleCoverage": coverage,
+                                    "contrastRatio": contrast,
+                                    "hash": bus.project_hash(),
+                                }),
+                            ),
+                            Err(err) => respond_bus_error(request, &err),
+                        }
+                        return;
+                    }
+                    let confirmed = body
+                        .get("confirmed")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false);
+                    let actor: Actor = body
+                        .get("actor")
+                        .cloned()
+                        .and_then(|v| serde_json::from_value(v).ok())
+                        .unwrap_or_else(Actor::user);
+                    if actor.kind == "agent" && !confirmed {
+                        let dir = state.store.project_dir(&id);
+                        if let Err((code, err)) = agent_gate(&dir, bus.project(), "edit", 8) {
+                            respond_json(request, code, &err);
+                            return;
+                        }
+                        let preview = bus.preview_transaction(std::slice::from_ref(&cmd)).ok();
+                        respond_json(
+                            request,
+                            409,
+                            &json!({"error": {
+                                "code": "CONFIRMATION_REQUIRED",
+                                "tier": "edit",
+                                "tool": "set_accessibility",
+                                "cost": 8,
+                                "messageFa": "تغییر تنظیمات دسترس‌پذیری توسط دستیار باید با تأیید تو باشه.",
+                                "messageEn": "Assistant accessibility changes need your confirmation.",
+                                "preview": preview,
+                            }}),
+                        );
+                        return;
+                    }
+                    match bus.apply_batch(actor, vec![cmd], confirmed, None) {
+                        Ok(outcome) => {
+                            if let Err(e) = state.store.save(bus.project()) {
+                                log_event("error", "project.save", &[("id", &id), ("error", &e)]);
+                                respond_json(request, 500, &json!({"error": e}));
+                                return;
+                            }
+                            log_event(
+                                "info",
+                                "accessibility.apply",
+                                &[("id", &id), ("hash", &outcome.hash)],
+                            );
+                            respond_json(
+                                request,
+                                200,
+                                &json!({
+                                    "ok": true,
+                                    "outcome": outcome,
+                                    "report": ir::accessibility::accessibility_report(bus.project()),
+                                    "hash": bus.project_hash(),
+                                }),
+                            );
+                        }
+                        Err(err) => respond_bus_error(request, &err),
+                    }
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
         if method == Method::Get && action == "localisation" {
             let mut buses = state.buses.lock().unwrap();
             match ensure_bus(state, &mut buses, &id) {

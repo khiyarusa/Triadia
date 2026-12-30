@@ -276,6 +276,7 @@ pub fn project_strategy() -> impl Strategy<Value = Project> {
                 environment_dynamics: Default::default(),
                 physics_fun: Default::default(),
                 profile_save: Default::default(),
+                accessibility: Default::default(),
             }
         })
 }

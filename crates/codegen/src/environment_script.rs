@@ -336,9 +336,13 @@ func _process(delta: float) -> void:
 		var interval: float = maxf(float(_schedule.get("lightningIntervalSecs", 9.0)), 1.0)
 		if _lightning_timer >= interval:
 			_lightning_timer = 0.0
-			_flash = 0.65
+			var a11y_scale: float = 1.0
+			var a11y: Node = get_node_or_null("/root/AccessibilityRuntime")
+			if a11y != null and a11y.has_method("flash_scale"):
+				a11y_scale = float(a11y.call("flash_scale"))
+			_flash = 0.65 * a11y_scale
 			_lightning_light.visible = true
-			_lightning_light.light_energy = 1.2
+			_lightning_light.light_energy = 1.2 * a11y_scale
 			lightning_struck.emit()
 	if _flash > 0.0:
 		_flash = maxf(_flash - delta * 2.6, 0.0)

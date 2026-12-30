@@ -1295,6 +1295,7 @@ pub fn tool_tier(tool_id: &str) -> &'static str {
         | "graph_read"
         | "code_read"
         | "material_graph_read"
+        | "accessibility_check"
         | "search_assets" => return "read",
         // paid / model-spend actions
         "agent_plan_request" | "vision_loop" | "agent_vision" | "agent_plan" | "play_test" => {

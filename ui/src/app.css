@@ -969,3 +969,18 @@ select:focus {
   background:
     linear-gradient(160deg, #274a70 0%, #5f9fc4 55%, #7d9b78 56%, #4f6c52 100%);
 }
+
+body.a11y-high-contrast {
+  --bg: #000000;
+  --bg-elev: #000000;
+  --bg-soft: #101010;
+  --line: #ffffff;
+  --text: #ffffff;
+  --muted: #f2f2f2;
+  --accent: #ffd84d;
+  --accent-2: #66f0ff;
+  --accent-ink: #000000;
+}
+body.a11y-no-focus :focus-visible {
+  outline: none !important;
+}

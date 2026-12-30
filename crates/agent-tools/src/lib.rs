@@ -2285,6 +2285,20 @@ pub fn catalogue() -> Vec<ToolSpec> {
             caps_fa: "فقط پیش‌نمایش بازشدن؛ پروژه رو عوض نمی‌کنه و برای دستاورد ناموجود خطای دوزبانه می‌ده.".into(),
             caps_en: "Preview-only unlock; never modifies the project and returns a bilingual error for unknown ids.".into(),
         },
+        ToolSpec {
+            id: "accessibility_check".into(),
+            name_fa: "بررسی دسترس‌پذیری".into(),
+            name_en: "Check accessibility".into(),
+            summary_fa: "کنتراست، اندازهٔ متن، محافظت از چشمک، پوشش زیرنویس، کلیدهای جایگزین و فیلتر رنگ رو با پیام‌های فارسی/انگلیسی گزارش می‌ده.".into(),
+            summary_en: "Checks contrast, text size, flash protection, subtitle coverage, remappable controls and colour filters with fa/en messages.".into(),
+            inputs: vec![input("projectId", "string", false, "شناسهٔ پروژه", "Project id")],
+            outputs: vec!["checker".into(), "issues".into(), "subtitleCoverage".into()],
+            cost_estimate_tokens: 4,
+            confirmation: ConfirmationClass::None,
+            command_kinds: vec![],
+            caps_fa: "فقط خواندنی؛ هیچ چیزی رو در پروژه عوض نمی‌کنه.".into(),
+            caps_en: "Read-only; never changes anything in the project.".into(),
+        },
     ]
 }
 

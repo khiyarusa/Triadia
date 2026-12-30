@@ -1,0 +1,96 @@
+{
+  "contrastRatio": 16.14,
+  "checker": [
+    {
+      "detailEn": "Ratio 16.14:1 (minimum 4.5:1)",
+      "detailFa": "نسبت 16.14:۱ (حداقل ۴٫۵:۱)",
+      "id": "contrast",
+      "labelEn": "Text contrast",
+      "labelFa": "کنتراست متن",
+      "status": "ok"
+    },
+    {
+      "detailEn": "Minimum 14 px · subtitles medium",
+      "detailFa": "حداقل 14 پیکسل · زیرنویس medium",
+      "id": "text_size",
+      "labelEn": "Text and subtitle size",
+      "labelFa": "اندازهٔ متن و زیرنویس",
+      "status": "ok"
+    },
+    {
+      "detailEn": "Cap 3 per second · intensity 0.6",
+      "detailFa": "سقف 3 بار در ثانیه · شدت 0.6",
+      "id": "flashing",
+      "labelEn": "Flash protection",
+      "labelFa": "محافظت از نور چشمک‌زن",
+      "status": "ok"
+    },
+    {
+      "detailEn": "0 of 0 dialogue lines · 0 of 0 cues",
+      "detailFa": "0 خط گفت‌وگو از 0 · 0 پیام از 0",
+      "id": "subtitles",
+      "labelEn": "Subtitle coverage",
+      "labelFa": "پوشش زیرنویس",
+      "status": "warn"
+    },
+    {
+      "detailEn": "7 of 9 actions bound",
+      "detailFa": "7 از 9 عمل کلید دارن",
+      "id": "remap",
+      "labelEn": "Remappable controls",
+      "labelFa": "کلیدهای قابل تغییر",
+      "status": "warn"
+    },
+    {
+      "detailEn": "×1",
+      "detailFa": "×1",
+      "id": "ui_scale",
+      "labelEn": "UI scaling",
+      "labelFa": "بزرگ‌نمایی رابط",
+      "status": "ok"
+    },
+    {
+      "detailEn": "Reduced motion off · filter off · touch alternatives none",
+      "detailFa": "کاهش حرکت خاموش · فیلتر off · جایگزین لمسی ندارد",
+      "id": "motion",
+      "labelEn": "Motion and colour filter",
+      "labelFa": "کاهش حرکت و فیلتر رنگ",
+      "status": "ok"
+    }
+  ],
+  "subtitleCoverage": {
+    "coverageRatio": 0,
+    "cuesTotal": 0,
+    "cuesValid": 0,
+    "dialogueCovered": 0,
+    "dialogueLines": 0,
+    "missing": [
+      "weather:wet_ground",
+      "weather:rain_splash"
+    ]
+  },
+  "issues": [
+    {
+      "code": "A11Y_UNBOUND_ACTION",
+      "messageEn": "Action \"interact\" has no key bound; bind a key or set a touch alternative.",
+      "messageFa": "عمل «interact» هیچ کلیدی ندارد؛ یا کلید بده یا جایگزین لمسی تعیین کن.",
+      "severity": "warning"
+    },
+    {
+      "code": "A11Y_UNBOUND_ACTION",
+      "messageEn": "Action \"pause\" has no key bound; bind a key or set a touch alternative.",
+      "messageFa": "عمل «pause» هیچ کلیدی ندارد؛ یا کلید بده یا جایگزین لمسی تعیین کن.",
+      "severity": "warning"
+    },
+    {
+      "code": "A11Y_SUBTITLE_COVERAGE",
+      "messageEn": "2 sound or dialogue item(s) have no subtitle.",
+      "messageFa": "2 مورد صدا یا گفت‌وگو زیرنویس نداره.",
+      "severity": "warning"
+    }
+  ],
+  "limits": {
+    "noteEn": "Screen-reader support is best-effort in the maker UI and limited in the exported 3D scene; core maker flows work keyboard-only and at 200% zoom.",
+    "noteFa": "خوانندهٔ صفحه روی رابط سازنده تا حد ممکن و در صحنهٔ سه‌بعدی بازی محدود است؛ همهٔ کارهای اصلی با کیبورد و بزرگ‌نمایی ۲۰۰٪ انجام می‌شن."
+  }
+}

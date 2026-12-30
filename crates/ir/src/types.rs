@@ -136,6 +136,12 @@ pub struct Project {
         skip_serializing_if = "crate::profiles_saves::ProfileSaveConfig::is_default"
     )]
     pub profile_save: crate::profiles_saves::ProfileSaveConfig,
+    /// Stage 48 accessibility settings, subtitles, remaps and flash guard.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::accessibility::AccessibilityConfig::is_default"
+    )]
+    pub accessibility: crate::accessibility::AccessibilityConfig,
 }
 
 fn default_created_with() -> String {
@@ -182,6 +188,7 @@ impl Default for Project {
             environment_dynamics: crate::environment::EnvironmentDynamics::default(),
             physics_fun: crate::physics_fun::PhysicsFunConfig::default(),
             profile_save: crate::profiles_saves::ProfileSaveConfig::default(),
+            accessibility: crate::accessibility::AccessibilityConfig::default(),
         }
     }
 }

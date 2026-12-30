@@ -7,6 +7,7 @@
 //! keyed by scene hash; deleting the generated folder and regenerating
 //! reproduces the exact same project.
 
+pub mod accessibility_script;
 pub mod adventure_script;
 pub mod ai_script;
 pub mod anim_script;
@@ -322,6 +323,9 @@ fn build_project_godot(
     }
     if project.profile_save.is_active() {
         out.push_str("ProfileRuntime=\"*res://scripts/profile_runtime.gd\"\n");
+    }
+    if project.accessibility.is_active() {
+        out.push_str("AccessibilityRuntime=\"*res://scripts/accessibility_runtime.gd\"\n");
     }
     out.push_str("SaveSystem=\"*res://scripts/save_system.gd\"\n");
     out.push_str("MenuSystem=\"*res://scripts/menu_system.gd\"\n");
@@ -672,6 +676,16 @@ pub fn generate_project(
     }
 
     let mut warnings: Vec<CodegenWarning> = Vec::new();
+    if !project.accessibility.is_default() {
+        for e in ir::accessibility::validate_accessibility(project) {
+            warnings.push(CodegenWarning::new(
+                &e.code,
+                e.message_fa.clone(),
+                e.message_en.clone(),
+                None,
+            ));
+        }
+    }
     for e in ir::profiles_saves::validate_profiles_saves(&project.profile_save) {
         warnings.push(CodegenWarning::new(
             &e.code,
@@ -956,6 +970,12 @@ pub fn generate_project(
                 compiled.godot_shader.into_bytes(),
             );
         }
+    }
+    if project.accessibility.is_active() {
+        files.insert(
+            "scripts/accessibility_runtime.gd".into(),
+            crate::accessibility_script::accessibility_runtime_script(project).into_bytes(),
+        );
     }
     if project.profile_save.is_active() {
         files.insert(
@@ -1664,6 +1684,15 @@ pub fn generate_project(
             "jointKinds": ir::physics_fun::JOINT_KINDS,
             "runtimeFile": "res://scripts/physics_runtime.gd",
             "fracturePipeline": "pre-cut pieces; no runtime CSG",
+        });
+    }
+    if project.accessibility.is_active() {
+        mapping_json["accessibility"] = serde_json::json!({
+            "config": project.accessibility,
+            "checker": ir::accessibility::accessibility_checker(project),
+            "contrastRatio": ir::accessibility::contrast_ratio(&project.accessibility.ui_text, &project.accessibility.ui_background),
+            "runtimeFile": "res://scripts/accessibility_runtime.gd",
+            "flashRateCapHz": ir::accessibility::safe_flash_rate_hz(project.accessibility.flash_rate_hz, project.accessibility.reduce_motion, project.accessibility.flash_rate_hz),
         });
     }
     if project.profile_save.is_active() {

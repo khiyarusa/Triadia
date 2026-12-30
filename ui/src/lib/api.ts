@@ -537,6 +537,11 @@ export const api = {
   profileExport: (id: string) => request<Record<string, any>>(`/api/projects/${id}/profiles-saves/export`),
   profileImport: (id: string, payload: Record<string, unknown>) =>
     post<Record<string, any>>(`/api/projects/${id}/profiles-saves/import`, payload),
+  accessibility: (id: string) => request<Record<string, any>>(`/api/projects/${id}/accessibility`),
+  accessibilityPreview: (id: string, payload: Record<string, unknown>) =>
+    post<Record<string, any>>(`/api/projects/${id}/accessibility/preview`, payload),
+  accessibilityApply: (id: string, payload: Record<string, unknown>) =>
+    post<Record<string, any>>(`/api/projects/${id}/accessibility/apply`, payload),
   profiler: (id: string, query: Record<string, string | number> = {}) => {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(query)) qs.set(k, String(v));

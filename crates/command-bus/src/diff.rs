@@ -535,6 +535,94 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
         });
     }
 
+    if old.accessibility != new.accessibility {
+        let oa = &old.accessibility;
+        let na = &new.accessibility;
+        if oa.ui_scale != na.ui_scale || oa.high_contrast != na.high_contrast {
+            human_fa.push(format!(
+                "بزرگ‌نمایی رابط ×{} و کنتراست بالا {} شد",
+                na.ui_scale,
+                if na.high_contrast {
+                    "روشن"
+                } else {
+                    "خاموش"
+                }
+            ));
+            human_en.push(format!(
+                "UI scale ×{} and high contrast {}",
+                na.ui_scale,
+                if na.high_contrast { "on" } else { "off" }
+            ));
+        }
+        if oa.color_filter != na.color_filter
+            || oa.reduce_motion != na.reduce_motion
+            || oa.flash_rate_hz != na.flash_rate_hz
+        {
+            human_fa.push(format!(
+                "فیلتر رنگ {}، کاهش حرکت {} و سقف چشمک {} در ثانیه شد",
+                na.color_filter,
+                if na.reduce_motion {
+                    "روشن"
+                } else {
+                    "خاموش"
+                },
+                na.flash_rate_hz
+            ));
+            human_en.push(format!(
+                "Colour filter {}, reduced motion {}, flash cap {} per second",
+                na.color_filter,
+                if na.reduce_motion { "on" } else { "off" },
+                na.flash_rate_hz
+            ));
+        }
+        if oa.subtitles != na.subtitles || oa.subtitle_size != na.subtitle_size {
+            human_fa.push(format!(
+                "زیرنویس {} با اندازهٔ {}",
+                if na.subtitles {
+                    "روشن"
+                } else {
+                    "خاموش"
+                },
+                na.subtitle_size
+            ));
+            human_en.push(format!(
+                "Subtitles {} at {} size",
+                if na.subtitles { "on" } else { "off" },
+                na.subtitle_size
+            ));
+        }
+        if oa.keyboard_remaps != na.keyboard_remaps {
+            human_fa.push(format!(
+                "{} کلید جایگزین عوض شد",
+                fa_number(na.keyboard_remaps.len())
+            ));
+            human_en.push(format!("{} key remap(s) changed", na.keyboard_remaps.len()));
+        }
+        if oa.touch_alternatives != na.touch_alternatives {
+            human_fa.push("جایگزین‌های لمسی عوض شدن".into());
+            human_en.push("Touch alternatives changed".into());
+        }
+        if oa.subtitle_cues != na.subtitle_cues {
+            human_fa.push(format!(
+                "پیام‌های زیرنویس عوض شدن ({} پیام)",
+                fa_number(na.subtitle_cues.len())
+            ));
+            human_en.push(format!(
+                "Subtitle cues changed ({} cue(s))",
+                na.subtitle_cues.len()
+            ));
+        }
+        changed_fields.push(FieldChange {
+            target_id: "accessibility".into(),
+            target_name: "Accessibility".into(),
+            field: "accessibility".into(),
+            old: json_val(&oa.color_filter),
+            new: json_val(&na.color_filter),
+            label_fa: "دسترس‌پذیری".into(),
+            label_en: "Accessibility".into(),
+        });
+    }
+
     if old.code != new.code {
         let old_ids: BTreeMap<&str, &ir::code::CodeModule> = old
             .code

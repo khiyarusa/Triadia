@@ -1320,3 +1320,15 @@ with `AGENT_TOOL_ARGS` / `AGENT_TOOL_RANGE`, never clamped.
   unlocking an achievement with the fa/en toast and once-per-profile behaviour
   without mutating the project; unknown ids return translated
   `ACHIEVEMENT_NOT_FOUND`. See `docs/PROFILES.md`.
+
+## Stage 48 amendment — accessibility tools
+
+- `accessibility_check` (read tier, 4 tokens, read-only): checks contrast, text
+  size, flash protection, subtitle coverage, remappable controls and colour
+  filters with fa/en messages; never changes the project.
+- `set_accessibility` (edit tier, 8 tokens, Broad confirmation,
+  `setAccessibilityConfig`): updates maker/game accessibility options,
+  subtitles, remaps and flash guard in one Command Bus transaction with Diff
+  preview and Undo; unconfirmed agent calls return `409
+  CONFIRMATION_REQUIRED` with preview, confirmed calls audit actor/tool/cost.
+  See `docs/ACCESSIBILITY.md`.

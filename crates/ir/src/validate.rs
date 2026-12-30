@@ -903,6 +903,22 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
             }
         }
     }
+    if !project.accessibility.is_default() {
+        for e in crate::accessibility::validate_accessibility(project) {
+            issues.push(issue(
+                if e.severity == "error" {
+                    IssueSeverity::Error
+                } else {
+                    IssueSeverity::Warning
+                },
+                &e.code,
+                None,
+                "accessibility".into(),
+                e.message_fa.clone(),
+                e.message_en.clone(),
+            ));
+        }
+    }
     for e in crate::profiles_saves::validate_profiles_saves(&project.profile_save) {
         issues.push(issue(
             if e.severity == "error" {

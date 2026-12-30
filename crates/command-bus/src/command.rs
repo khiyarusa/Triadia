@@ -1,3 +1,4 @@
+use ir::accessibility::AccessibilityConfig;
 use ir::adventure::AdventureConfig;
 use ir::agent::{AgentConfig, AgentPlan, VisionRun};
 use ir::ai::{AiDifficulty, EnemyAgent, NavMeshConfig};
@@ -570,6 +571,10 @@ pub enum Command {
     SetProfileSaveConfig {
         config: ProfileSaveConfig,
     },
+    /// Stage 48 replace accessibility options, subtitles, remaps and flash guard.
+    SetAccessibilityConfig {
+        config: AccessibilityConfig,
+    },
     InstallAsset {
         asset: AssetRef,
     },
@@ -1065,6 +1070,7 @@ impl Command {
             Command::SetEnvironmentConfig { .. } => "setEnvironmentConfig",
             Command::SetPhysicsFunConfig { .. } => "setPhysicsFunConfig",
             Command::SetProfileSaveConfig { .. } => "setProfileSaveConfig",
+            Command::SetAccessibilityConfig { .. } => "setAccessibilityConfig",
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",
@@ -1200,6 +1206,7 @@ impl Command {
             Command::SetEnvironmentConfig { .. } => true,
             Command::SetPhysicsFunConfig { .. } => true,
             Command::SetProfileSaveConfig { .. } => true,
+            Command::SetAccessibilityConfig { .. } => true,
             Command::ReplaceScene { .. }
             | Command::BulkRematerial { .. }
             | Command::DeleteTerrain { .. }
@@ -1616,6 +1623,10 @@ impl Command {
             Command::SetProfileSaveConfig { .. } => Some((
                 "قراره پروفایل‌ها، جایگاه‌های ذخیره یا دستاوردها عوض بشن؛ مقدار نامعتبر ذخیره نمی‌شه و هر تغییر Diff و Undo داره. مطمئنی؟".into(),
                 "This changes profiles, save slots or achievements; invalid values cannot be saved and every change has Diff and Undo. Are you sure?".into(),
+            )),
+            Command::SetAccessibilityConfig { .. } => Some((
+                "قراره تنظیمات دسترس‌پذیری (زیرنویس، کلیدها، فیلتر رنگ یا سقف نور) عوض بشن؛ مقدار نامعتبر ذخیره نمی‌شه و هر تغییر Diff و Undo داره. مطمئنی؟".into(),
+                "This changes accessibility options (subtitles, remaps, colour filter or flash guard); invalid values cannot be saved and every change has Diff and Undo. Are you sure?".into(),
             )),
             Command::UpdateAgentPlan { .. } => Some((
                 "قراره مراحل برنامهٔ دستیار ویرایش بشن و قبل از اجرا دوباره تأیید لازم دارن. مطمئنی؟".into(),

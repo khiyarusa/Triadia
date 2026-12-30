@@ -370,6 +370,7 @@ export interface Project {
   environmentDynamics?: { water?: Record<string, any>; schedule?: Record<string, any> };
   physicsFun?: { destructibles?: any[]; joints?: any[]; ragdolls?: any[] };
   profileSave?: { profiles?: any[]; activeProfileId?: string; achievements?: any[]; save?: Record<string, any> };
+  accessibility?: Record<string, any>;
 }
 
 

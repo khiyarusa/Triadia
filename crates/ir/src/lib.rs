@@ -3,6 +3,7 @@
 //! One IR document is the single source of truth for the editor preview,
 //! deterministic Godot codegen, agent tools and project save files.
 
+pub mod accessibility;
 pub mod adventure;
 pub mod agent;
 pub mod agent_tools;
