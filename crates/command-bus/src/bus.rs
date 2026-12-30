@@ -3045,6 +3045,17 @@ pub fn apply_command(project: &mut Project, cmd: &Command) -> BusResult<Vec<Comm
             let old = std::mem::replace(&mut project.accessibility, config.clone());
             Ok(vec![Command::SetAccessibilityConfig { config: old }])
         }
+        Command::SetBotConfig { config } => {
+            if let Some(err) = ir::playtest_bots::bot_errors(config).into_iter().next() {
+                return Err(character_cmd_error(
+                    &err.code,
+                    &err.message_fa,
+                    &err.message_en,
+                ));
+            }
+            let old = std::mem::replace(&mut project.bot, config.clone());
+            Ok(vec![Command::SetBotConfig { config: old }])
+        }
         Command::RetryAgentStep { plan_id, step_id } => {
             let old = project.agent.clone();
             ir::agent::retry_failed_step(&mut project.agent, plan_id, step_id)

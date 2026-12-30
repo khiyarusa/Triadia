@@ -371,6 +371,7 @@ export interface Project {
   physicsFun?: { destructibles?: any[]; joints?: any[]; ragdolls?: any[] };
   profileSave?: { profiles?: any[]; activeProfileId?: string; achievements?: any[]; save?: Record<string, any> };
   accessibility?: Record<string, any>;
+  bot?: { runs?: any[]; ciEnabled?: boolean; timeBoxSecs?: number };
 }
 
 

@@ -903,6 +903,20 @@ pub fn validate_project(project: &Project) -> Vec<ValidationIssue> {
             }
         }
     }
+    for e in crate::playtest_bots::validate_bot_config(&project.bot) {
+        issues.push(issue(
+            if e.severity == "error" {
+                IssueSeverity::Error
+            } else {
+                IssueSeverity::Warning
+            },
+            &e.code,
+            e.entity_id.clone(),
+            "bot".into(),
+            e.message_fa.clone(),
+            e.message_en.clone(),
+        ));
+    }
     if !project.accessibility.is_default() {
         for e in crate::accessibility::validate_accessibility(project) {
             issues.push(issue(

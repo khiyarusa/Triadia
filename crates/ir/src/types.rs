@@ -142,6 +142,12 @@ pub struct Project {
         skip_serializing_if = "crate::accessibility::AccessibilityConfig::is_default"
     )]
     pub accessibility: crate::accessibility::AccessibilityConfig,
+    /// Stage 49 seeded playtest bot suite configuration.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::playtest_bots::BotConfig::is_default"
+    )]
+    pub bot: crate::playtest_bots::BotConfig,
 }
 
 fn default_created_with() -> String {
@@ -189,6 +195,7 @@ impl Default for Project {
             physics_fun: crate::physics_fun::PhysicsFunConfig::default(),
             profile_save: crate::profiles_saves::ProfileSaveConfig::default(),
             accessibility: crate::accessibility::AccessibilityConfig::default(),
+            bot: crate::playtest_bots::BotConfig::default(),
         }
     }
 }

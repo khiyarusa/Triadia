@@ -5511,6 +5511,240 @@ fn handle(mut request: Request, state: &AppState) {
             return;
         }
 
+        if method == Method::Get && action == "bots" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let mut report = ir::playtest_bots::bot_report(&project);
+                    if let Some(obj) = report.as_object_mut() {
+                        obj.insert("hash".into(), json!(bus.project_hash()));
+                    }
+                    respond_json(request, 200, &report);
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "bots/run" {
+            let raw = read_body(&mut request).unwrap_or_default();
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let reports: Vec<ir::playtest_bots::BotReport> = if let Some(kind) =
+                        body.get("kind").and_then(|v| v.as_str())
+                    {
+                        let run = ir::playtest_bots::BotRunConfig {
+                            id: "ad-hoc".into(),
+                            kind: kind.into(),
+                            seed: body.get("seed").and_then(|v| v.as_u64()).unwrap_or(1),
+                            max_seconds: body
+                                .get("maxSeconds")
+                                .and_then(|v| v.as_f64())
+                                .unwrap_or(10.0),
+                            time_box_secs: body
+                                .get("timeBoxSecs")
+                                .and_then(|v| v.as_f64())
+                                .unwrap_or(30.0),
+                            softlock_secs: body
+                                .get("softlockSecs")
+                                .and_then(|v| v.as_f64())
+                                .unwrap_or(6.0),
+                        };
+                        let mut issues =
+                            ir::playtest_bots::validate_bot_config(&ir::playtest_bots::BotConfig {
+                                runs: vec![run.clone()],
+                                ci_enabled: true,
+                                time_box_secs: run.time_box_secs,
+                            });
+                        if let Some(err) = issues.iter().find(|i| i.severity == "error") {
+                            respond_json(
+                                request,
+                                422,
+                                &json!({"error": {"code": err.code, "messageFa": err.message_fa, "messageEn": err.message_en}}),
+                            );
+                            return;
+                        }
+                        issues.clear();
+                        if body
+                            .get("injectedSoftlock")
+                            .and_then(|v| v.as_bool())
+                            .unwrap_or(false)
+                        {
+                            vec![ir::playtest_bots::run_injected_softlock_bot(&project, &run)]
+                        } else {
+                            vec![ir::playtest_bots::run_bot(&project, &run)]
+                        }
+                    } else {
+                        ir::playtest_bots::run_bot_suite(&project)
+                    };
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "ok": true,
+                            "reports": reports,
+                            "hash": bus.project_hash(),
+                            "readOnly": true,
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && action == "bots/replay" {
+            let raw = read_body(&mut request).unwrap_or_default();
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let replay_val = body.get("replay").cloned().unwrap_or(Value::Null);
+            let replay: ir::playtest_bots::BotReplay = if let Some(text) = replay_val.as_str() {
+                match ir::playtest_bots::parse_replay(text) {
+                    Ok(r) => r,
+                    Err(msg) => {
+                        respond_json(
+                            request,
+                            422,
+                            &json!({"error": {"code": "BOT_REPLAY_INVALID", "messageFa": msg, "messageEn": "The replay file is corrupt or has an unsupported version."}}),
+                        );
+                        return;
+                    }
+                }
+            } else {
+                match serde_json::from_value(replay_val) {
+                    Ok(r) => r,
+                    Err(_) => {
+                        respond_json(
+                            request,
+                            422,
+                            &json!({"error": {"code": "BOT_REPLAY_INVALID", "messageFa": "فایل بازپخش نامعتبره.", "messageEn": "The replay file is invalid."}}),
+                        );
+                        return;
+                    }
+                }
+            };
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let report = ir::playtest_bots::replay_bot(&project, &replay);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({"ok": true, "report": report, "hash": bus.project_hash(), "readOnly": true}),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
+        if method == Method::Post && (action == "bots/preview" || action == "bots/apply") {
+            let raw = match read_body(&mut request) {
+                Ok(b) => b,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        400,
+                        &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                    );
+                    return;
+                }
+            };
+            let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+            let Some(cfg_value) = body.get("botConfig").cloned() else {
+                respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "BOT_CONFIG_MISSING", "messageFa": "تنظیمات ربات‌ها در درخواست نیست.", "messageEn": "The bot config is missing from the request."}}),
+                );
+                return;
+            };
+            let config: ir::playtest_bots::BotConfig = match serde_json::from_value(cfg_value) {
+                Ok(c) => c,
+                Err(e) => {
+                    respond_json(
+                        request,
+                        422,
+                        &json!({"error": {"code": "BOT_CONFIG_INVALID", "messageFa": format!("ساختار تنظیمات ربات‌ها معتبر نیست: {e}"), "messageEn": format!("The bot config structure is invalid: {e}")}}),
+                    );
+                    return;
+                }
+            };
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let issues = ir::playtest_bots::validate_bot_config(&config);
+                    if let Some(err) = issues.iter().find(|i| i.severity == "error") {
+                        respond_json(
+                            request,
+                            422,
+                            &json!({"error": {
+                                "code": err.code,
+                                "messageFa": err.message_fa,
+                                "messageEn": err.message_en,
+                                "entityId": err.entity_id,
+                                "issues": issues,
+                            }}),
+                        );
+                        return;
+                    }
+                    let cmd = Command::SetBotConfig {
+                        config: config.clone(),
+                    };
+                    if action == "bots/preview" {
+                        match bus.preview_transaction(std::slice::from_ref(&cmd)) {
+                            Ok(preview) => respond_json(
+                                request,
+                                200,
+                                &json!({
+                                    "preview": preview,
+                                    "issues": issues,
+                                    "hash": bus.project_hash(),
+                                }),
+                            ),
+                            Err(err) => respond_bus_error(request, &err),
+                        }
+                        return;
+                    }
+                    let confirmed = body
+                        .get("confirmed")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false);
+                    let actor: Actor = body
+                        .get("actor")
+                        .cloned()
+                        .and_then(|v| serde_json::from_value(v).ok())
+                        .unwrap_or_else(Actor::user);
+                    match bus.apply_batch(actor, vec![cmd], confirmed, None) {
+                        Ok(outcome) => {
+                            if let Err(e) = state.store.save(bus.project()) {
+                                log_event("error", "project.save", &[("id", &id), ("error", &e)]);
+                                respond_json(request, 500, &json!({"error": e}));
+                                return;
+                            }
+                            respond_json(
+                                request,
+                                200,
+                                &json!({
+                                    "ok": true,
+                                    "outcome": outcome,
+                                    "report": ir::playtest_bots::bot_report(bus.project()),
+                                    "hash": bus.project_hash(),
+                                }),
+                            );
+                        }
+                        Err(err) => respond_bus_error(request, &err),
+                    }
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
         if method == Method::Get && action == "localisation" {
             let mut buses = state.buses.lock().unwrap();
             match ensure_bus(state, &mut buses, &id) {

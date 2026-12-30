@@ -542,6 +542,15 @@ export const api = {
     post<Record<string, any>>(`/api/projects/${id}/accessibility/preview`, payload),
   accessibilityApply: (id: string, payload: Record<string, unknown>) =>
     post<Record<string, any>>(`/api/projects/${id}/accessibility/apply`, payload),
+  bots: (id: string) => request<Record<string, any>>(`/api/projects/${id}/bots`),
+  botsPreview: (id: string, payload: Record<string, unknown>) =>
+    post<Record<string, any>>(`/api/projects/${id}/bots/preview`, payload),
+  botsApply: (id: string, payload: Record<string, unknown>) =>
+    post<Record<string, any>>(`/api/projects/${id}/bots/apply`, payload),
+  botsRun: (id: string, payload: Record<string, unknown> = {}) =>
+    post<Record<string, any>>(`/api/projects/${id}/bots/run`, payload),
+  botsReplay: (id: string, payload: Record<string, unknown>) =>
+    post<Record<string, any>>(`/api/projects/${id}/bots/replay`, payload),
   profiler: (id: string, query: Record<string, string | number> = {}) => {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(query)) qs.set(k, String(v));

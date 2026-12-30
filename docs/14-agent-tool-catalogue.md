@@ -1332,3 +1332,11 @@ with `AGENT_TOOL_ARGS` / `AGENT_TOOL_RANGE`, never clamped.
   preview and Undo; unconfirmed agent calls return `409
   CONFIRMATION_REQUIRED` with preview, confirmed calls audit actor/tool/cost.
   See `docs/ACCESSIBILITY.md`.
+
+## Stage 49 amendment — playtest bot tool
+
+- `run_bots` (read tier, 4 tokens, read-only, time-boxed): runs seeded
+  wander/explore/goal/fuzzer/replay bots on the project and returns fa/en
+  reports with stuck points, deaths, soft-locks, FPS dips, map markers and
+  replay files; never modifies the project. Fixes proposed by the agent still
+  go through the Command Bus with Diff and confirmation. See `docs/BOTS.md`.

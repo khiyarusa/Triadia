@@ -13,6 +13,7 @@ use ir::fps::FpsConfig;
 use ir::localisation::TranslationEntry;
 use ir::physics_fun::PhysicsFunConfig;
 use ir::platformer::PlatformerConfig;
+use ir::playtest_bots::BotConfig;
 use ir::procedural::{ProcGenConfig, ProcParams};
 use ir::profiles_saves::ProfileSaveConfig;
 use ir::racing::RacingConfig;
@@ -575,6 +576,10 @@ pub enum Command {
     SetAccessibilityConfig {
         config: AccessibilityConfig,
     },
+    /// Stage 49 replace playtest bot suite configuration in one transaction.
+    SetBotConfig {
+        config: BotConfig,
+    },
     InstallAsset {
         asset: AssetRef,
     },
@@ -1071,6 +1076,7 @@ impl Command {
             Command::SetPhysicsFunConfig { .. } => "setPhysicsFunConfig",
             Command::SetProfileSaveConfig { .. } => "setProfileSaveConfig",
             Command::SetAccessibilityConfig { .. } => "setAccessibilityConfig",
+            Command::SetBotConfig { .. } => "setBotConfig",
             Command::InstallAsset { .. } => "installAsset",
             Command::RemoveAsset { .. } => "removeAsset",
             Command::SetTexture { .. } => "setTexture",
@@ -1207,6 +1213,7 @@ impl Command {
             Command::SetPhysicsFunConfig { .. } => true,
             Command::SetProfileSaveConfig { .. } => true,
             Command::SetAccessibilityConfig { .. } => true,
+            Command::SetBotConfig { .. } => true,
             Command::ReplaceScene { .. }
             | Command::BulkRematerial { .. }
             | Command::DeleteTerrain { .. }
@@ -1627,6 +1634,10 @@ impl Command {
             Command::SetAccessibilityConfig { .. } => Some((
                 "قراره تنظیمات دسترس‌پذیری (زیرنویس، کلیدها، فیلتر رنگ یا سقف نور) عوض بشن؛ مقدار نامعتبر ذخیره نمی‌شه و هر تغییر Diff و Undo داره. مطمئنی؟".into(),
                 "This changes accessibility options (subtitles, remaps, colour filter or flash guard); invalid values cannot be saved and every change has Diff and Undo. Are you sure?".into(),
+            )),
+            Command::SetBotConfig { .. } => Some((
+                "قراره تنظیمات ربات‌های تست بازی عوض بشن؛ مقدار نامعتبر ذخیره نمی‌شه و هر تغییر Diff و Undo داره. مطمئنی؟".into(),
+                "This changes the playtest bot suite settings; invalid values cannot be saved and every change has Diff and Undo. Are you sure?".into(),
             )),
             Command::UpdateAgentPlan { .. } => Some((
                 "قراره مراحل برنامهٔ دستیار ویرایش بشن و قبل از اجرا دوباره تأیید لازم دارن. مطمئنی؟".into(),

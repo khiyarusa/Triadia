@@ -2299,6 +2299,20 @@ pub fn catalogue() -> Vec<ToolSpec> {
             caps_fa: "فقط خواندنی؛ هیچ چیزی رو در پروژه عوض نمی‌کنه.".into(),
             caps_en: "Read-only; never changes anything in the project.".into(),
         },
+        ToolSpec {
+            id: "run_bots".into(),
+            name_fa: "اجرای ربات‌های تست بازی".into(),
+            name_en: "Run playtest bots".into(),
+            summary_fa: "ربات‌های گشت‌زن، کاوشگر، هدف‌جو و فازر رو با دانهٔ ثابت روی پروژه اجرا می‌کنه و گزارش گیرکردن، مرگ، نقاط بن‌بست، افت FPS و نشانگرهای نقشه رو با متن فارسی/انگلیسی می‌ده؛ پروژه رو عوض نمی‌کنه.".into(),
+            summary_en: "Runs seeded wander/explore/goal/fuzzer bots on the project and returns stuck points, deaths, soft-locks, FPS dips and map markers with fa/en text; never modifies the project.".into(),
+            inputs: vec![input("kind", "string", false, "نوع ربات یا خالی برای مجموعه", "Bot kind or empty for suite"), input("seed", "number", false, "دانهٔ ثابت", "Fixed seed")],
+            outputs: vec!["reports".into(), "markers".into(), "replay".into(), "ciSuite".into()],
+            cost_estimate_tokens: 4,
+            confirmation: ConfirmationClass::None,
+            command_kinds: vec![],
+            caps_fa: "فقط خواندنی و زمان‌دار؛ هیچ چیزی رو در پروژه تغییر نمی‌ده.".into(),
+            caps_en: "Read-only and time-boxed; never changes the project.".into(),
+        },
     ]
 }
 

@@ -34,6 +34,7 @@ pub mod migrate;
 pub mod pc;
 pub mod physics_fun;
 pub mod platformer;
+pub mod playtest_bots;
 pub mod plugin;
 pub mod procedural;
 pub mod profiler;

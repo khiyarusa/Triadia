@@ -623,6 +623,39 @@ pub fn compute_diff(old: &Project, new: &Project, warnings: Vec<ValidationIssue>
         });
     }
 
+    if old.bot != new.bot {
+        if old.bot.runs.len() != new.bot.runs.len() {
+            human_fa.push(format!(
+                "تعداد اجراهای ربات از {} به {} تغییر کرد",
+                fa_number(old.bot.runs.len()),
+                fa_number(new.bot.runs.len())
+            ));
+            human_en.push(format!(
+                "Bot runs changed from {} to {}",
+                old.bot.runs.len(),
+                new.bot.runs.len()
+            ));
+        } else if old.bot != new.bot {
+            human_fa.push(format!(
+                "تنظیمات {} اجرای ربات عوض شد",
+                fa_number(new.bot.runs.len())
+            ));
+            human_en.push(format!(
+                "Settings of {} bot run(s) changed",
+                new.bot.runs.len()
+            ));
+        }
+        changed_fields.push(FieldChange {
+            target_id: "bot".into(),
+            target_name: "Playtest bots".into(),
+            field: "bot".into(),
+            old: json_val(&old.bot.runs.len()),
+            new: json_val(&new.bot.runs.len()),
+            label_fa: "اجراهای ربات".into(),
+            label_en: "Bot runs".into(),
+        });
+    }
+
     if old.code != new.code {
         let old_ids: BTreeMap<&str, &ir::code::CodeModule> = old
             .code

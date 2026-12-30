@@ -12,6 +12,7 @@ pub mod adventure_script;
 pub mod ai_script;
 pub mod anim_script;
 pub mod audio_script;
+pub mod bot_script;
 pub mod character_script;
 pub mod combat_script;
 pub mod coop_script;
@@ -326,6 +327,9 @@ fn build_project_godot(
     }
     if project.accessibility.is_active() {
         out.push_str("AccessibilityRuntime=\"*res://scripts/accessibility_runtime.gd\"\n");
+    }
+    if project.bot.is_active() {
+        out.push_str("BotRuntime=\"*res://scripts/bot_runtime.gd\"\n");
     }
     out.push_str("SaveSystem=\"*res://scripts/save_system.gd\"\n");
     out.push_str("MenuSystem=\"*res://scripts/menu_system.gd\"\n");
@@ -676,6 +680,14 @@ pub fn generate_project(
     }
 
     let mut warnings: Vec<CodegenWarning> = Vec::new();
+    for e in ir::playtest_bots::validate_bot_config(&project.bot) {
+        warnings.push(CodegenWarning::new(
+            &e.code,
+            e.message_fa.clone(),
+            e.message_en.clone(),
+            e.entity_id.clone(),
+        ));
+    }
     if !project.accessibility.is_default() {
         for e in ir::accessibility::validate_accessibility(project) {
             warnings.push(CodegenWarning::new(
@@ -970,6 +982,12 @@ pub fn generate_project(
                 compiled.godot_shader.into_bytes(),
             );
         }
+    }
+    if project.bot.is_active() {
+        files.insert(
+            "scripts/bot_runtime.gd".into(),
+            crate::bot_script::bot_runtime_script(project).into_bytes(),
+        );
     }
     if project.accessibility.is_active() {
         files.insert(
@@ -1684,6 +1702,15 @@ pub fn generate_project(
             "jointKinds": ir::physics_fun::JOINT_KINDS,
             "runtimeFile": "res://scripts/physics_runtime.gd",
             "fracturePipeline": "pre-cut pieces; no runtime CSG",
+        });
+    }
+    if project.bot.is_active() {
+        mapping_json["bots"] = serde_json::json!({
+            "config": project.bot,
+            "kinds": ir::playtest_bots::BOT_KINDS,
+            "ciSuite": ir::playtest_bots::run_bot_suite(project),
+            "runtimeFile": "res://scripts/bot_runtime.gd",
+            "readOnly": true,
         });
     }
     if project.accessibility.is_active() {

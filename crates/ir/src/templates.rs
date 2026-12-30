@@ -570,6 +570,7 @@ pub fn slice_project(id: &str, name_fa: &str, name_en: &str) -> Project {
         physics_fun: Default::default(),
         profile_save: Default::default(),
         accessibility: Default::default(),
+        bot: Default::default(),
     }
 }
 
@@ -624,6 +625,7 @@ pub fn blank_project(id: &str, name_fa: &str, name_en: &str) -> Project {
         physics_fun: Default::default(),
         profile_save: Default::default(),
         accessibility: Default::default(),
+        bot: Default::default(),
     }
 }
 
