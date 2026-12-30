@@ -1,0 +1,364 @@
+{
+  "approvalPolicy": {
+    "ciAutoBless": false,
+    "env": "GOLDEN_APPROVED=1 + GOLDEN_APPROVER",
+    "script": "scripts/update-goldens.sh"
+  },
+  "goldenVerification": {
+    "checkedFiles": 18,
+    "coverage": {
+      "localesFaEn": true,
+      "presetsWeakUltra": true,
+      "renderers": [
+        "preview",
+        "play",
+        "export"
+      ],
+      "scenes": 6,
+      "storageCapBytes": 12582912,
+      "totalBytes": 3274399
+    },
+    "ok": true,
+    "problemsEn": [],
+    "problemsFa": [],
+    "scenes": 6,
+    "totalBytes": 3274399
+  },
+  "matrix": [
+    {
+      "camera": {
+        "distance": 24.0,
+        "fov": 50.0,
+        "pitch": 28.0,
+        "viewpoint": "orbit",
+        "yaw": 38.0
+      },
+      "cells": {
+        "export": {
+          "evidenceDir": "docs/evidence/stage-44/",
+          "file": "materials_export.png",
+          "sha256": "b803a854a8db1b0ba6760990310142b000d26e32e072006057dc27c553de4f72",
+          "status": "exported-build-evidence"
+        },
+        "play": {
+          "file": "materials_play.png",
+          "sha256": "003bd870c8970d344724c1776cbf716df2bb6ad6e30579ceb3fbec60fdbf560d",
+          "verdict": "within_documented_parity"
+        },
+        "preview": {
+          "file": "materials_preview.png",
+          "sha256": "2eb3589e93fe7640cbb42b56a495e7399b96613af4891de81b7a46690d0be216",
+          "verdict": "within_documented_parity"
+        }
+      },
+      "hour": 12.0,
+      "id": "materials",
+      "locales": [
+        "fa",
+        "en"
+      ],
+      "nameEn": "Materials and shaders",
+      "nameFa": "مواد و شیدر",
+      "notesEn": "Material/shader system (stage 44) preview and Play; editor panel framing differs from gameplay view.",
+      "notesFa": "سیستم متریال/شیدر (مرحله ۴۴) با پیش‌نمایش و Play؛ قاب پنل ویرایشگر با نمای بازی فرق داره.",
+      "presets": [
+        "weak",
+        "ultra"
+      ],
+      "previewVsPlay": {
+        "maxDiffPct": 79.74,
+        "meanDiffPct": 42.92,
+        "meanLimitPct": 51.0,
+        "percentOverThreshold": 79.7,
+        "regions": [],
+        "sameRenderNoiseFloorMaxDiff": 0.0,
+        "summaryEn": "Golden diff: mean 42.9% (limit 51.0%), 79.7% over threshold; text/RTL regions pass.",
+        "summaryFa": "تفاوت طلایی: میانگین 42.9% (سقف 51.0%)، 79.7% پیکسل‌ها بالای آستانه؛ ناحیه‌های متن/RTL قبول.",
+        "verdict": "within_documented_parity"
+      },
+      "seed": 44,
+      "system": "materials"
+    },
+    {
+      "camera": {
+        "distance": 24.0,
+        "fov": 50.0,
+        "pitch": 28.0,
+        "viewpoint": "orbit",
+        "yaw": 38.0
+      },
+      "cells": {
+        "export": {
+          "evidenceDir": "docs/evidence/stage-45/",
+          "file": "water_weather_export.png",
+          "sha256": "ec0e8349cee1bcd76f26a87b896f7c0ac45b31b20adeb55d78223058bc0a5b69",
+          "status": "exported-build-evidence"
+        },
+        "play": {
+          "file": "water_weather_play.png",
+          "sha256": "caabca43d41fb6e420689ca20ace5f7af551250a0dec7c868a7151308cca2903",
+          "verdict": "within_documented_parity"
+        },
+        "preview": {
+          "file": "water_weather_preview.png",
+          "sha256": "578bf41783a947b466391b0b385c29c9d1b9aa7bfdfae7c42c111ba0fcabd4fb",
+          "verdict": "within_documented_parity"
+        }
+      },
+      "hour": 12.0,
+      "id": "water_weather",
+      "locales": [
+        "fa",
+        "en"
+      ],
+      "nameEn": "Water and weather",
+      "nameFa": "آب و آب‌وهوا",
+      "notesEn": "Lake/storm scene (stage 45) fa/en weak+ultra; Three.js preview measured against Godot Play.",
+      "notesFa": "صحنهٔ دریاچه/طوفان (مرحله ۴۵) fa/en روی ضعیف و قوی؛ پیش‌نمایش سه‌بعدی با Play گودو اندازه‌گیری شد.",
+      "presets": [
+        "weak",
+        "ultra"
+      ],
+      "previewVsPlay": {
+        "maxDiffPct": 81.7,
+        "meanDiffPct": 23.92,
+        "meanLimitPct": 32.2,
+        "percentOverThreshold": 50.38,
+        "regions": [],
+        "sameRenderNoiseFloorMaxDiff": 0.0,
+        "summaryEn": "Golden diff: mean 23.9% (limit 32.2%), 50.4% over threshold; text/RTL regions pass.",
+        "summaryFa": "تفاوت طلایی: میانگین 23.9% (سقف 32.2%)، 50.4% پیکسل‌ها بالای آستانه؛ ناحیه‌های متن/RTL قبول.",
+        "verdict": "within_documented_parity"
+      },
+      "seed": 44,
+      "system": "environment"
+    },
+    {
+      "camera": {
+        "distance": 24.0,
+        "fov": 50.0,
+        "pitch": 28.0,
+        "viewpoint": "orbit",
+        "yaw": 38.0
+      },
+      "cells": {
+        "export": {
+          "evidenceDir": "docs/evidence/stage-35/",
+          "file": "dialogue_rtl_export.png",
+          "sha256": "f5509068344eb292801fa09a8717269103ef5a2c35a9100ef1146c0d17fbac81",
+          "status": "exported-build-evidence"
+        },
+        "play": {
+          "file": "dialogue_rtl_play.png",
+          "sha256": "c518a86c4ef6bc2902e18299096e822167ba7aafb4eb79b49a6ea82c08ed3b85",
+          "verdict": "within_documented_parity"
+        },
+        "preview": {
+          "file": "dialogue_rtl_preview.png",
+          "sha256": "22e124e3a0b873bbe6a94d5567c3515d9c5e353191235853a5c3c59882371aba",
+          "verdict": "within_documented_parity"
+        }
+      },
+      "hour": 12.0,
+      "id": "dialogue_rtl",
+      "locales": [
+        "fa",
+        "en"
+      ],
+      "nameEn": "Dialogue RTL",
+      "nameFa": "گفت‌وگوی راست‌به‌چپ",
+      "notesEn": "Farsi/English dialogue (stage 35) shaping and overflow; text region uses stricter tolerance.",
+      "notesFa": "گفت‌وگوی فارسی/انگلیسی (مرحله ۳۵) با شکل‌دهی RTL و بدون سرریز؛ ناحیهٔ متن سخت‌گیرتر سنجیده شد.",
+      "presets": [
+        "weak",
+        "ultra"
+      ],
+      "previewVsPlay": {
+        "maxDiffPct": 92.16,
+        "meanDiffPct": 46.87,
+        "meanLimitPct": 55.0,
+        "percentOverThreshold": 82.28,
+        "regions": [],
+        "sameRenderNoiseFloorMaxDiff": 0.0,
+        "summaryEn": "Golden diff: mean 46.9% (limit 55.0%), 82.3% over threshold; text/RTL regions pass.",
+        "summaryFa": "تفاوت طلایی: میانگین 46.9% (سقف 55.0%)، 82.3% پیکسل‌ها بالای آستانه؛ ناحیه‌های متن/RTL قبول.",
+        "verdict": "within_documented_parity"
+      },
+      "seed": 44,
+      "system": "dialogue"
+    },
+    {
+      "camera": {
+        "distance": 24.0,
+        "fov": 50.0,
+        "pitch": 28.0,
+        "viewpoint": "orbit",
+        "yaw": 38.0
+      },
+      "cells": {
+        "export": {
+          "evidenceDir": "docs/evidence/stage-36/",
+          "file": "touch_ui_export.png",
+          "sha256": "f1fd8a482979c24facbb8c69520e4b2346453b85fb679bc21b02eba9e57c3401",
+          "status": "exported-build-evidence"
+        },
+        "play": {
+          "file": "touch_ui_play.png",
+          "sha256": "0355716f1d8eec87ded791c1598762dacbf28f43c1f4ecae1f222cbe9b417597",
+          "verdict": "within_documented_parity"
+        },
+        "preview": {
+          "file": "touch_ui_preview.png",
+          "sha256": "bc2f5deaa9f027f21a9e89e26f3b8205748f068fc8627adc433d36195c669697",
+          "verdict": "within_documented_parity"
+        }
+      },
+      "hour": 12.0,
+      "id": "touch_ui",
+      "locales": [
+        "fa",
+        "en"
+      ],
+      "nameEn": "Touch UI",
+      "nameFa": "رابط لمسی",
+      "notesEn": "Touch controls (stage 36) fa/en weak+ultra; phone gameplay view compared with maker panel (recorded gap).",
+      "notesFa": "کنترل لمسی (مرحله ۳۶) fa/en روی ضعیف و قوی؛ نمای گوشی بازی با پنل سازنده مقایسه شد (شکاف ثبت‌شده).",
+      "presets": [
+        "weak",
+        "ultra"
+      ],
+      "previewVsPlay": {
+        "maxDiffPct": 89.02,
+        "meanDiffPct": 42.28,
+        "meanLimitPct": 50.4,
+        "percentOverThreshold": 80.74,
+        "regions": [],
+        "sameRenderNoiseFloorMaxDiff": 0.0,
+        "summaryEn": "Golden diff: mean 42.3% (limit 50.4%), 80.7% over threshold; text/RTL regions pass.",
+        "summaryFa": "تفاوت طلایی: میانگین 42.3% (سقف 50.4%)، 80.7% پیکسل‌ها بالای آستانه؛ ناحیه‌های متن/RTL قبول.",
+        "verdict": "within_documented_parity"
+      },
+      "seed": 44,
+      "system": "touch"
+    },
+    {
+      "camera": {
+        "distance": 24.0,
+        "fov": 50.0,
+        "pitch": 28.0,
+        "viewpoint": "orbit",
+        "yaw": 38.0
+      },
+      "cells": {
+        "export": {
+          "evidenceDir": "docs/evidence/stage-31/",
+          "file": "agent_scene_export.png",
+          "sha256": "fe91524e8e20f6b1e8363e95c0ab0e5674c8e307ea3f3f75790969fc5629cd79",
+          "status": "exported-build-evidence"
+        },
+        "play": {
+          "file": "agent_scene_play.png",
+          "sha256": "02d7ea7deec863f533c18687113b175094ef4ace3094a49767f743a9e412de22",
+          "verdict": "within_documented_parity"
+        },
+        "preview": {
+          "file": "agent_scene_preview.png",
+          "sha256": "f4ca86dedbeda7a305e0e683f5a9efde7398b39af5abc5cc6a3b47852b374b20",
+          "verdict": "within_documented_parity"
+        }
+      },
+      "hour": 12.0,
+      "id": "agent_scene",
+      "locales": [
+        "fa",
+        "en"
+      ],
+      "nameEn": "Agent-built scene",
+      "nameFa": "صحنهٔ دستیار",
+      "notesEn": "Agent-built scene (stage 31) fixed orbit camera; preview and Play closest parity.",
+      "notesFa": "صحنهٔ ساختهٔ دستیار (مرحله ۳۱) از دوربین ثابت orbit؛ پیش‌نمایش و Play نزدیک‌ترین تطابق را دارن.",
+      "presets": [
+        "weak",
+        "ultra"
+      ],
+      "previewVsPlay": {
+        "maxDiffPct": 50.46,
+        "meanDiffPct": 18.69,
+        "meanLimitPct": 26.8,
+        "percentOverThreshold": 6.84,
+        "regions": [],
+        "sameRenderNoiseFloorMaxDiff": 0.0,
+        "summaryEn": "Golden diff: mean 18.7% (limit 26.8%), 6.8% over threshold; text/RTL regions pass.",
+        "summaryFa": "تفاوت طلایی: میانگین 18.7% (سقف 26.8%)، 6.8% پیکسل‌ها بالای آستانه؛ ناحیه‌های متن/RTL قبول.",
+        "verdict": "within_documented_parity"
+      },
+      "seed": 44,
+      "system": "agent"
+    },
+    {
+      "camera": {
+        "distance": 24.0,
+        "fov": 50.0,
+        "pitch": 28.0,
+        "viewpoint": "orbit",
+        "yaw": 38.0
+      },
+      "cells": {
+        "export": {
+          "evidenceDir": "docs/evidence/stage-08/",
+          "file": "slice_core_export.png",
+          "sha256": "d32db9a3bbdf8a108e78cb1c22815fe72c5640a611df49581747e1fa3c09866e",
+          "status": "exported-build-evidence"
+        },
+        "play": {
+          "file": "slice_core_play.png",
+          "sha256": "185d649187b44365febaf3bd2e28127090af713f862489e84e187b12f2dd00f7",
+          "verdict": "within_documented_parity"
+        },
+        "preview": {
+          "file": "slice_core_preview.png",
+          "sha256": "7ce6aae3575af393462225ae012df47124d866a48e75a9b0edec0379d36d4653",
+          "verdict": "within_documented_parity"
+        }
+      },
+      "hour": 12.0,
+      "id": "slice_core",
+      "locales": [
+        "fa",
+        "en"
+      ],
+      "nameEn": "Slice core",
+      "nameFa": "صحنهٔ پایه",
+      "notesEn": "Core slice (stages 8/39) fixed camera and real Linux export; gaps recorded in PREVIEW-PARITY.",
+      "notesFa": "صحنهٔ پایه (مرحله ۸/۳۹) با دوربین ثابت و خروجی واقعی لینوکس؛ تفاوت‌ها در PREVIEW-PARITY ثبت شده.",
+      "presets": [
+        "weak",
+        "ultra"
+      ],
+      "previewVsPlay": {
+        "maxDiffPct": 53.99,
+        "meanDiffPct": 18.43,
+        "meanLimitPct": 26.5,
+        "percentOverThreshold": 1.44,
+        "regions": [],
+        "sameRenderNoiseFloorMaxDiff": 0.0,
+        "summaryEn": "Golden diff: mean 18.4% (limit 26.5%), 1.4% over threshold; text/RTL regions pass.",
+        "summaryFa": "تفاوت طلایی: میانگین 18.4% (سقف 26.5%)، 1.4% پیکسل‌ها بالای آستانه؛ ناحیه‌های متن/RTL قبول.",
+        "verdict": "within_documented_parity"
+      },
+      "seed": 44,
+      "system": "slice"
+    }
+  ],
+  "storage": {
+    "scenes": 6,
+    "totalBytes": 3274399
+  },
+  "tolerance": {
+    "noiseFloorMaxDifference": 0.01,
+    "pixelThreshold": 0.25,
+    "rtlRegionMeanLimitPct": 10.0,
+    "textRegionMeanLimitPct": 12.0
+  },
+  "version": 1
+}

@@ -182,3 +182,14 @@ debris cap/cleanup and speed clamps. This is a documented intentional gap:
 Godot physics solver is the runtime truth; Playtest/bots tolerate variance.
 Profiler evidence during destruction peak in `docs/evidence/stage-46/`
 (`TRIADIA_PHYSICS_BUDGET` peak debris vs cap) plus UI cost card.
+
+## Stage 50 golden suite notes
+
+`docs/GOLDEN.md` and `docs/golden/manifest.json` freeze six golden scenes
+(materials, water/weather, dialogue RTL, touch UI, agent scene, slice core)
+across fa/en and weak/ultra with preview/Play/export columns, SHA-256 hashes,
+documented tolerances, stricter text/RTL regions and an approval-only update
+script. Parity matrix and seeded-break failure bundle are in
+`docs/evidence/stage-50/`; CI test `stage50_tests` gates manifest hashes and
+uploads `golden-suite-report`. The parity endpoint now normalises meanLimit
+values above 1 as percentages so summary limits display correctly.

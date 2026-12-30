@@ -1,0 +1,13 @@
+{
+  "diffHeatmap": "seeded_break_materials_diff_heatmap.png",
+  "maxDiff": 0.8562,
+  "meanDiff": 0.5197,
+  "meanLimit": 0.51,
+  "percentOverThreshold": 77.54,
+  "regions": [],
+  "scene": "seeded_break_materials",
+  "sideBySide": "seeded_break_materials_side_by_side.png",
+  "summaryEn": "Golden diff: mean 52.0% (limit 51.0%), 77.5% over threshold; text/RTL regions pass.",
+  "summaryFa": "تفاوت طلایی: میانگین 52.0% (سقف 51.0%)، 77.5% پیکسل‌ها بالای آستانه؛ ناحیه‌های متن/RTL قبول.",
+  "verdict": "needs_review"
+}

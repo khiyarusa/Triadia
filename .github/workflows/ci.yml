@@ -139,6 +139,13 @@ jobs:
         with:
           name: material-golden-render-report
           path: docs/evidence/stage-44/golden-render-report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: golden-suite-report
+          path: |
+            docs/golden/manifest.json
+            docs/evidence/stage-50/parity-matrix.json
+            docs/evidence/stage-50/failure-demo/
 
   export-slice:
     name: Export Windows build and Android test APK

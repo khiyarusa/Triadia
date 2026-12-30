@@ -8950,10 +8950,15 @@ fn handle(mut request: Request, state: &AppState) {
                 .get("threshold")
                 .and_then(|v| v.as_f64())
                 .unwrap_or(0.25);
-            let mean_limit = body
+            let mean_limit_raw = body
                 .get("meanLimit")
                 .and_then(|v| v.as_f64())
                 .unwrap_or(0.20);
+            let mean_limit = if mean_limit_raw > 1.0 {
+                mean_limit_raw / 100.0
+            } else {
+                mean_limit_raw
+            };
             let bookmark = body.get("bookmark").cloned().unwrap_or_else(|| {
                 json!({"mode":"persp","target":[0.0,1.2,0.0],"yawDeg":38.0,"pitchDeg":28.0,"distance":24.0,"fov":50.0})
             });
