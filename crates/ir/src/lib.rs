@@ -32,6 +32,7 @@ pub mod licence;
 pub mod lighting;
 pub mod localisation;
 pub mod materials;
+pub mod matrix;
 pub mod migrate;
 pub mod pc;
 pub mod physics_fun;

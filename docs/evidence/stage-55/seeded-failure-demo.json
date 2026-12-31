@@ -1,0 +1,375 @@
+{
+  "cells": [
+    {
+      "archetype": "slice",
+      "evidence": "docs/evidence/stage-45, stage-48, stage-49, stage-50",
+      "gpuTier": "weak-llvmpipe",
+      "id": "linux-weak-slice-fa",
+      "locale": "fa",
+      "noteEn": "Tested on moz1 weak software GL. (seeded failure reproduced for linux-weak-slice-fa, seed 77)",
+      "noteFa": "روی moz1 با OpenGL نرم‌افزاری ضعیف آزمایش شد. (خرابی کاشته‌شده برای linux-weak-slice-fa، دانه 77)",
+      "os": "linux-x64",
+      "preset": "weak",
+      "seed": 55,
+      "suites": [
+        "golden",
+        "bot",
+        "export",
+        "migration",
+        "accessibility"
+      ],
+      "verdict": "fail"
+    },
+    {
+      "archetype": "slice",
+      "evidence": "docs/evidence/stage-47, stage-48, stage-49",
+      "gpuTier": "weak-llvmpipe",
+      "id": "linux-weak-slice-en",
+      "locale": "en",
+      "noteEn": "English game and UI pass on weak.",
+      "noteFa": "بازی و رابط انگلیسی روی ضعیف سالم.",
+      "os": "linux-x64",
+      "preset": "weak",
+      "seed": 55,
+      "suites": [
+        "golden",
+        "bot",
+        "export",
+        "accessibility"
+      ],
+      "verdict": "pass"
+    },
+    {
+      "archetype": "slice",
+      "evidence": "docs/evidence/stage-44, stage-45, stage-49",
+      "gpuTier": "ultra-softgl",
+      "id": "linux-ultra-slice-fa",
+      "locale": "fa",
+      "noteEn": "Ultra preset tested on moz1 software GL.",
+      "noteFa": "حالت قوی روی moz1 نرم‌افزاری تست شد.",
+      "os": "linux-x64",
+      "preset": "ultra",
+      "seed": 55,
+      "suites": [
+        "golden",
+        "bot",
+        "export"
+      ],
+      "verdict": "pass"
+    },
+    {
+      "archetype": "platformer",
+      "evidence": "docs/evidence/stage-52, crates/codegen/tests/stage52_tests.rs",
+      "gpuTier": "weak-llvmpipe",
+      "id": "linux-weak-platformer-en",
+      "locale": "en",
+      "noteEn": "Platformer sample opens on weak in Godot.",
+      "noteFa": "نمونهٔ پلتفرمر روی ضعیف در گودو باز شد.",
+      "os": "linux-x64",
+      "preset": "weak",
+      "seed": 55,
+      "suites": [
+        "golden",
+        "bot",
+        "export"
+      ],
+      "verdict": "pass"
+    },
+    {
+      "archetype": "racer",
+      "evidence": "crates/ir/tests/racing_tests.rs, docs/evidence/stage-52",
+      "gpuTier": "balanced-software",
+      "id": "linux-balanced-racer-fa",
+      "locale": "fa",
+      "noteEn": "Racer sample validated and generated.",
+      "noteFa": "نمونهٔ مسابقه اعتبارسنجی و تولید شد.",
+      "os": "linux-x64",
+      "preset": "balanced",
+      "seed": 55,
+      "suites": [
+        "bot",
+        "export",
+        "migration"
+      ],
+      "verdict": "pass"
+    },
+    {
+      "archetype": "story",
+      "evidence": "docs/evidence/stage-35, stage-52",
+      "gpuTier": "balanced-software",
+      "id": "linux-balanced-story-fa",
+      "locale": "fa",
+      "noteEn": "RTL dialogue and quest pass.",
+      "noteFa": "گفت‌وگوی RTL و مأموریت سالم.",
+      "os": "linux-x64",
+      "preset": "balanced",
+      "seed": 55,
+      "suites": [
+        "golden",
+        "bot",
+        "migration",
+        "accessibility"
+      ],
+      "verdict": "pass"
+    },
+    {
+      "archetype": "weather",
+      "evidence": "docs/evidence/stage-45, stage-52",
+      "gpuTier": "weak-llvmpipe",
+      "id": "linux-weak-weather-fa",
+      "locale": "fa",
+      "noteEn": "Lake/rain on weak with particle cap.",
+      "noteFa": "دریاچه/باران روی ضعیف با سقف ذرات.",
+      "os": "linux-x64",
+      "preset": "weak",
+      "seed": 55,
+      "suites": [
+        "golden",
+        "bot",
+        "export"
+      ],
+      "verdict": "pass"
+    },
+    {
+      "archetype": "slice",
+      "evidence": "docs/evidence/stage-36",
+      "gpuTier": "weak-llvmpipe",
+      "id": "linux-weak-touch-en",
+      "locale": "en",
+      "noteEn": "Phone touch 390×844 and 844×390 pass.",
+      "noteFa": "لمسی گوشی 390×844 و 844×390 سالم.",
+      "os": "linux-x64",
+      "preset": "weak",
+      "seed": 55,
+      "suites": [
+        "golden",
+        "accessibility"
+      ],
+      "verdict": "pass"
+    },
+    {
+      "archetype": "slice",
+      "evidence": "CI runs 52868728213, 52875260547",
+      "gpuTier": "ci-cpu",
+      "id": "ubuntu-ci-rust-en",
+      "locale": "en",
+      "noteEn": "Full Rust/Svelte/Godot CI pipeline.",
+      "noteFa": "خط لولهٔ کامل Rust/Svelte/گودو.",
+      "os": "ubuntu-latest",
+      "preset": "balanced",
+      "seed": 55,
+      "suites": [
+        "golden",
+        "bot",
+        "export",
+        "migration",
+        "agent-task",
+        "accessibility"
+      ],
+      "verdict": "pass"
+    },
+    {
+      "archetype": "slice",
+      "evidence": "CI windows-clean-run windows-clean-run",
+      "gpuTier": "windows-ci",
+      "id": "windows-x64-clean-fa",
+      "locale": "fa",
+      "noteEn": "Windows build ran on clean machine without Godot.",
+      "noteFa": "خروجی ویندوز بدون گودو نصب‌شده اجرا شد.",
+      "os": "windows-x64",
+      "preset": "balanced",
+      "seed": 55,
+      "suites": [
+        "export"
+      ],
+      "verdict": "pass"
+    },
+    {
+      "archetype": "slice",
+      "evidence": "CI export-slice apksigner/aapt2",
+      "gpuTier": "android-ci",
+      "id": "android-arm64-apk-en",
+      "locale": "en",
+      "noteEn": "APK built and verified with real toolchain (Debug sign); not launched on a real device/emulator.",
+      "noteFa": "APK با ابزار واقعی ساخته و امضا (Debug) شد؛ روی دستگاه/شبیه‌ساز واقعی اجرا نشد.",
+      "os": "android-arm64",
+      "preset": "weak",
+      "seed": 55,
+      "suites": [
+        "export"
+      ],
+      "verdict": "partial"
+    },
+    {
+      "archetype": "slice",
+      "evidence": "stage-39 honest note",
+      "gpuTier": "apple-silicon",
+      "id": "macos-arm64-native-en",
+      "locale": "en",
+      "noteEn": "macOS build/run is not possible on Linux host moz1; needs a Mac.",
+      "noteFa": "روی میزبان لینوکسی moz1 خروجی/اجرای مک ممکن نیست؛ به دستگاه مک نیاز داره.",
+      "os": "macos-arm64",
+      "preset": "balanced",
+      "seed": 55,
+      "suites": [
+        "export"
+      ],
+      "verdict": "not_available"
+    },
+    {
+      "archetype": "slice",
+      "evidence": "stage-55 manual checklist",
+      "gpuTier": "strong-gpu",
+      "id": "strong-gpu-soak-ultra-en",
+      "locale": "en",
+      "noteEn": "No real strong GPU on moz1; only software GL tested.",
+      "noteFa": "GPU قوی واقعی روی moz1 نیست؛ فقط نرم‌افزاری آزمایش شد.",
+      "os": "linux-x64",
+      "preset": "ultra",
+      "seed": 55,
+      "suites": [
+        "golden",
+        "export"
+      ],
+      "verdict": "not_available"
+    }
+  ],
+  "dimensions": {
+    "archetypes": [
+      "slice",
+      "platformer",
+      "racer",
+      "story",
+      "weather"
+    ],
+    "gpuTiers": [
+      "weak-llvmpipe",
+      "balanced-software",
+      "ultra-softgl",
+      "strong-gpu",
+      "ci-cpu",
+      "windows-ci",
+      "android-ci",
+      "apple-silicon"
+    ],
+    "locales": [
+      "fa",
+      "en"
+    ],
+    "os": [
+      "linux-x64",
+      "ubuntu-latest",
+      "windows-x64",
+      "android-arm64",
+      "macos-arm64"
+    ],
+    "presets": [
+      "weak",
+      "balanced",
+      "ultra"
+    ]
+  },
+  "failures": [
+    {
+      "evidence": "docs/evidence/stage-45, stage-48, stage-49, stage-50",
+      "id": "linux-weak-slice-fa",
+      "noteEn": "Tested on moz1 weak software GL. (seeded failure reproduced for linux-weak-slice-fa, seed 77)",
+      "noteFa": "روی moz1 با OpenGL نرم‌افزاری ضعیف آزمایش شد. (خرابی کاشته‌شده برای linux-weak-slice-fa، دانه 77)"
+    }
+  ],
+  "knownIssues": [
+    {
+      "id": "android-no-device",
+      "issueEn": "Android APK has not been installed/launched on a real device/emulator (build + Debug signature verified).",
+      "issueFa": "APK اندروید روی دستگاه/شبیه‌ساز واقعی اجرا/آزمایش نشده (ساخت و امضای Debug تأیید شد).",
+      "severity": "medium"
+    },
+    {
+      "id": "macos-unsupported",
+      "issueEn": "macOS build is unavailable on the Linux moz1 host and must be built/verified on a Mac.",
+      "issueFa": "خروجی مک روی میزبان لینوکسی moz1 در دسترس نیست و باید روی مک ساخته/تأیید بشه.",
+      "severity": "medium"
+    },
+    {
+      "id": "no-strong-gpu",
+      "issueEn": "No real strong GPU on moz1; measurements used software OpenGL.",
+      "issueFa": "GPU قوی واقعی روی moz1 نیست؛ سنجش‌ها با OpenGL نرم‌افزاری انجام شدن.",
+      "severity": "low"
+    },
+    {
+      "id": "manual-feel-pending",
+      "issueEn": "Game feel, beauty and Persian reading need human review (manual checklist).",
+      "issueFa": "حس بازی، زیبایی و خواندن فارسی نیاز به بازبینی انسانی داره (چک‌لیست دستی).",
+      "severity": "low"
+    },
+    {
+      "id": "updater-unsigned-demo",
+      "issueEn": "Update demo is local signed:false; automatic signed install stays disabled until Amin's certificate is configured.",
+      "issueFa": "دموی به‌روزرسانی محلی و signed:false است؛ نصب خودکار امضاشده تا تنظیم گواهی امین غیرفعال می‌مونه.",
+      "severity": "low"
+    },
+    {
+      "id": "seeded-linux-weak-slice-fa",
+      "issueEn": "Seeded failure in cell linux-weak-slice-fa was reported.",
+      "issueFa": "خرابی کاشته‌شده در سلول linux-weak-slice-fa گزارش شد.",
+      "severity": "high"
+    }
+  ],
+  "manualChecklist": [
+    {
+      "id": "feel",
+      "itemEn": "Control/jump feel (manual, real device)",
+      "itemFa": "حس کنترل و پرش (دستی، روی دستگاه واقعی)",
+      "noteEn": "Automation cannot judge game feel; Amin/player review required.",
+      "status": "manual-needed"
+    },
+    {
+      "id": "beauty",
+      "itemEn": "Visual beauty and scene readability",
+      "itemFa": "زیبایی بصری و خوانایی صحنه",
+      "noteEn": "Screenshots reviewed automatically for overflow/crowding; beauty needs human sign-off.",
+      "status": "manual-needed"
+    },
+    {
+      "id": "rtl_reading",
+      "itemEn": "Reading Persian copy and shaping",
+      "itemFa": "خواندن روان متن فارسی و شکل‌دهی",
+      "noteEn": "RTL screenshots captured; native reading review required.",
+      "status": "manual-needed"
+    },
+    {
+      "id": "touch_ergonomics",
+      "itemEn": "Touch ergonomics on a real phone",
+      "itemFa": "راحتی لمس روی گوشی واقعی",
+      "noteEn": "No physical Android device/emulator on moz1.",
+      "status": "manual-needed"
+    },
+    {
+      "id": "sound",
+      "itemEn": "Audio quality and mix balance",
+      "itemFa": "کیفیت صدا و تعادل میکس",
+      "noteEn": "Dummy audio driver used in Xvfb capture; human listening needed.",
+      "status": "manual-needed"
+    }
+  ],
+  "seed": 77,
+  "suites": [
+    "golden",
+    "bot",
+    "export",
+    "migration",
+    "agent-task",
+    "accessibility"
+  ],
+  "summary": {
+    "fail": 1,
+    "knownIssuesCount": 6,
+    "notAvailable": 2,
+    "noteEn": "Every cell has a recorded verdict; unavailable/partial cells are not hidden and appear in known issues.",
+    "noteFa": "هر سلول حکم ثبت‌شده داره؛ سلول‌های ناموجود/ناقص پنهان نشدن و در فهرست مشکلات شناخته‌شده هستن.",
+    "partial": 1,
+    "pass": 9,
+    "total": 13
+  },
+  "version": 1
+}

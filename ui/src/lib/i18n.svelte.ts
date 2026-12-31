@@ -3113,6 +3113,17 @@ export const en = {
   'update.crashHint': "Off by default; nothing is collected or sent unless you opt in and approve the preview.",
   'update.feedback': "Feedback route",
   'update.failures': "Update failure recovery",
+  'matrix.panel': "Test matrix",
+  'matrix.title': "Mass testing matrix",
+  'matrix.intro': "Devices, GPUs, OSes, languages, presets and project types with recorded verdicts, evidence and honest failures — plus manual checks automation cannot judge.",
+  'matrix.all': "All",
+  'matrix.pass': "Pass",
+  'matrix.fail': "Fail",
+  'matrix.partial': "Partial",
+  'matrix.notAvailable': "Not available",
+  'matrix.cells': "Cells",
+  'matrix.manual': "Manual checklist",
+  'matrix.known': "Known issues",
 } as const;
 
 export const fa: Record<keyof typeof en, string> = {
@@ -6229,6 +6240,17 @@ export const fa: Record<keyof typeof en, string> = {
   'update.crashHint': "پیش‌فرض خاموشه؛ هیچ چیزی جمع یا ارسال نمی‌شه مگر خودت اجازه بدی و پیش‌نمایش رو تأیید کنی.",
   'update.feedback': "مسیر بازخورد",
   'update.failures': "بازیابی خطای به‌روزرسانی",
+  'matrix.panel': "ماتریس تست",
+  'matrix.title': "ماتریس تست انبوه",
+  'matrix.intro': "دستگاه‌ها، GPUها، سیستم‌عامل‌ها، زبان‌ها، پریست‌ها و نوع پروژه‌ها با حکم ثبت‌شده، شاهد و شکست‌های صادقانه — به‌همراه بررسی دستی چیزهایی که خودکار قابل قضاوت نیستن.",
+  'matrix.all': "همه",
+  'matrix.pass': "قبول",
+  'matrix.fail': "رد",
+  'matrix.partial': "ناقص",
+  'matrix.notAvailable': "در دسترس نیست",
+  'matrix.cells': "سلول‌ها",
+  'matrix.manual': "چک‌لیست دستی",
+  'matrix.known': "مشکلات شناخته‌شده",
 };
 
 export type Locale = 'fa' | 'en';

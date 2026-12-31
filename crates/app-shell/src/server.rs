@@ -516,6 +516,11 @@ fn handle(mut request: Request, state: &AppState) {
         return;
     }
 
+    if method == Method::Get && path == "/api/matrix" {
+        respond_json(request, 200, &ir::matrix::matrix_report());
+        return;
+    }
+
     if method == Method::Get && path == "/api/updater" {
         let (st, settings) = load_updater_state(state);
         respond_json(

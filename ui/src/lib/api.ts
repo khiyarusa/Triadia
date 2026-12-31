@@ -554,6 +554,7 @@ export const api = {
   security: () => request<Record<string, any>>('/api/security'),
   credits: (id: string) => request<Record<string, any>>(`/api/projects/${id}/credits`),
   updater: () => request<Record<string, any>>('/api/updater'),
+  matrix: () => request<Record<string, any>>('/api/matrix'),
   updaterSettings: (payload: Record<string, unknown>) => post<Record<string, any>>('/api/updater/settings', payload),
   updaterDemoPackage: () => request<Record<string, any>>('/api/updater/demo-package'),
   updaterInstall: (payload: Record<string, unknown>) => post<Record<string, any>>('/api/updater/install', payload),
