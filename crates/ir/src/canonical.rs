@@ -1,6 +1,5 @@
 use crate::types::{Project, Scene};
 use serde_json::{Map, Number, Value};
-use std::collections::BTreeMap;
 
 /// Fixed float precision used everywhere in canonical IR (6 decimal places).
 pub const FLOAT_PRECISION: f64 = 1_000_000.0;
@@ -77,17 +76,16 @@ pub fn canonicalize_project(project: &Project) -> Project {
 }
 
 pub fn canonicalize_value(value: Value) -> Result<Value, String> {
+    // serde_json's Map is already key-sorted (BTreeMap) by default, so avoid
+    // rebuilding it through a second BTreeMap; only recurse and normalise
+    // numbers. Arrays keep order; object keys stay canonical/sorted.
     match value {
         Value::Object(map) => {
-            let mut sorted: BTreeMap<String, Value> = BTreeMap::new();
+            let mut out = Map::with_capacity(map.len());
             for (k, v) in map {
-                sorted.insert(k, canonicalize_value(v)?);
+                out.insert(k, canonicalize_value(v)?);
             }
-            let mut ordered = Map::new();
-            for (k, v) in sorted {
-                ordered.insert(k, v);
-            }
-            Ok(Value::Object(ordered))
+            Ok(Value::Object(out))
         }
         Value::Array(items) => {
             let mut out = Vec::with_capacity(items.len());
@@ -136,7 +134,8 @@ pub fn content_hash(project: &Project) -> Result<String, String> {
 
 pub fn canonical_scene_json(scene: &Scene) -> Result<String, String> {
     let value = serde_json::to_value(scene).map_err(|e| e.to_string())?;
-    canonical_json_value(&value)
+    let canon = canonicalize_value(value)?;
+    serde_json::to_string(&canon).map_err(|e| e.to_string())
 }
 
 pub fn scene_hash(scene: &Scene) -> Result<String, String> {

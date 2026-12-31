@@ -1,0 +1,18 @@
+{
+  "benchmarksMs": {
+    "agent_tool_lookup": 0.616,
+    "app_state_startup": 0.323,
+    "canonical_hash_slice": 4.511,
+    "canonical_json_slice": 4.385,
+    "codegen_generate_weak": 20.706,
+    "create_slice_project": 0.371,
+    "parse_project_bytes_slice": 3.085,
+    "search_nodes_slice": 0.006,
+    "validate_project_slice": 0.911
+  },
+  "memoryBudgetMb": 512,
+  "rssKb": 16564,
+  "startupBudgetMs": 1500,
+  "startupTargetMs": 800,
+  "tag": "before"
+}

@@ -11,6 +11,7 @@ pub mod ai;
 pub mod android;
 pub mod anim;
 pub mod audio;
+pub mod cache;
 pub mod canonical;
 pub mod cards;
 pub mod characters;
