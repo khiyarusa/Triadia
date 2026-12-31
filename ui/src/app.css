@@ -984,3 +984,61 @@ body.a11y-high-contrast {
 body.a11y-no-focus :focus-visible {
   outline: none !important;
 }
+
+/* Stage 57 polish: purposeful motion, lively surfaces, readable selection. */
+::selection {
+  background: color-mix(in srgb, var(--accent-2) 35%, transparent);
+}
+button,
+.template-card,
+.home-card,
+.project-row,
+.mini {
+  transition:
+    transform 0.16s cubic-bezier(0.2, 0.7, 0.2, 1),
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease,
+    color 0.16s ease;
+}
+button:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+button:not(:disabled):active {
+  transform: translateY(0) scale(0.985);
+}
+.home-hero h1 {
+  animation: tria-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.home-hero .lead,
+.version-row {
+  animation: tria-rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) 0.06s both;
+}
+.home-card,
+.gallery-card,
+.onboard-card {
+  animation: tria-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) 0.08s both;
+}
+.onboard-card {
+  animation-delay: 0.14s;
+}
+@keyframes tria-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-hero h1,
+  .home-hero .lead,
+  .version-row,
+  .home-card,
+  .gallery-card,
+  .onboard-card {
+    animation: none !important;
+  }
+}

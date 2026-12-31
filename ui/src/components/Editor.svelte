@@ -931,8 +931,9 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    width: min(300px, 34vw);
-    max-width: 320px;
+    width: min(284px, 31vw);
+    max-width: 300px;
+    animation: drawer-in 0.16s cubic-bezier(0.2, 0.7, 0.2, 1) both;
     display: flex;
     flex-direction: column;
     background: color-mix(in srgb, var(--bg-elev) 94%, transparent);
@@ -944,7 +945,17 @@
 
   .drawer.left {
     inset-inline-start: 0;
-    width: min(264px, 30vw);
+    width: min(248px, 26vw);
+  }
+  @keyframes drawer-in {
+    from {
+      opacity: 0.4;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
   .drawer.right {
@@ -972,6 +983,7 @@
 
   .tab-list button {
     border: 0;
+    border-radius: 6px;
     background: transparent;
     padding: 5px 8px;
     border-radius: 6px;
