@@ -65,6 +65,7 @@
   import BotPanel from './BotPanel.svelte';
   import SecurityPanel from './SecurityPanel.svelte';
   import CreditsPanel from './CreditsPanel.svelte';
+  import UpdatePanel from './UpdatePanel.svelte';
   import AgentPanel from './AgentPanel.svelte';
   import { togglePlay } from '../lib/play.svelte';
   import { viewportBridge } from '../lib/viewport-bridge';
@@ -278,6 +279,7 @@
     bot: 'bot.panel',
     security: 'security.panel',
     credits: 'credits.panel',
+    update: 'update.panel',
     agent: 'agent.panel'
   };
   const railTabs = [
@@ -321,6 +323,7 @@
     { id: 'bot', glyph: '🤖', label: 'bot.panel' },
     { id: 'security', glyph: '🛡', label: 'security.panel' },
     { id: 'credits', glyph: '✦', label: 'credits.panel' },
+    { id: 'update', glyph: '⟳', label: 'update.panel' },
     { id: 'agent', glyph: '✦', label: 'agent.panel' }
   ] as const;
 </script>
@@ -491,6 +494,8 @@
             <SecurityPanel />
           {:else if editor.layout.rightTab === 'credits'}
             <CreditsPanel />
+          {:else if editor.layout.rightTab === 'update'}
+            <UpdatePanel />
           {:else if editor.layout.rightTab === 'agent'}
             <AgentPanel />
           {:else if editor.layout.rightTab === 'combat'}

@@ -50,6 +50,7 @@ pub mod templates;
 pub mod terrain;
 pub mod touch;
 pub mod types;
+pub mod updater;
 pub mod validate;
 pub mod vfx;
 

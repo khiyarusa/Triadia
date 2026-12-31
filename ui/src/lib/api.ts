@@ -553,6 +553,12 @@ export const api = {
     post<Record<string, any>>(`/api/projects/${id}/bots/replay`, payload),
   security: () => request<Record<string, any>>('/api/security'),
   credits: (id: string) => request<Record<string, any>>(`/api/projects/${id}/credits`),
+  updater: () => request<Record<string, any>>('/api/updater'),
+  updaterSettings: (payload: Record<string, unknown>) => post<Record<string, any>>('/api/updater/settings', payload),
+  updaterDemoPackage: () => request<Record<string, any>>('/api/updater/demo-package'),
+  updaterInstall: (payload: Record<string, unknown>) => post<Record<string, any>>('/api/updater/install', payload),
+  updaterRollback: () => post<Record<string, any>>('/api/updater/rollback', {}),
+  updaterCrashPreview: (payload: Record<string, unknown>) => post<Record<string, any>>('/api/updater/crash-preview', payload),
   profiler: (id: string, query: Record<string, string | number> = {}) => {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(query)) qs.set(k, String(v));

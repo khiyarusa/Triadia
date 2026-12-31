@@ -32,6 +32,37 @@ impl AppState {
     }
 }
 
+fn updater_state_path(state: &AppState) -> std::path::PathBuf {
+    state.paths.config.join("updater-state.json")
+}
+fn updater_settings_path(state: &AppState) -> std::path::PathBuf {
+    state.paths.config.join("updater-settings.json")
+}
+fn load_updater_state(state: &AppState) -> (ir::updater::UpdateState, ir::updater::UpdateSettings) {
+    let _ = std::fs::create_dir_all(&state.paths.config);
+    let st = std::fs::read_to_string(updater_state_path(state))
+        .ok()
+        .and_then(|t| serde_json::from_str::<ir::updater::UpdateState>(&t).ok())
+        .unwrap_or_else(|| ir::updater::UpdateState::initial(env!("CARGO_PKG_VERSION")));
+    let settings = std::fs::read_to_string(updater_settings_path(state))
+        .ok()
+        .and_then(|t| serde_json::from_str::<ir::updater::UpdateSettings>(&t).ok())
+        .unwrap_or_default();
+    (st, settings)
+}
+fn save_updater_state(state: &AppState, st: &ir::updater::UpdateState) {
+    let _ = std::fs::create_dir_all(&state.paths.config);
+    if let Ok(text) = serde_json::to_string_pretty(st) {
+        let _ = std::fs::write(updater_state_path(state), text + "\n");
+    }
+}
+fn save_updater_settings(state: &AppState, settings: &ir::updater::UpdateSettings) {
+    let _ = std::fs::create_dir_all(&state.paths.config);
+    if let Ok(text) = serde_json::to_string_pretty(settings) {
+        let _ = std::fs::write(updater_settings_path(state), text + "\n");
+    }
+}
+
 pub fn serve(addr: &str, state: AppState) -> Result<(), String> {
     let server = Server::http(addr).map_err(|e| format!("could not bind {addr}: {e}"))?;
     log_event("info", "server.listen", &[("addr", addr)]);
@@ -482,6 +513,201 @@ fn handle(mut request: Request, state: &AppState) {
             }
             Err(e) => respond_json(request, 500, &json!({ "error": e })),
         }
+        return;
+    }
+
+    if method == Method::Get && path == "/api/updater" {
+        let (st, settings) = load_updater_state(state);
+        respond_json(
+            request,
+            200,
+            &ir::updater::updater_report(&st, &settings, env!("CARGO_PKG_VERSION")),
+        );
+        return;
+    }
+
+    if method == Method::Post && path == "/api/updater/settings" {
+        let body: Value = serde_json::from_slice(&read_body(&mut request).unwrap_or_default())
+            .unwrap_or(Value::Null);
+        let settings: ir::updater::UpdateSettings = match serde_json::from_value(
+            body.get("settings").cloned().unwrap_or(body),
+        ) {
+            Ok(s) => s,
+            Err(_) => {
+                respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "UPDATE_SETTINGS_INVALID", "messageFa": "تنظیمات به‌روزرسانی نامعتبره.", "messageEn": "Update settings are invalid."}}),
+                );
+                return;
+            }
+        };
+        if !ir::updater::CHANNELS.contains(&settings.channel.as_str()) {
+            respond_json(
+                request,
+                422,
+                &json!({"error": {"code": "UPDATE_BAD_CHANNEL", "messageFa": "کانال باید پایدار یا بتا باشه.", "messageEn": "Channel must be stable or beta."}}),
+            );
+            return;
+        }
+        save_updater_settings(state, &settings);
+        let (st, _) = load_updater_state(state);
+        respond_json(
+            request,
+            200,
+            &json!({"ok": true, "report": ir::updater::updater_report(&st, &settings, env!("CARGO_PKG_VERSION"))}),
+        );
+        return;
+    }
+
+    if method == Method::Get && path == "/api/updater/demo-package" {
+        let (st, _) = load_updater_state(state);
+        let next = if st.installed_version == "0.2.0-demo" {
+            "0.3.0-demo"
+        } else {
+            "0.2.0-demo"
+        };
+        let artifact = format!("triadia-demo-update-{next}").into_bytes();
+        let sha = ir::updater::sha256_hex(&artifact);
+        let pkg = ir::updater::UpdatePackage {
+            format: ir::updater::UPDATE_FORMAT.into(),
+            version: next.into(),
+            channel: "stable".into(),
+            platform: "linux-x86_64".into(),
+            artifact_name: format!("triadia-maker-{next}"),
+            sha256: sha.clone(),
+            size: artifact.len() as u64,
+            signed: false,
+            signature: String::new(),
+            min_from_version: "0.1.0".into(),
+            rollout_percent: 100.0,
+            halted: false,
+            changelog_fa: vec![
+                "نسخهٔ آزمایشی محلی برای نمایش نصب و برگشت؛ امضا ندارد (signed:false).".into(),
+            ],
+            changelog_en: vec![
+                "Local test update for install/rollback demo; unsigned (signed:false).".into(),
+            ],
+        };
+        use base64::Engine;
+        respond_json(
+            request,
+            200,
+            &json!({"package": pkg, "artifactBase64": base64::engine::general_purpose::STANDARD.encode(&artifact), "honestLabel": "signed:false — manual confirmation required"}),
+        );
+        return;
+    }
+
+    if method == Method::Post && path == "/api/updater/install" {
+        let body: Value = serde_json::from_slice(&read_body(&mut request).unwrap_or_default())
+            .unwrap_or(Value::Null);
+        let pkg: ir::updater::UpdatePackage = match serde_json::from_value(
+            body.get("package").cloned().unwrap_or(Value::Null),
+        ) {
+            Ok(p) => p,
+            Err(_) => {
+                respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "UPDATE_BAD_MANIFEST", "messageFa": "مانیفست به‌روزرسانی نامعتبره.", "messageEn": "The update manifest is invalid."}}),
+                );
+                return;
+            }
+        };
+        use base64::Engine;
+        let bytes = match base64::engine::general_purpose::STANDARD.decode(
+            body.get("artifactBase64")
+                .and_then(|v| v.as_str())
+                .unwrap_or(""),
+        ) {
+            Ok(b) => b,
+            Err(_) => {
+                respond_json(
+                    request,
+                    422,
+                    &json!({"error": {"code": "UPDATE_BAD_ARTIFACT", "messageFa": "فایل بستهٔ به‌روزرسانی خوانده نشد.", "messageEn": "The update artifact could not be decoded."}}),
+                );
+                return;
+            }
+        };
+        let manual = body
+            .get("manualConfirmed")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        let client = body
+            .get("clientId")
+            .and_then(|v| v.as_str())
+            .unwrap_or("device-a");
+        let (mut st, settings) = load_updater_state(state);
+        match ir::updater::install_update(&mut st, &settings, &pkg, &bytes, manual, client) {
+            Ok(res) => {
+                save_updater_state(state, &st);
+                log_event(
+                    "info",
+                    "updater.install",
+                    &[("version", &st.installed_version)],
+                );
+                respond_json(
+                    request,
+                    200,
+                    &json!({"ok": true, "result": res, "state": st, "report": ir::updater::updater_report(&st, &settings, env!("CARGO_PKG_VERSION"))}),
+                );
+            }
+            Err(e) => respond_json(request, 409, &json!({"error": e})),
+        }
+        return;
+    }
+
+    if method == Method::Post && path == "/api/updater/rollback" {
+        let (mut st, settings) = load_updater_state(state);
+        match ir::updater::rollback_update(&mut st) {
+            Ok(res) => {
+                save_updater_state(state, &st);
+                respond_json(
+                    request,
+                    200,
+                    &json!({"ok": true, "result": res, "state": st, "report": ir::updater::updater_report(&st, &settings, env!("CARGO_PKG_VERSION"))}),
+                );
+            }
+            Err(e) => respond_json(request, 409, &json!({"error": e})),
+        }
+        return;
+    }
+
+    if method == Method::Post && path == "/api/updater/crash-preview" {
+        let body: Value = serde_json::from_slice(&read_body(&mut request).unwrap_or_default())
+            .unwrap_or(Value::Null);
+        let (_, settings) = load_updater_state(state);
+        let error_text = body
+            .get("errorText")
+            .and_then(|v| v.as_str())
+            .unwrap_or("sample error with key sk-demo123456789 and /home/user/project");
+        let actions: Vec<String> = body
+            .get("actions")
+            .and_then(|v| v.as_array())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|x| x.as_str().map(String::from))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let paths: Vec<String> = body
+            .get("projectPaths")
+            .and_then(|v| v.as_array())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|x| x.as_str().map(String::from))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let report = ir::updater::build_crash_report(
+            &settings,
+            env!("CARGO_PKG_VERSION"),
+            error_text,
+            &actions,
+            &paths,
+        );
+        respond_json(request, 200, &json!({"ok": true, "report": report}));
         return;
     }
 
