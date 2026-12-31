@@ -1,0 +1,297 @@
+{
+  "product": "Triadia",
+  "tentativeName": true,
+  "version": "v1.0.0",
+  "signed": false,
+  "signatureNoteFa": "همهٔ خروجی‌ها صادقانه signed:false هستن؛ APK تست با امضای Debug ابزار اندروید (TEST-SIGNED) ساخته شده و امضای انتشار با گواهی امین تنظیم نشده.",
+  "signatureNoteEn": "All artefacts are honestly signed:false; the Android APK is test-signed with the Android Debug key (TEST-SIGNED) and release signing with Amin certificate is not configured.",
+  "artifacts": [
+    {
+      "target": "linux",
+      "kind": "slice-boundle",
+      "note": "Linux x86_64 exported slice game (ELF64, unsigned)",
+      "folder": "linux",
+      "files": [
+        {
+          "path": "linux/CREDITS.txt",
+          "bytes": 393,
+          "sha256": "2ee32a0b0d7e944b8cc943df7183cce39a717215fa1a2ad98783f927f009d947"
+        },
+        {
+          "path": "linux/LICENCE-REPORT.txt",
+          "bytes": 509,
+          "sha256": "c0b7e79030fed1f6c38bef527fe08316256f1421faa5f9b6c07b1c4faabaebd2"
+        },
+        {
+          "path": "linux/README-en.txt",
+          "bytes": 1329,
+          "sha256": "9b48f63d8200c6922162c9ded636b68fd1b00fb6869036c139b203213013bd19"
+        },
+        {
+          "path": "linux/README-fa.txt",
+          "bytes": 1753,
+          "sha256": "8c1b81dcfb5d69b59d920f65d23d32e1f77b1fac9115adb93625d31ce329768c"
+        },
+        {
+          "path": "linux/SHA256SUMS.txt",
+          "bytes": 644,
+          "sha256": "48ee75d48c61fc8172149289877416283302d26429ab0e90bdb399672999da7c"
+        },
+        {
+          "path": "linux/SHARE-en.txt",
+          "bytes": 1248,
+          "sha256": "7ef071315c15c111572f7a69f47a4a242e9bc522c7c1f65e37d18166fafcaf09"
+        },
+        {
+          "path": "linux/SHARE-fa.txt",
+          "bytes": 1526,
+          "sha256": "eb2dacf7e96f6602f3cbfc491d9a473c314dca16e2a4976fa39551883fcb7746"
+        },
+        {
+          "path": "linux/UNSIGNED.txt",
+          "bytes": 456,
+          "sha256": "2acaccf4a0b43683b3072f3d8911a75456f8fdc9007dee82f5a7512809f5ba39"
+        },
+        {
+          "path": "linux/build-info.json",
+          "bytes": 3049,
+          "sha256": "1cf555f354f82335694b21d9c444cf224dbde7255b5df1c084786dead1aebf7b"
+        },
+        {
+          "path": "linux/build-size-report.json",
+          "bytes": 320,
+          "sha256": "cb6130eb691b1dcac008fea12bcf4d0cdf9911d0831fb34e81749d8030428988"
+        },
+        {
+          "path": "linux/build-size-report.txt",
+          "bytes": 301,
+          "sha256": "25c3c65ab97f168aa356ec891a5e94c7226d7e7bbf7dcc2054fb2236bc581956"
+        },
+        {
+          "path": "linux/export-report.json",
+          "bytes": 6825,
+          "sha256": "40548081e0bcd604424970994a7cc98523faf27321e640177ffc4d4b3aae18cc"
+        },
+        {
+          "path": "linux/export.log",
+          "bytes": 6050,
+          "sha256": "371a0995ef0483a0d245b4eff1c8c3b2296f1a5329e774a16a41a29bef5e5b7b"
+        },
+        {
+          "path": "linux/licence-report.json",
+          "bytes": 346,
+          "sha256": "ec85fcb5dbadc8c36358e3b9224744bcdf951a9b11f15c561ebdc70c0e6846b4"
+        },
+        {
+          "path": "linux/slice.x86_64",
+          "bytes": 76011584,
+          "sha256": "dddae547ac798d94a47fa76504e0d9ddbb5f54a2d06dd4e7ddda83b724909099"
+        }
+      ],
+      "totalBytes": 76036333
+    },
+    {
+      "target": "windows",
+      "kind": "windows",
+      "note": "Windows x86_64 exported slice game (PE32+, unsigned)",
+      "folder": "windows",
+      "files": [
+        {
+          "path": "windows/CREDITS.txt",
+          "bytes": 393,
+          "sha256": "2ee32a0b0d7e944b8cc943df7183cce39a717215fa1a2ad98783f927f009d947"
+        },
+        {
+          "path": "windows/LICENCE-REPORT.txt",
+          "bytes": 511,
+          "sha256": "60933041f04efd143d550d2a900f6603407a005bc2bf586d9266be45b2728fb1"
+        },
+        {
+          "path": "windows/README-en.txt",
+          "bytes": 1299,
+          "sha256": "b662db9c6cc8ea30d1e1dd54c3125c2073016d6606a78715aa6f9107b982a3dd"
+        },
+        {
+          "path": "windows/README-fa.txt",
+          "bytes": 1731,
+          "sha256": "182f8e09fedcb08cd0b8b94080b1eba2e853a8a2aacafde8857e60c5b1ff8906"
+        },
+        {
+          "path": "windows/SHA256SUMS.txt",
+          "bytes": 641,
+          "sha256": "2c6d791457c29349ee2656404c96d6e3f93896193002a9000280c8ba6e3539e5"
+        },
+        {
+          "path": "windows/SHARE-en.txt",
+          "bytes": 1248,
+          "sha256": "06dabfd65e035b4b3a78920a9c53c0bf4076e48ec1cdbeaa6aae7e97ea350372"
+        },
+        {
+          "path": "windows/SHARE-fa.txt",
+          "bytes": 1526,
+          "sha256": "c3c9bd2cf703aac22c613161040a0f7ad656c893cbc5e908e6754bffa917f414"
+        },
+        {
+          "path": "windows/UNSIGNED.txt",
+          "bytes": 396,
+          "sha256": "eecbaced06e3c0d96c287780b313ac996a5f83f3b0b445129a3f691e2466e745"
+        },
+        {
+          "path": "windows/build-info.json",
+          "bytes": 3049,
+          "sha256": "920f3ce91d705f7d1b6cb4fbf8a38a41b7865f5a2e63276ee8351ee4d45d7b86"
+        },
+        {
+          "path": "windows/build-size-report.json",
+          "bytes": 649,
+          "sha256": "f6cd284766d9ced8409705a8478bf95e0bd733c9c61e0a430ad06f52007b8c36"
+        },
+        {
+          "path": "windows/build-size-report.txt",
+          "bytes": 436,
+          "sha256": "3d5e0ae8b2c929bc0fe5b76ebf74f2c89e7f4ab1832692d7e9e5af98d9790f46"
+        },
+        {
+          "path": "windows/export-report.json",
+          "bytes": 7082,
+          "sha256": "0b74645b9e6a22c6bec01d1bbe973d34d0ca367e2dc968df4b962ad71ce078e3"
+        },
+        {
+          "path": "windows/export.log",
+          "bytes": 6050,
+          "sha256": "371a0995ef0483a0d245b4eff1c8c3b2296f1a5329e774a16a41a29bef5e5b7b"
+        },
+        {
+          "path": "windows/licence-report.json",
+          "bytes": 346,
+          "sha256": "ec85fcb5dbadc8c36358e3b9224744bcdf951a9b11f15c561ebdc70c0e6846b4"
+        },
+        {
+          "path": "windows/slice.exe",
+          "bytes": 104600384,
+          "sha256": "6c147c9783cdc7f4ce3563739e9d95ecd827a8dde183445dcff987219732a20e"
+        }
+      ],
+      "totalBytes": 104625741
+    },
+    {
+      "target": "android",
+      "kind": "android",
+      "note": "Android APK test build (Debug test-signed, verified by CI apksigner)",
+      "folder": "android",
+      "files": [
+        {
+          "path": "android/CREDITS.html",
+          "bytes": 2092,
+          "sha256": "27a94d9917e0721e24234278c6558329313548becc249840c4aa1aa1dcc4a8f7"
+        },
+        {
+          "path": "android/CREDITS.txt",
+          "bytes": 393,
+          "sha256": "2ee32a0b0d7e944b8cc943df7183cce39a717215fa1a2ad98783f927f009d947"
+        },
+        {
+          "path": "android/LICENCE-REPORT.txt",
+          "bytes": 511,
+          "sha256": "5d892d9a2a7386e7d45b700d2564bbfcd75f0780b588721a6e526ebe4c800012"
+        },
+        {
+          "path": "android/README-en.txt",
+          "bytes": 1283,
+          "sha256": "e4f2bbaad2e9379dd2a3097738bc582296f2e33f2fb90e4d8c4abf8aa672d69b"
+        },
+        {
+          "path": "android/README-fa.txt",
+          "bytes": 1737,
+          "sha256": "097edd20a81ff3d2439f2a6e095c2ec4a73d89c745e386c6c58a869ec95cf534"
+        },
+        {
+          "path": "android/SHA256SUMS.txt",
+          "bytes": 815,
+          "sha256": "3de40d900b4cf6f2fccf010b07b08f8740c450eff0c77e0cb799d4bf55a22e6a"
+        },
+        {
+          "path": "android/SHARE-en.txt",
+          "bytes": 1477,
+          "sha256": "08725ee098db7a8e0a8fc9adf358607349ccd770672f21f9a3d192a5168ee4f9"
+        },
+        {
+          "path": "android/SHARE-fa.txt",
+          "bytes": 1761,
+          "sha256": "a3fb7898b5e42fb35c23f1e2f73bbc160077ad0d503a650d308e006e44105145"
+        },
+        {
+          "path": "android/TEST-SIGNED.txt",
+          "bytes": 386,
+          "sha256": "823ca29a46df11122290fcb1871df5af6570d884fa8870f7ca4a388ae53330aa"
+        },
+        {
+          "path": "android/build-info.json",
+          "bytes": 3360,
+          "sha256": "49635fd956aaa8f365921984afb1af1c8a843a5bf4885dbfde3abe4300a4c056"
+        },
+        {
+          "path": "android/build-size-report.json",
+          "bytes": 1954,
+          "sha256": "0a34d0c5b01ed32176a35c13ea5db79d4906c89b19c4bc653f973b741e926b6a"
+        },
+        {
+          "path": "android/build-size-report.txt",
+          "bytes": 930,
+          "sha256": "e007fd79ab81c364ed1f9405c21be78b4c184db516f7f7dcabe6abb5485a5d3f"
+        },
+        {
+          "path": "android/export-report.json",
+          "bytes": 9611,
+          "sha256": "eceeb3b2db3410889f2effbb16086dba6b108a37f984c0613071da61bd335e0b"
+        },
+        {
+          "path": "android/export.log",
+          "bytes": 8169,
+          "sha256": "a6b130910d6f0267d30302336f79c798eaf0f2aeefa53718ba780d72ff52d47a"
+        },
+        {
+          "path": "android/licence-report.json",
+          "bytes": 346,
+          "sha256": "ec85fcb5dbadc8c36358e3b9224744bcdf951a9b11f15c561ebdc70c0e6846b4"
+        },
+        {
+          "path": "android/slice-test.apk",
+          "bytes": 27638632,
+          "sha256": "e24c2ea822f34cf40c17acfc79f2c268913f46600d56b4dab890e4a53063f3fa"
+        },
+        {
+          "path": "android/slice-test.apk.idsig",
+          "bytes": 222642,
+          "sha256": "a0faeb1ef88aabebcb049e076ea90c521c5f15ed73aefafd1fdc23126f237bc4"
+        }
+      ],
+      "totalBytes": 27896099
+    },
+    {
+      "target": "macos",
+      "kind": "macos",
+      "note": "macOS x86_64 exported slice game ZIP (codesign disabled, not notarized; not launch-tested on Linux)",
+      "folder": "macos",
+      "files": [
+        {
+          "path": "macos/slice-macos.zip",
+          "bytes": 30510040,
+          "sha256": "11f134018b26e87357b5e5bca4045dabafa81cb9419a1991de84f6fa1bbce306"
+        }
+      ],
+      "totalBytes": 30510040
+    }
+  ],
+  "checksumsFile": "docs/release/SHA256SUMS-v1.0.0.txt",
+  "knownIssues": [
+    "docs/known-issues-en.md",
+    "docs/known-issues-fa.md"
+  ],
+  "docs": [
+    "docs/manual-en.md",
+    "docs/manual-fa.md"
+  ],
+  "releaseNotes": "docs/release/release-notes-fa.md",
+  "releaseNotesEn": "docs/release/release-notes-en.md"
+}
