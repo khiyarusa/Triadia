@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Editor from './components/Editor.svelte';
+  import OnboardingGallery from './components/OnboardingGallery.svelte';
   import { api, type Health } from './lib/api';
   import {
     editor,
@@ -209,6 +210,7 @@
           </button>
         </section>
       </div>
+      <OnboardingGallery />
     </main>
 
     <footer class="home-footer">

@@ -1,0 +1,248 @@
+{
+  "attackSurface": [
+    {
+      "areaEn": "Project IR parser",
+      "areaFa": "خواندن فایل پروژه (IR)",
+      "exposure": "local-file",
+      "id": "ir_parser",
+      "mitigationEn": "Full validation, size caps, finite numbers, fuzz tests and safe error recovery.",
+      "mitigationFa": "اعتبارسنجی کامل، محدودیت اندازه، اعداد محدود، تست فاز و بازگردانی امن خطا.",
+      "status": "hardened"
+    },
+    {
+      "areaEn": "Project bundle import (ZIP)",
+      "areaFa": "ورود بستهٔ پروژه (ZIP)",
+      "exposure": "imported-file",
+      "id": "bundle_import",
+      "mitigationEn": "Shared safe-path contract rejecting .., absolute paths and keys; per-entry hash check; pre-import backup.",
+      "mitigationFa": "مسیر امن مشترک، رد .. و مسیر مطلق و کلیدها، تأیید هش هر ورودی، پشتیبان قبل از ورود.",
+      "status": "hardened"
+    },
+    {
+      "areaEn": "Plugins",
+      "areaFa": "افزونه‌ها",
+      "exposure": "third-party-data",
+      "id": "plugin_sandbox",
+      "mitigationEn": "Declarative allowlisted ops only, no file/network/native, step/memory/time caps, kill switch, SHA-256 every run, labelled unsigned.",
+      "mitigationFa": "زبان اعلانی محدود، بدون فایل/شبکه/کد بومی، سقف گام/حافظه/زمان، کلید قطع، هش SHA-256 هر بار و برچسب unsigned.",
+      "status": "hardened"
+    },
+    {
+      "areaEn": "Asset downloads",
+      "areaFa": "دانلود دارایی",
+      "exposure": "network-opt-in",
+      "id": "asset_download",
+      "mitigationEn": "Allowlisted sources, mandatory licence, recorded SHA-256+source, unknown licence blocked.",
+      "mitigationFa": "فهرست منبع مجاز، مجوز اجباری، هش SHA-256 و منبع ثبت‌شده، مسدودسازی مجوز نامشخص.",
+      "status": "hardened"
+    },
+    {
+      "areaEn": "Agent tools",
+      "areaFa": "ابزارهای دستیار",
+      "exposure": "model-output",
+      "id": "agent_tools",
+      "mitigationEn": "Permission tiers, mandatory confirmation for spend/download/broad edits, tool output treated as data, hash-chained audit.",
+      "mitigationFa": "رده‌بندی سطح دسترسی، تأیید اجباری برای خرید/دانلود/ویرایش گسترده، خروجی ابزار به‌عنوان داده، حسابرسی زنجیره‌ای.",
+      "status": "hardened"
+    },
+    {
+      "areaEn": "Safe code and graph",
+      "areaFa": "کد امن و گراف",
+      "exposure": "authored-data",
+      "id": "code_sandbox",
+      "mitigationEn": "Restricted GDScript subset, no file/network/print, ops/loop caps, translated errors.",
+      "mitigationFa": "زیرمجموعهٔ محدود GDScript، ممنوعیت فایل/شبکه/print، سقف ops/حلقه، ترجمهٔ خطاها.",
+      "status": "hardened"
+    },
+    {
+      "areaEn": "Save/profile files",
+      "areaFa": "فایل ذخیره و پروفایل",
+      "exposure": "local-user-file",
+      "id": "save_profile_parser",
+      "mitigationEn": "Versioning, checksum, backup recovery, telemetry rejection, fuzzed invalid input.",
+      "mitigationFa": "نسخه‌بندی، checksum، بازیابی از پشتیبان، رد telemetry، فاز ورودی نامعتبر.",
+      "status": "hardened"
+    },
+    {
+      "areaEn": "Game export",
+      "areaFa": "خروجی بازی",
+      "exposure": "local-build",
+      "id": "export_build",
+      "mitigationEn": "No keys in packages, honest unsigned label, output confined to project folder, safe paths.",
+      "mitigationFa": "بدون کلید در بسته، برچسب صادقانهٔ unsigned، خروجی فقط داخل پوشهٔ پروژه، مسیر امن.",
+      "status": "hardened"
+    },
+    {
+      "areaEn": "Auto-update",
+      "areaFa": "به‌روزرسانی خودکار",
+      "exposure": "network-opt-in",
+      "id": "updater",
+      "mitigationEn": "Hash + signature verification design before install, no forced updates, rollback; full implementation stage 54.",
+      "mitigationFa": "طراحی تأیید هش + امضا قبل از نصب، تغییر ناپذیر بدون تأیید، بازگشت به نسخهٔ قبل؛ پیاده‌سازی کامل مرحلهٔ ۵۴.",
+      "status": "design-pending-stage54"
+    },
+    {
+      "areaEn": "Network and telemetry",
+      "areaFa": "شبکه و تله‌متری",
+      "exposure": "none-by-default",
+      "id": "network_telemetry",
+      "mitigationEn": "No telemetry or accounts by default; any future online feature is separate and opt-in.",
+      "mitigationFa": "هیچ تله‌متری یا حساب کاربری پیش‌فرض وجود نداره؛ هر قابلیت آنلاین آینده جدا و اختیاریه.",
+      "status": "none-by-default"
+    }
+  ],
+  "downloadIntegrity": {
+    "hashAlgorithm": "SHA-256",
+    "requiredFields": [
+      "source",
+      "licence",
+      "sha256",
+      "bytes"
+    ],
+    "unknownLicenceBlocked": true
+  },
+  "fuzzCorpus": [
+    {
+      "expected": "ARCHIVE_TRAVERSAL",
+      "id": "path_traversal",
+      "inputRedacted": "assets/../../evil.png"
+    },
+    {
+      "expected": "ARCHIVE_ABSOLUTE_PATH",
+      "id": "path_absolute",
+      "inputRedacted": "/etc/passwd"
+    },
+    {
+      "expected": "ARCHIVE_DRIVE_PATH",
+      "id": "path_windows_drive",
+      "inputRedacted": "C:/Windows/system.ini"
+    },
+    {
+      "expected": "ARCHIVE_BACKSLASH_PATH",
+      "id": "path_backslash",
+      "inputRedacted": "assets\\..\\evil.png"
+    },
+    {
+      "expected": "ARCHIVE_SECRET_FILE",
+      "id": "path_private_key",
+      "inputRedacted": "assets/private.key"
+    },
+    {
+      "expected": "ARCHIVE_BAD_CHAR",
+      "id": "path_nul",
+      "inputRedacted": "assets/ok\u0000.png"
+    },
+    {
+      "expected": "ARCHIVE_EMPTY_PATH",
+      "id": "path_empty",
+      "inputRedacted": ""
+    },
+    {
+      "expected": "OK",
+      "id": "path_ok",
+      "inputRedacted": "assets/textures/brick.png"
+    },
+    {
+      "expected": "REDACTED",
+      "id": "secret_sk",
+      "inputRedacted": "[redacted-sample]"
+    },
+    {
+      "expected": "REDACTED",
+      "id": "secret_aws",
+      "inputRedacted": "[redacted-sample]"
+    },
+    {
+      "expected": "REDACTED",
+      "id": "secret_github",
+      "inputRedacted": "[redacted-sample]"
+    },
+    {
+      "expected": "REDACTED",
+      "id": "secret_pem",
+      "inputRedacted": "[redacted-sample]"
+    },
+    {
+      "expected": "SAVE_CORRUPT",
+      "id": "save_garbage",
+      "inputRedacted": "{not json"
+    },
+    {
+      "expected": "PROFILE_IMPORT_TELEMETRY",
+      "id": "profile_telemetry",
+      "inputRedacted": "{\"format\":\"triadia-profile-v1\",\"version\":1,\"telemetry\":true,\"profile\":{\"id\":\"p\",\"name\":\"x\"}}"
+    },
+    {
+      "expected": "ARCHIVE_SECRET_FILE",
+      "id": "bundle_forbidden_key",
+      "inputRedacted": "config/private.key"
+    }
+  ],
+  "messages": [
+    {
+      "bodyEn": "Files without a clear source and licence cannot be installed. Check where it came from or pick a trusted library item.",
+      "bodyFa": "فایل بدون منبع یا مجوز مشخص نصب نمی‌شه. منبع و مجوز رو بررسی کن یا از کتابخانهٔ مطمئن انتخاب کن.",
+      "id": "download_blocked",
+      "titleEn": "Unknown download blocked",
+      "titleFa": "دانلود ناشناخته متوقف شد"
+    },
+    {
+      "bodyEn": "Plugins are currently unsigned; their content hash is checked before every run and they change the scene only through the Command Bus.",
+      "bodyFa": "افزونه‌ها فعلاً امضای‌نشده (unsigned) هستن؛ هش محتواشون قبل از هر اجرا بررسی می‌شه و فقط به صحنه از راه Command Bus دست می‌زنن.",
+      "id": "plugin_unsigned",
+      "titleEn": "Plugin is not digitally signed",
+      "titleFa": "افزونه امضای دیجیتال نداره"
+    },
+    {
+      "bodyEn": "This package contained a file that could escape the project folder or a private key; it was not opened. Ask the creator to rebuild it.",
+      "bodyFa": "این بسته فایلی داشت که می‌تونست از پوشهٔ پروژه بیرون بره یا کلید خصوصی داشت؛ برای امنیت باز نشد. از سازندهٔ بسته بخواه دوباره درستش کنه.",
+      "id": "bundle_blocked",
+      "titleEn": "Unsafe package not opened",
+      "titleFa": "بستهٔ ناامن باز نشد"
+    },
+    {
+      "bodyEn": "Keys and passwords are stripped from logs, project bundles and audit reports. Keep real keys only in secure system storage.",
+      "bodyFa": "کلیدها و رمزها از لاگ‌ها، بستهٔ پروژه و گزارش حسابرسی حذف می‌شن. کلید واقعی رو فقط در حافظهٔ امن سیستم نگه دار.",
+      "id": "secret_not_logged",
+      "titleEn": "Keys are never logged",
+      "titleFa": "کلیدها در گزارش‌ها ثبت نمی‌شن"
+    },
+    {
+      "bodyEn": "A new version must have a valid hash and signature before installing; if verification fails, your current version stays untouched.",
+      "bodyFa": "نسخهٔ جدید قبل از نصب باید هش و امضای معتبر داشته باشه؛ اگه تأیید نشه نسخهٔ فعلی دست‌نخورده می‌مونه.",
+      "id": "update_unsigned",
+      "titleEn": "Unsigned updates cannot install",
+      "titleFa": "به‌روزرسانی بدون امضا نصب نمی‌شه"
+    }
+  ],
+  "privacy": {
+    "accounts": false,
+    "networkByDefault": false,
+    "telemetry": false
+  },
+  "secretsAudit": {
+    "allowedSecretVarsNoteEn": "Keys are read only from environment variables or secure system storage and are never written to logs, bundles or audit records.",
+    "allowedSecretVarsNoteFa": "کلیدها فقط از متغیر محیطی یا حافظهٔ امن سیستم خونده می‌شن و هرگز در لاگ، بسته یا حسابرسی نوشته نمی‌شن.",
+    "keysInBundles": false,
+    "redaction": [
+      "sk-",
+      "sk_",
+      "ghp_",
+      "github_pat_",
+      "AKIA",
+      "xoxb-",
+      "Bearer",
+      "PEM private key"
+    ]
+  },
+  "updateDesign": {
+    "forcedUpdates": false,
+    "hashVerifiedBeforeInstall": true,
+    "honestNoteEn": "Until real signing with Amin's certificate is configured, packages are honestly signed:false.",
+    "honestNoteFa": "تا وقتی امضای واقعی با گواهی امین تنظیم نشه، بسته‌ها رسماً signed:false هستن.",
+    "implementationStage": 54,
+    "rollbackOnFailure": true,
+    "signedRequired": true
+  },
+  "version": 1
+}

@@ -244,3 +244,16 @@ and generated Godot runtime mirror the same API and limits; fuzzed code tests
 assert no effect can escape the safe API enum, graph/code parity is tested on
 generated behaviours, and errors never crash the maker (Play reports a plain
 fa/en message). Details: `docs/CODE.md`.
+
+## 16. Security hardening audit (stage 51)
+
+Full threat-model update, attack-surface inventory (10 rows), archive safe-path
+contract, secret redaction, download integrity checks, fuzz corpus/parser fuzz
+results and offline dependency audit live in `docs/SECURITY-AUDIT.md`,
+`docs/evidence/stage-51/` (`security-report.json`, `dependency-audit.json`,
+`fuzz-results.log`, `security-api.log`) and `GET /api/security` /
+`SecurityPanel.svelte` (read-only). Stage 51 adds no scene-mutating command;
+`app_shell::logging::redact` now also strips PEM keys/AWS keys via
+`ir::security::redact_secrets`. Auto-update signature/rollback is a design
+contract here and is implemented in stage 54; online advisory DB fetch was not
+performed on offline moz1 (recorded honestly).

@@ -2313,6 +2313,20 @@ pub fn catalogue() -> Vec<ToolSpec> {
             caps_fa: "فقط خواندنی و زمان‌دار؛ هیچ چیزی رو در پروژه تغییر نمی‌ده.".into(),
             caps_en: "Read-only and time-boxed; never changes the project.".into(),
         },
+        ToolSpec {
+            id: "security_check".into(),
+            name_fa: "بررسی امنیت".into(),
+            name_en: "Security check".into(),
+            summary_fa: "فهرست سطح حمله، وضعیت مجوز دانلود، پاک‌سازی کلیدها، سیاست به‌روزرسانی بدون امضا و پیام‌های امنیتی فارسی/انگلیسی رو بدون تغییر پروژه گزارش می‌ده.".into(),
+            summary_en: "Reports attack-surface inventory, download licence/hash policy, secret redaction, unsigned update policy and fa/en security messages without changing the project.".into(),
+            inputs: vec![],
+            outputs: vec!["attackSurface".into(), "messages".into(), "secretsAudit".into(), "updateDesign".into()],
+            cost_estimate_tokens: 4,
+            confirmation: ConfirmationClass::None,
+            command_kinds: vec![],
+            caps_fa: "فقط خواندنی؛ هیچ کلید یا محتوای پروژه‌ای برنمی‌گردونه.".into(),
+            caps_en: "Read-only; never returns keys or project contents.".into(),
+        },
     ]
 }
 

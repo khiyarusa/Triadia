@@ -1340,3 +1340,11 @@ with `AGENT_TOOL_ARGS` / `AGENT_TOOL_RANGE`, never clamped.
   reports with stuck points, deaths, soft-locks, FPS dips, map markers and
   replay files; never modifies the project. Fixes proposed by the agent still
   go through the Command Bus with Diff and confirmation. See `docs/BOTS.md`.
+
+## Stage 51 amendment — security check tool
+
+- `security_check` (read tier, 4 tokens, read-only): returns attack-surface
+  inventory, download source/licence/SHA-256 policy, secret-redaction policy,
+  unsigned update design (`signed:false`), fuzz corpus summary and the 5 fa/en
+  safety messages; never returns keys or project contents. See
+  `docs/SECURITY-AUDIT.md`.

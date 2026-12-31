@@ -888,6 +888,17 @@ pub fn import_profile_file(text: &str) -> Result<ProfileExportFile, ProfileImpor
             message_en: "This profile file version is not supported.".into(),
         });
     }
+    if obj
+        .get("telemetry")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false)
+    {
+        return Err(ProfileImportError {
+            code: "PROFILE_IMPORT_TELEMETRY".into(),
+            message_fa: "فایل پروفایل نباید اطلاعات تله‌متری داشته باشه.".into(),
+            message_en: "A profile file must not contain telemetry data.".into(),
+        });
+    }
     let file: ProfileExportFile =
         serde_json::from_value(value).map_err(|_| ProfileImportError {
             code: "PROFILE_IMPORT_CORRUPT".into(),

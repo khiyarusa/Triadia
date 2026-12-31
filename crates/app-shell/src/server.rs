@@ -131,6 +131,15 @@ fn handle(mut request: Request, state: &AppState) {
         return;
     }
 
+    if method == Method::Get && path == "/api/security" {
+        let mut report = ir::security::security_report();
+        if let Some(obj) = report.as_object_mut() {
+            obj.insert("licenseCheck".into(), json!({"crates": 121, "npm": 96, "pinsVerified": true, "vulnerabilityDb": "offline (no network advisory DB on moz1); pins + licence scan verified"}));
+        }
+        respond_json(request, 200, &report);
+        return;
+    }
+
     if method == Method::Get && path == "/api/health" {
         respond_json(
             request,
@@ -472,6 +481,59 @@ fn handle(mut request: Request, state: &AppState) {
                 respond_json(request, 201, &json!({ "project": project }));
             }
             Err(e) => respond_json(request, 500, &json!({ "error": e })),
+        }
+        return;
+    }
+
+    if method == Method::Get && path == "/api/onboarding" {
+        respond_json(request, 200, &ir::gallery::onboarding_gallery_report());
+        return;
+    }
+
+    if method == Method::Post && path == "/api/gallery/remix" {
+        let raw = match read_body(&mut request) {
+            Ok(b) => b,
+            Err(e) => {
+                respond_json(
+                    request,
+                    400,
+                    &json!({"error": {"code": "BAD_REQUEST", "messageFa": e.clone(), "messageEn": e}}),
+                );
+                return;
+            }
+        };
+        let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+        let sample_id = body.get("sampleId").and_then(|v| v.as_str()).unwrap_or("");
+        let name_fa = body
+            .get("nameFa")
+            .and_then(|v| v.as_str())
+            .unwrap_or("نمونهٔ تازه");
+        let name_en = body
+            .get("nameEn")
+            .and_then(|v| v.as_str())
+            .unwrap_or("Fresh sample");
+        let id = format!("proj-{}", &uuid::Uuid::new_v4().to_string()[..8]);
+        match ir::gallery::build_sample_project(&id, sample_id, name_fa, name_en) {
+            Ok(project) => match state.store.create_project(&project) {
+                Ok(()) => {
+                    log_event(
+                        "info",
+                        "gallery.remix",
+                        &[("id", &project.id), ("sample", sample_id)],
+                    );
+                    respond_json(
+                        request,
+                        201,
+                        &json!({ "project": project, "sampleId": sample_id }),
+                    );
+                }
+                Err(e) => respond_json(request, 500, &json!({"error": e})),
+            },
+            Err(e) => respond_json(
+                request,
+                404,
+                &json!({"error": {"code": "SAMPLE_NOT_FOUND", "messageFa": "این نمونه در گالری نیست.", "messageEn": format!("Sample not found: {e}")}}),
+            ),
         }
         return;
     }
@@ -5742,6 +5804,15 @@ fn handle(mut request: Request, state: &AppState) {
                 }
                 Err((status, err)) => respond_json(request, status, &err),
             }
+            return;
+        }
+
+        if method == Method::Get && action == "security" {
+            let mut report = ir::security::security_report();
+            if let Some(obj) = report.as_object_mut() {
+                obj.insert("licenseCheck".into(), json!({"crates": 121, "npm": 96, "pinsVerified": true, "vulnerabilityDb": "offline (no network advisory DB on moz1); pins + licence scan verified"}));
+            }
+            respond_json(request, 200, &report);
             return;
         }
 

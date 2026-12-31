@@ -6,6 +6,8 @@ use std::sync::{Arc, Mutex};
 /// Redact anything that looks like a bearer token or provider API key.
 /// Applied to every log field by construction, including error strings.
 pub fn redact(input: &str) -> String {
+    let scrubbed = ir::security::redact_secrets(input);
+    let input = scrubbed.as_str();
     let mut out = String::with_capacity(input.len());
     let mut token = String::new();
     let flush = |token: &mut String, out: &mut String| {
@@ -19,7 +21,9 @@ pub fn redact(input: &str) -> String {
             || lowered.starts_with("github_pat_")
             || lowered.starts_with("aiza")
             || lowered.starts_with("xoxb-")
-            || lowered.starts_with("bearer");
+            || lowered.starts_with("bearer")
+            || lowered.starts_with("akia")
+            || lowered.starts_with("-----begin");
         if looks_secret {
             out.push_str("[redacted]");
         } else {

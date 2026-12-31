@@ -551,6 +551,7 @@ export const api = {
     post<Record<string, any>>(`/api/projects/${id}/bots/run`, payload),
   botsReplay: (id: string, payload: Record<string, unknown>) =>
     post<Record<string, any>>(`/api/projects/${id}/bots/replay`, payload),
+  security: () => request<Record<string, any>>('/api/security'),
   profiler: (id: string, query: Record<string, string | number> = {}) => {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(query)) qs.set(k, String(v));
@@ -691,5 +692,8 @@ export const api = {
     post<{ validation: LapValidation; trackIssues: ValidationIssue[]; trackHash: string; messageFa: string; messageEn: string }>(
       `/api/projects/${id}/racing/validate-laps`,
       payload ?? {}
-    )
+    ),
+  onboarding: () => request<Record<string, any>>('/api/onboarding'),
+  galleryRemix: (payload: { sampleId: string; nameFa: string; nameEn: string }) =>
+    post<Record<string, any>>('/api/gallery/remix', payload)
 };
