@@ -276,11 +276,11 @@
       "files": [
         {
           "path": "macos/slice-macos.zip",
-          "bytes": 30510040,
-          "sha256": "11f134018b26e87357b5e5bca4045dabafa81cb9419a1991de84f6fa1bbce306"
+          "bytes": 30493666,
+          "sha256": "51e789a7d7d4a08f669dbdc8db9bd278da4f87809b2edc71769433d45bc35810"
         }
       ],
-      "totalBytes": 30510040
+      "totalBytes": 30493666
     }
   ],
   "checksumsFile": "docs/release/SHA256SUMS-v1.0.0.txt",

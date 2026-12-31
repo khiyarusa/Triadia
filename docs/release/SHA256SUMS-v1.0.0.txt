@@ -45,4 +45,4 @@ a6b130910d6f0267d30302336f79c798eaf0f2aeefa53718ba780d72ff52d47a  dist/release/v
 ec85fcb5dbadc8c36358e3b9224744bcdf951a9b11f15c561ebdc70c0e6846b4  dist/release/v1.0.0/android/licence-report.json
 e24c2ea822f34cf40c17acfc79f2c268913f46600d56b4dab890e4a53063f3fa  dist/release/v1.0.0/android/slice-test.apk
 a0faeb1ef88aabebcb049e076ea90c521c5f15ed73aefafd1fdc23126f237bc4  dist/release/v1.0.0/android/slice-test.apk.idsig
-11f134018b26e87357b5e5bca4045dabafa81cb9419a1991de84f6fa1bbce306  dist/release/v1.0.0/macos/slice-macos.zip
+51e789a7d7d4a08f669dbdc8db9bd278da4f87809b2edc71769433d45bc35810  dist/release/v1.0.0/macos/slice-macos.zip
