@@ -3077,6 +3077,21 @@ export const en = {
   'gallery.licence': "Licence",
   'gallery.remix': "Open as my project",
   'gallery.remixed': "Sample copied to your projects.",
+  'credits.panel': "Credits",
+  'credits.title': "Creator corner, credits and licences",
+  'credits.intro': "Who made the maker, automatic credits for your assets and pinned tools, attribution duties before export, and the machine-readable licence report.",
+  'credits.creator': "Creator corner",
+  'credits.tabCredits': "Credits",
+  'credits.tabLicence': "Licence report",
+  'credits.tabNotices': "Third-party notices",
+  'credits.assets': "Asset credits",
+  'credits.tools': "Pinned tools",
+  'credits.source': "Source",
+  'credits.licence': "Licence",
+  'credits.missing': "Missing records",
+  'credits.obligations': "Attribution duties before export",
+  'credits.licenceReport': "Human-readable licence report",
+  'credits.notices': "Maker third-party notices",
 } as const;
 
 export const fa: Record<keyof typeof en, string> = {
@@ -6157,6 +6172,21 @@ export const fa: Record<keyof typeof en, string> = {
   'gallery.licence': "مجوز",
   'gallery.remix': "باز کن به‌عنوان پروژهٔ من",
   'gallery.remixed': "نمونه به پروژه‌های تو کپی شد.",
+  'credits.panel': "اعتبارنامه‌ها",
+  'credits.title': "گوشهٔ سازنده، اعتبارنامه‌ها و مجوزها",
+  'credits.intro': "سازندهٔ سازنده، اعتبارنامهٔ خودکار دارایی‌ها و ابزارهای پین‌شده، تعهدهای ذکر نام قبل از خروجی و گزارش ماشین‌خوان مجوزها.",
+  'credits.creator': "گوشهٔ سازنده",
+  'credits.tabCredits': "اعتبارنامه‌ها",
+  'credits.tabLicence': "گزارش مجوز",
+  'credits.tabNotices': "اطلاعیهٔ شخص ثالث",
+  'credits.assets': "اعتبارنامهٔ دارایی‌ها",
+  'credits.tools': "ابزارهای پین‌شده",
+  'credits.source': "منبع",
+  'credits.licence': "مجوز",
+  'credits.missing': "رکوردهای ناقص",
+  'credits.obligations': "تعهدهای ذکر نام قبل از خروجی",
+  'credits.licenceReport': "گزارش خوانای مجوز",
+  'credits.notices': "اطلاعیه‌های شخص ثالث سازنده",
 };
 
 export type Locale = 'fa' | 'en';

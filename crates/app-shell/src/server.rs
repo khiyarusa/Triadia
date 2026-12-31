@@ -5807,6 +5807,36 @@ fn handle(mut request: Request, state: &AppState) {
             return;
         }
 
+        if method == Method::Get && action == "credits" {
+            let mut buses = state.buses.lock().unwrap();
+            match ensure_bus(state, &mut buses, &id) {
+                Ok(bus) => {
+                    let project = bus.project().clone();
+                    let report = ir::credits::build_credits_report(&project);
+                    let text_fa = ir::credits::credits_text(&report, true);
+                    let text_en = ir::credits::credits_text(&report, false);
+                    let html = ir::credits::credits_html(&report);
+                    respond_json(
+                        request,
+                        200,
+                        &json!({
+                            "report": report,
+                            "textFa": text_fa,
+                            "textEn": text_en,
+                            "html": html,
+                            "creatorCorner": ir::credits::creator_corner(),
+                            "tools": ir::credits::tool_notices(),
+                            "thirdPartyNotices": ir::credits::third_party_notices(),
+                            "licenceReportJson": ir::credits::credits_report_json(&report),
+                            "hash": bus.project_hash(),
+                        }),
+                    );
+                }
+                Err((status, err)) => respond_json(request, status, &err),
+            }
+            return;
+        }
+
         if method == Method::Get && action == "security" {
             let mut report = ir::security::security_report();
             if let Some(obj) = report.as_object_mut() {

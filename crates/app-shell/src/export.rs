@@ -1175,6 +1175,11 @@ fn write_export_docs(
     );
     let _ = fs::write(out_dir.join("README-fa.txt"), header_fa);
     let _ = fs::write(out_dir.join("README-en.txt"), header_en);
+    let credits_report = ir::credits::build_credits_report(project);
+    let _ = fs::write(
+        out_dir.join("CREDITS.html"),
+        ir::credits::credits_html(&credits_report),
+    );
     let _ = fs::write(out_dir.join("CREDITS.txt"), format!(
         "{} {}\nGodot Engine 4.8-stable (MIT)\nVazirmatn font (OFL-1.1)\nCreator corner: {}\n{}\n\n{}\n",
         build_name, version,

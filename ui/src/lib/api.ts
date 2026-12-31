@@ -552,6 +552,7 @@ export const api = {
   botsReplay: (id: string, payload: Record<string, unknown>) =>
     post<Record<string, any>>(`/api/projects/${id}/bots/replay`, payload),
   security: () => request<Record<string, any>>('/api/security'),
+  credits: (id: string) => request<Record<string, any>>(`/api/projects/${id}/credits`),
   profiler: (id: string, query: Record<string, string | number> = {}) => {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(query)) qs.set(k, String(v));

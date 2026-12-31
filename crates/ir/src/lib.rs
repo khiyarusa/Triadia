@@ -18,6 +18,7 @@ pub mod code;
 pub mod code_interp;
 pub mod combat;
 pub mod coop;
+pub mod credits;
 pub mod cutscene;
 pub mod environment;
 pub mod fps;
