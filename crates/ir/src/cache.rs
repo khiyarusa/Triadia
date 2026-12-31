@@ -28,8 +28,8 @@ impl<K: std::hash::Hash + Eq + Clone, V> BoundedCache<K, V> {
         self.map.get(k)
     }
     pub fn insert(&mut self, k: K, v: V) {
-        if self.map.contains_key(&k) {
-            self.map.insert(k, v);
+        if let std::collections::hash_map::Entry::Occupied(mut entry) = self.map.entry(k.clone()) {
+            entry.insert(v);
             return;
         }
         while self.map.len() >= self.cap {
